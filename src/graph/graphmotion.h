@@ -13,7 +13,7 @@
 
 namespace Faira {
 
-// How the graph turns and zooms, as servorra.com's does: it starts turned a little, spins slowly on
+// How the graph turns and zooms: it starts turned a little, spins slowly on
 // its own after 4 s without input, follows a drag and keeps turning after it with inertia, and
 // eases to the zoom the wheel asks for. Times are in milliseconds.
 class FAIRAGRAPH_EXPORT GraphMotion

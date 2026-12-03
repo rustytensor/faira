@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (C) 2026 Marc Mironescu
 
-#include "sitelayout.h"
+#include "galaxylayout.h"
 
 #include "graphtree.h"
 
@@ -155,17 +155,17 @@ private:
 
 } // namespace
 
-double SiteLayout::repulsionFor(int n)
+double GalaxyLayout::repulsionFor(int n)
 {
     return 0.004 * std::sqrt(2411.0 / std::max(1, n));
 }
 
-double SiteLayout::stepAt(int iteration)
+double GalaxyLayout::stepAt(int iteration)
 {
     return 0.08 * (1.0 - double(iteration) / Iterations) + 0.004;
 }
 
-QList<int> SiteLayout::sizes(const QList<qint64> &weights)
+QList<int> GalaxyLayout::sizes(const QList<qint64> &weights)
 {
     QList<int> out;
     out.reserve(weights.size());
@@ -176,13 +176,13 @@ QList<int> SiteLayout::sizes(const QList<qint64> &weights)
     for (qint64 w : weights) {
         const double v =
                 scale > 0 ? std::log2(double(std::max<qint64>(0, w)) + 1) / scale * 255.0 : 0.0;
-        // Cut to a whole number as the site does; the small nudge keeps 85.0 from becoming 84.
+        // Cut to a whole number, not rounded; the small nudge keeps 85.0 from becoming 84.
         out.append(std::clamp(int(std::floor(v + 1e-9)), 1, 255));
     }
     return out;
 }
 
-QList<int> SiteLayout::sizes(const GraphTree &tree)
+QList<int> GalaxyLayout::sizes(const GraphTree &tree)
 {
     QList<qint64> weights;
     weights.reserve(tree.size());
@@ -191,7 +191,7 @@ QList<int> SiteLayout::sizes(const GraphTree &tree)
     return sizes(weights);
 }
 
-QList<GraphPoint> SiteLayout::start(int n)
+QList<GraphPoint> GalaxyLayout::start(int n)
 {
     std::mt19937_64 random(Seed);
     // Box-Muller, written out so the numbers are the same with every standard library.
@@ -211,8 +211,8 @@ QList<GraphPoint> SiteLayout::start(int n)
     return points;
 }
 
-QList<GraphPoint> SiteLayout::repulsion(const QList<GraphPoint> &points, double strength,
-                                        bool exact)
+QList<GraphPoint> GalaxyLayout::repulsion(const QList<GraphPoint> &points, double strength,
+                                          bool exact)
 {
     const int n = int(points.size());
     QList<GraphPoint> force(n);
@@ -241,7 +241,7 @@ QList<GraphPoint> SiteLayout::repulsion(const QList<GraphPoint> &points, double 
     return force;
 }
 
-QList<GraphPoint> SiteLayout::layOut(const QList<int> &parents, const std::atomic<bool> *stop)
+QList<GraphPoint> GalaxyLayout::layOut(const QList<int> &parents, const std::atomic<bool> *stop)
 {
     const int n = int(parents.size());
     if (n == 0)
@@ -296,7 +296,7 @@ QList<GraphPoint> SiteLayout::layOut(const QList<int> &parents, const std::atomi
     return QList<GraphPoint>(pos.cbegin(), pos.cend());
 }
 
-QList<GraphPoint> SiteLayout::layOut(const GraphTree &tree, const std::atomic<bool> *stop)
+QList<GraphPoint> GalaxyLayout::layOut(const GraphTree &tree, const std::atomic<bool> *stop)
 {
     return layOut(tree.parents(), stop);
 }

@@ -5,12 +5,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 
-// The graph as servorra.com draws its own: stars, the tree's edges, the nodes coloured by
-// top-level folder, pulses along the edges. Dragging turns it (and it keeps turning a little
-// after), the wheel zooms, names show when zoomed in, and when nothing has moved for a while it
-// turns slowly by itself. The node under the mouse, or else the one the keys are on, has its
-// label beside it. "Watch it grow" (or G) replays how the tree came to be. What is drawn is
-// decided in C++ (GraphCanvas); this places it and gives it the time.
+// The graph: a starry sky, the tree's faint edges, the nodes coloured by top-level folder along a
+// ramp of the theme's colours, pulses along the edges. Dragging turns it (and it keeps turning a
+// little after), the wheel zooms, names show when zoomed in, and when nothing has moved for a
+// while it turns slowly by itself. The node under the mouse, or else the one the keys are on, has
+// its label beside it. "Watch it grow" (or G) replays how the tree came to be. What is drawn is
+// decided in C++ (GraphCanvas); this places it, gives it the time and binds its colours to the
+// theme, so a theme switch recolours it at once.
 Item {
     id: scene
     objectName: "graphScene"
@@ -18,7 +19,6 @@ Item {
     clip: true
 
     required property Browser browser
-    readonly property var colours: scene.browser.graphPalette
 
     // Where a node is drawn in this item, for the label and for tests.
     function screenPointOf(node) {
@@ -33,6 +33,17 @@ Item {
         selected: scene.browser.graphNode
         tooltipNode: label.text.length > 0 ? scene.browser.graphLabelNode : -1
         tooltipSize: Qt.size(label.width, label.height)
+        background: Theme.graphBackground
+        rampStart: Theme.graphRampStart
+        rampMiddle: Theme.graphRampMiddle
+        rampEnd: Theme.graphRampEnd
+        edge: Theme.graphEdge
+        pulse: Theme.graphPulse
+        star: Theme.graphStar
+        labelColor: Theme.graphLabel
+        labelDimColor: Theme.graphLabelDim
+        labelFamily: Theme.monoFamily
+        labelPixelSize: Theme.fontTiny
         onHovered: node => scene.browser.hoverGraphNode(node)
         onClicked: node => scene.browser.clickGraphNode(node)
         onActivated: node => scene.browser.openGraphNode(node)
@@ -60,17 +71,17 @@ Item {
         y: box.y
         width: labelText.implicitWidth + 2 * Theme.spaceMedium
         height: labelText.implicitHeight + Theme.spaceMedium
-        radius: Theme.spaceSmall
-        color: Qt.alpha(scene.colours.panel, 0.88)
-        border.color: Qt.alpha(scene.colours.accent, 0.35)
+        radius: Theme.radiusSmall
+        color: Qt.alpha(Theme.graphPanel, 0.88)
+        border.color: Qt.alpha(Theme.accent, 0.35)
 
         Text {
             id: labelText
             anchors.centerIn: parent
             text: label.text
-            color: scene.colours.text
-            font.family: "monospace"
-            font.pixelSize: 11
+            color: Theme.graphLabel
+            font.family: Theme.monoFamily
+            font.pixelSize: Theme.fontTiny
         }
         Accessible.role: Accessible.StaticText
         Accessible.name: text
@@ -87,16 +98,16 @@ Item {
             width: growText.implicitWidth + 2 * Theme.spaceLarge
             height: growText.implicitHeight + 2 * Theme.spaceMedium
             radius: height / 2
-            color: Qt.alpha(scene.colours.panel, growMouse.containsMouse ? 0.95 : 0.75)
-            border.color: Qt.alpha(scene.colours.accent, growMouse.containsMouse ? 0.8 : 0.45)
+            color: Qt.alpha(Theme.graphPanel, growMouse.containsMouse ? 0.95 : 0.75)
+            border.color: Qt.alpha(Theme.accent, growMouse.containsMouse ? 0.8 : 0.45)
 
             Text {
                 id: growText
                 anchors.centerIn: parent
                 text: qsTr("Watch it grow")
-                color: scene.colours.text
-                font.family: "monospace"
-                font.pixelSize: 12
+                color: Theme.graphLabel
+                font.family: Theme.monoFamily
+                font.pixelSize: Theme.fontSmall
             }
             MouseArea {
                 id: growMouse
@@ -115,9 +126,9 @@ Item {
             anchors.verticalCenter: grow.verticalCenter
             visible: canvas.growing
             text: canvas.growthCaption
-            color: scene.colours.accent
-            font.family: "monospace"
-            font.pixelSize: 14
+            color: Theme.accent
+            font.family: Theme.monoFamily
+            font.pixelSize: Theme.fontNormal
             Accessible.role: Accessible.StaticText
             Accessible.name: text
         }

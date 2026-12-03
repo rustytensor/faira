@@ -16,7 +16,7 @@ Rectangle {
     color: Theme.field
     border.color: Theme.accent
     border.width: 1
-    radius: 4
+    radius: Theme.radius
 
     function begin() {
         input.text = field.ops.editingName

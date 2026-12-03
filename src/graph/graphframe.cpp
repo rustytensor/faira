@@ -60,9 +60,6 @@ GraphRgb mix(const GraphRgb &from, const GraphRgb &to, double share)
     return { m(from.r, to.r), m(from.g, to.g), m(from.b, to.b) };
 }
 
-// A meteor's colour: the white of the stars.
-constexpr GraphRgb MeteorColour{ 0xec, 0xf0, 0xff };
-
 } // namespace
 
 void GraphFrame::setGraph(const QList<GraphPoint> &points, const QList<int> &sizes,
@@ -211,7 +208,7 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
                 if (at.x() > view.width + 2 || at.y() > view.height + 2)
                     continue;
                 const GraphSky::Star &s = stars.at(i);
-                disc(at.x(), at.y(), s.r, GraphSky::tintColour(s.tint),
+                disc(at.x(), at.y(), s.r, GraphSky::tintColour(m_palette, s.tint),
                      base * twinkles[std::clamp(s.group, 0, GraphSky::TwinkleGroups - 1)]);
                 ++m_drawnStars;
             }
@@ -222,9 +219,9 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
             if (fade <= 0 || speed <= 0)
                 continue;
             const double tail = m.tailLength();
-            line(m.x, m.y, m.x - m.vx / speed * tail, m.y - m.vy / speed * tail, 1.2, MeteorColour,
-                 fade * 0.9, 0);
-            disc(m.x, m.y, 1.1, MeteorColour, fade);
+            line(m.x, m.y, m.x - m.vx / speed * tail, m.y - m.vy / speed * tail, 1.2,
+                 m_palette.star, fade * 0.9, 0);
+            disc(m.x, m.y, 1.1, m_palette.star, fade);
         }
     }
 
@@ -249,7 +246,7 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
             continue;
         const Projected &pa = m_projected.at(a);
         const Projected &pb = m_projected.at(b);
-        line(pa.x, pa.y, pb.x, pb.y, EdgeWidth, EdgeColour, EdgeAlpha, EdgeAlpha);
+        line(pa.x, pa.y, pb.x, pb.y, EdgeWidth, m_palette.edge, EdgeAlpha, EdgeAlpha);
         ++m_drawnEdges;
     }
 
@@ -258,14 +255,14 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
     const QList<NodeBatch> batches =
             batchNodes(m_projected, m_groups, [this](int i) { return m_shown[size_t(i)] != 0; });
     for (const NodeBatch &batch : batches) {
-        const GraphRgb colour = groupColour(batch.group);
+        const GraphRgb colour = groupColour(m_palette, batch.group);
         const double alpha = bandAlpha(batch.band);
         for (int i : batch.nodes) {
             const double lit = flash ? flash->at(i) : 0.0;
             const Projected &p = m_projected.at(i);
             if (lit > 0)
                 disc(p.x, p.y, m_radii[size_t(i)],
-                     mix(colour, PulseColour, std::min(1.0, lit) * 0.5),
+                     mix(colour, m_palette.pulse, std::min(1.0, lit) * 0.5),
                      std::min(1.0, alpha + lit * 0.6));
             else
                 disc(p.x, p.y, m_radii[size_t(i)], colour, alpha);
@@ -277,7 +274,7 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
     if (view.selected >= 0 && view.selected < n && m_shown[size_t(view.selected)]) {
         const Projected &p = m_projected.at(view.selected);
         const double r = m_radii[size_t(view.selected)];
-        ring(p.x, p.y, r + 2.5, r + 4, PulseColour, 0.7);
+        ring(p.x, p.y, r + 2.5, r + 4, m_palette.pulse, 0.7);
     }
 
     // The pulses: a soft glow under a bright dot, part of the way along their edge.
@@ -292,8 +289,8 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
             const double t = std::clamp(pulse.t, 0.0, 1.0);
             const double x = pa.x + (pb.x - pa.x) * t;
             const double y = pa.y + (pb.y - pa.y) * t;
-            disc(x, y, GraphPulses::GlowRadius, PulseColour, GraphPulses::GlowAlpha);
-            disc(x, y, GraphPulses::DotRadius, PulseColour, GraphPulses::DotAlpha);
+            disc(x, y, GraphPulses::GlowRadius, m_palette.pulse, GraphPulses::GlowAlpha);
+            disc(x, y, GraphPulses::DotRadius, m_palette.pulse, GraphPulses::DotAlpha);
             ++m_drawnPulses;
         }
     }
@@ -322,7 +319,8 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
             avoid.node = view.tooltipNode;
             avoid.box = m_tooltip;
         }
-        m_labels = placeLabels(candidates, view.zoom, view.width, view.height, measure, avoid);
+        m_labels = placeLabels(candidates, view.zoom, view.width, view.height, m_palette, measure,
+                               avoid);
     }
 }
 

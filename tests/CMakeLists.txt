@@ -158,7 +158,9 @@ target_compile_definitions(lookui_tests PRIVATE FAIRA_BINARY="$<TARGET_FILE:fair
 add_dependencies(lookui_tests faira)
 
 add_test(NAME lookui_tests COMMAND lookui_tests)
-set_tests_properties(lookui_tests PROPERTIES ENVIRONMENT "LANG=en_US.UTF-8;QT_QPA_PLATFORM=offscreen")
+# No session bus, so the built-in palette is the dark one whatever the desktop prefers.
+set_tests_properties(lookui_tests PROPERTIES ENVIRONMENT
+    "LANG=en_US.UTF-8;QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")
 
 # The window in German and French from the system's language, catalogs that translate every
 # string the sources mark (checked with Qt's own lupdate against the sources), and every control
@@ -268,3 +270,14 @@ set_tests_properties(tabsui_tests PROPERTIES ENVIRONMENT "LANG=en_US.UTF-8;QT_QP
 # and other settings of its own, and the tests must see the same window on every machine.
 get_property(faira_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${faira_tests} PROPERTIES ENVIRONMENT_MODIFICATION "QT_QPA_PLATFORMTHEME=unset:")
+
+# The theme Faira follows, without a window: colors.toml and shell.toml, the built-in palette,
+# which file wins, following changes on disk, Hyprland's rounding through a stand-in hyprctl and
+# event socket, and --print-theme's JSON. No session bus, so the built-in palette is dark.
+find_package(Qt6 REQUIRED COMPONENTS Network)
+add_executable(theme_tests theme_tests.cpp)
+target_link_libraries(theme_tests PRIVATE faira-ui faira_warnings Qt6::Test Qt6::Network)
+
+add_test(NAME theme_tests COMMAND theme_tests)
+set_tests_properties(theme_tests PROPERTIES ENVIRONMENT
+    "LANG=en_US.UTF-8;QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")

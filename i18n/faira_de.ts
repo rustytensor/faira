@@ -926,6 +926,22 @@
         <translation>Lädt das Hauptfenster, wartet auf das erste Bild mit den Dateien des Ordners, gibt die benötigte Zeit aus und beendet sich dann.</translation>
     </message>
     <message>
+        <source>With --check-ui: show the window at 1200x800 and save what it shows as a PNG image in &lt;file&gt;.</source>
+        <translation>Mit --check-ui: zeigt das Fenster in 1200x800 und speichert, was es zeigt, als PNG-Bild in &lt;file&gt;.</translation>
+    </message>
+    <message>
+        <source>file</source>
+        <translation>Datei</translation>
+    </message>
+    <message>
+        <source>Print the theme, rounding, text size and icon theme Faira follows, as one JSON object, then exit.</source>
+        <translation>Gibt das Farbschema, die Eckenrundung, die Schriftgröße und das Symbolthema, denen Faira folgt, als ein JSON-Objekt aus und beendet sich dann.</translation>
+    </message>
+    <message>
+        <source>Like --print-theme, then print one more line each time any of it changes, until stopped.</source>
+        <translation>Wie --print-theme, gibt dann bei jeder Änderung eine weitere Zeile aus, bis es beendet wird.</translation>
+    </message>
+    <message>
         <source>Folders to open.</source>
         <translation>Zu öffnende Ordner.</translation>
     </message>

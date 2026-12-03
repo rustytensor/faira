@@ -5,6 +5,7 @@
 
 #include <QElapsedTimer>
 #include <QObject>
+#include <QString>
 
 class Browser;
 class QQmlApplicationEngine;
@@ -18,8 +19,9 @@ class UiCheck : public QObject
 
 public:
     // Starts counting QML warnings. Create it before the engine and keep it alive until run()
-    // returns; only one may exist at a time.
-    UiCheck();
+    // returns; only one may exist at a time. With a screenshot file, the window is shown at
+    // ScreenshotSize and what it shows is saved there as a PNG image when the check ends.
+    explicit UiCheck(const QString &screenshot = QString());
     ~UiCheck() override;
 
     // Also count the warnings the engine reports itself. Call before loading.
@@ -34,10 +36,15 @@ public:
     //     first-frame <ms> ms, <n> files
     void timeFolder(Browser *browser) { m_browser = browser; }
 
+    // The size of the window in a screenshot, in logical pixels.
+    static constexpr int ScreenshotWidth = 1200;
+    static constexpr int ScreenshotHeight = 800;
+
 private:
     void frameDone(QQuickWindow *window);
     void finish(QQuickWindow *window, bool shown);
 
+    QString m_screenshot;
     bool m_done = false;
     Browser *m_browser = nullptr;
     bool m_folderSeen = false;

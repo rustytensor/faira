@@ -79,13 +79,13 @@ GraphRgb mix(const GraphRgb &from, const GraphRgb &to, double share)
 
 } // namespace
 
-GraphRgb groupColour(int group)
+GraphRgb groupColour(const GraphPalette &palette, int group)
 {
     const int last = GroupCount - 1;
     const double t = double(std::clamp(group, 0, last)) / last;
-    if (t < VioletAt)
-        return mix(Teal, Violet, t / VioletAt);
-    return mix(Violet, Amber, (t - VioletAt) / (1 - VioletAt));
+    if (t < RampMiddleAt)
+        return mix(palette.rampStart, palette.rampMiddle, t / RampMiddleAt);
+    return mix(palette.rampMiddle, palette.rampEnd, (t - RampMiddleAt) / (1 - RampMiddleAt));
 }
 
 QList<int> groupsOf(const GraphTree &tree)
@@ -142,10 +142,10 @@ double labelAlpha(double zoom)
     return std::min(1.0, (zoom - LabelZoom) * 1.5) * 0.85;
 }
 
-double monospaceWidth(const QString &text)
+double monospaceWidth(const QString &text, int pixelSize)
 {
     // A monospace face's advance is about 0.6 of its size.
-    return text.size() * LabelFontPx * 0.6;
+    return text.size() * pixelSize * 0.6;
 }
 
 Box tooltipBox(double x, double y, double w, double h, double viewWidth, double viewHeight)
@@ -161,7 +161,8 @@ Box labelBox(const Label &label, double textWidth)
 }
 
 QList<Label> placeLabels(const QList<LabelCandidate> &nodes, double zoom, double width,
-                         double height, const std::function<double(const QString &)> &measure,
+                         double height, const GraphPalette &palette,
+                         const std::function<double(const QString &)> &measure,
                          const LabelsAvoid &avoid)
 {
     QList<Label> labels;
@@ -198,8 +199,9 @@ QList<Label> placeLabels(const QList<LabelCandidate> &nodes, double zoom, double
         if (overlaps)
             continue;
         taken.append(box);
-        labels.append(
-                { i, x, y, n.name, n.size > LabelBrightSize ? LabelBright : LabelDim, alpha });
+        const bool bright = n.size > LabelBrightSize;
+        labels.append({ i, x, y, n.name, bright, bright ? palette.labelBright : palette.labelDim,
+                        alpha });
     }
     return labels;
 }

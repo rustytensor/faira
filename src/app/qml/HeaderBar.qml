@@ -169,7 +169,7 @@ Rectangle {
             verticalCenter: parent.verticalCenter
         }
         height: Theme.rowHeight
-        radius: 4
+        radius: Theme.radius
         color: Theme.field
         border.color: Theme.accent
         border.width: 1
@@ -225,7 +225,7 @@ Rectangle {
         visible: bar.browser.locationEditing && bar.browser.locationError.length > 0
         anchors { left: locationBox.left; right: locationBox.right; top: locationBox.bottom; topMargin: 2 }
         height: errorText.implicitHeight + 8
-        radius: 4
+        radius: Theme.radius
         color: Theme.card
         border.color: Theme.danger
         border.width: 1
@@ -249,7 +249,7 @@ Rectangle {
         visible: bar.browser.locationEditing && bar.browser.locationSuggestions.length > 0
         anchors { left: locationBox.left; right: locationBox.right; top: locationBox.bottom; topMargin: 2 }
         height: Math.min(suggestions.count, 8) * Theme.rowHeight + 4
-        radius: 4
+        radius: Theme.radius
         color: Theme.card
         border.color: Theme.cardBorder
         border.width: 1
@@ -274,7 +274,7 @@ Rectangle {
 
                 width: ListView.view.width
                 height: Theme.rowHeight
-                radius: 3
+                radius: Theme.radiusSmall
                 color: suggestion.index === bar.browser.locationSuggestion
                        ? Theme.cursorRow : (suggestionMouse.containsMouse ? Theme.hoverRow : Theme.none)
                 Accessible.role: Accessible.ListItem
@@ -311,7 +311,7 @@ Rectangle {
             verticalCenter: parent.verticalCenter
         }
         height: Theme.rowHeight
-        radius: 4
+        radius: Theme.radius
         color: Theme.field
         border.color: Theme.accent
         border.width: 1
@@ -385,7 +385,7 @@ Rectangle {
                 }
                 width: modeText.implicitWidth + 12
                 height: Theme.rowHeight - 6
-                radius: 3
+                radius: Theme.radiusSmall
                 color: on ? Theme.accentSoft : (modeMouse.containsMouse ? Theme.hoverRow : Theme.none)
                 Behavior on color { ColorAnimation { duration: Theme.quick } }
 
@@ -438,7 +438,7 @@ Rectangle {
                 anchors.centerIn: parent
                 width: 16
                 height: 16
-                radius: 8
+                radius: width / 2
                 color: Theme.none
                 border.width: 1.5
                 border.color: detailsButton.on ? Theme.accent : Theme.textMuted

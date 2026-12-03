@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (C) 2026 Marc Mironescu
 
+#include "appearance.h"
 #include "appwindow.h"
 #include "browser.h"
 #include "tabs.h"
 #include "commandline.h"
+#include "themereport.h"
 #include "translations.h"
 #include "uicheck.h"
 
@@ -16,6 +18,9 @@
 
 int main(int argc, char *argv[])
 {
+    // These runs show nothing, so they need no display; one chosen by the caller is kept.
+    if (CommandLine::wantsNoDisplay(argc, argv) && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("faira"));
     QGuiApplication::setApplicationVersion(QStringLiteral(FAIRA_VERSION));
@@ -26,10 +31,17 @@ int main(int argc, char *argv[])
     Translations::install();
     const CommandLine line = CommandLine::parse(QGuiApplication::arguments());
 
+    if (line.printTheme || line.watchTheme) {
+        Appearance appearance;
+        ThemeReport report(appearance,
+                           line.watchTheme ? ThemeReport::Mode::Watch : ThemeReport::Mode::Once);
+        return app.exec();
+    }
+
     // Must exist before the engine so that no warning during loading is missed.
     std::unique_ptr<UiCheck> check;
     if (line.checkUi)
-        check = std::make_unique<UiCheck>();
+        check = std::make_unique<UiCheck>(line.screenshot);
 
     AppWindow window;
     QQmlApplicationEngine &engine = window.engine();

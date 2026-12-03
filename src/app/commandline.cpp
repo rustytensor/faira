@@ -6,6 +6,8 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 
+#include <cstring>
+
 CommandLine CommandLine::parse(const QStringList &arguments)
 {
     QCommandLineParser parser;
@@ -27,6 +29,28 @@ CommandLine CommandLine::parse(const QStringList &arguments)
                     "Load the main window, wait for the first frame that shows "
                     "the folder's files, print how long that took, then exit."));
     parser.addOption(timeStartOption);
+    const QCommandLineOption screenshotOption(
+            QStringLiteral("screenshot"),
+            QCoreApplication::translate(
+                    "CommandLine",
+                    "With --check-ui: show the window at 1200x800 and save what it shows as a "
+                    "PNG image in <file>."),
+            QCoreApplication::translate("CommandLine", "file"));
+    parser.addOption(screenshotOption);
+    const QCommandLineOption printThemeOption(
+            QStringLiteral("print-theme"),
+            QCoreApplication::translate(
+                    "CommandLine",
+                    "Print the theme, rounding, text size and icon theme Faira follows, as one "
+                    "JSON object, then exit."));
+    parser.addOption(printThemeOption);
+    const QCommandLineOption watchThemeOption(
+            QStringLiteral("watch-theme"),
+            QCoreApplication::translate(
+                    "CommandLine",
+                    "Like --print-theme, then print one more line each time any of it "
+                    "changes, until stopped."));
+    parser.addOption(watchThemeOption);
     // The desktop file passes folders or URLs to open. One window shows them, a tab for each.
     parser.addPositionalArgument(QStringLiteral("locations"),
                                  QCoreApplication::translate("CommandLine", "Folders to open."),
@@ -35,7 +59,21 @@ CommandLine CommandLine::parse(const QStringList &arguments)
 
     CommandLine line;
     line.timeStart = parser.isSet(timeStartOption);
-    line.checkUi = parser.isSet(checkUiOption) || line.timeStart;
+    line.screenshot = parser.value(screenshotOption);
+    line.checkUi = parser.isSet(checkUiOption) || line.timeStart || !line.screenshot.isEmpty();
+    line.printTheme = parser.isSet(printThemeOption);
+    line.watchTheme = parser.isSet(watchThemeOption);
     line.locations = parser.positionalArguments();
     return line;
+}
+
+bool CommandLine::wantsNoDisplay(int argc, const char *const *argv)
+{
+    for (int i = 1; i < argc; ++i) {
+        const char *arg = argv[i];
+        if (std::strcmp(arg, "--print-theme") == 0 || std::strcmp(arg, "--watch-theme") == 0
+            || std::strcmp(arg, "--screenshot") == 0 || std::strncmp(arg, "--screenshot=", 13) == 0)
+            return true;
+    }
+    return false;
 }

@@ -107,6 +107,12 @@ std::shared_ptr<const IconIndex> ThemeIcons::index(bool wait)
     return nullptr;
 }
 
+void ThemeIcons::refresh()
+{
+    checkEnvironment();
+    emit ready();
+}
+
 QString ThemeIcons::firstIn(const IconIndex &index, const QStringList &names) const
 {
     for (const QString &name : names) {

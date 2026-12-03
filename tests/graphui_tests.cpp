@@ -5,14 +5,15 @@
 // this test's own window system (glplatform.cpp), as a machine with no GPU has it. The keys move
 // through the graph and Return opens a folder in the list; the view draws a starry, coloured
 // frame with no warning and labels the node under the mouse; and where 3D cannot start, it says
-// so while every other view goes on working. Then the look of servorra.com's: "Watch it
-// grow" from the key and the button, and a frame of 2,600 nodes made in time, with the window
+// so while every other view goes on working. Its colours follow the theme. Then "Watch it grow"
+// from the key and the button, and a frame of 2,600 nodes made in time, with the window
 // never stalling.
 
 #include "browser.h"
 #include "graphcanvas.h"
 #include "uiharness.h"
 
+#include <QColor>
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
@@ -21,6 +22,7 @@
 #include <QImage>
 #include <QMutex>
 #include <QProcess>
+#include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSet>
@@ -111,6 +113,12 @@ bool git(const QString &folder, const QStringList &arguments, qint64 when = 0)
 GraphCanvas *canvasOf(const UiHarness &ui)
 {
     return qobject_cast<GraphCanvas *>(ui.view(u"graphCanvas"_s));
+}
+
+QObject *themeOf(const UiHarness &ui)
+{
+    QQmlEngine *engine = qmlEngine(ui.window());
+    return engine ? engine->singletonInstance<QObject *>("Faira", "Theme") : nullptr;
 }
 
 QString captionText(const UiHarness &ui)
@@ -228,6 +236,35 @@ void GraphUiTests::graphRendersSomething()
     QTRY_COMPARE(ui.browser().graph()->count(), 9);
     QTRY_VERIFY(ui.view(u"graphCanvas"_s));
     QVERIFY(!ui.view(u"graphNo3D"_s));
+
+    // The canvas draws in the theme's graph colours, as does the view behind it.
+    GraphCanvas *canvas = canvasOf(ui);
+    QVERIFY(canvas);
+    QObject *theme = themeOf(ui);
+    QVERIFY(theme);
+    const auto themed = [theme](const char *role) { return theme->property(role).value<QColor>(); };
+    QVERIFY(themed("graphBackground").isValid());
+    QCOMPARE(ui.view(u"graph"_s)->property("color").value<QColor>(), themed("graphBackground"));
+    QCOMPARE(canvas->background(), themed("graphBackground"));
+    QCOMPARE(canvas->rampStart(), themed("graphRampStart"));
+    QCOMPARE(canvas->rampMiddle(), themed("graphRampMiddle"));
+    QCOMPARE(canvas->rampEnd(), themed("graphRampEnd"));
+    QCOMPARE(canvas->edge(), themed("graphEdge"));
+    QCOMPARE(canvas->pulse(), themed("graphPulse"));
+    QCOMPARE(canvas->star(), themed("graphStar"));
+    QCOMPARE(canvas->labelColor(), themed("graphLabel"));
+    QCOMPARE(canvas->labelDimColor(), themed("graphLabelDim"));
+    QCOMPARE(canvas->labelPixelSize(), theme->property("fontTiny").toInt());
+    QCOMPARE(canvas->frame().palette(), canvas->palette());
+    QCOMPARE(canvas->palette().rampStart.r, themed("graphRampStart").red());
+    // A colour handed in is drawn in at once.
+    const int before = canvas->revision();
+    const QColor old = canvas->pulse();
+    canvas->setPulse(old == QColor(Qt::transparent) ? themed("graphEdge")
+                                                    : QColor(Qt::transparent));
+    QVERIFY(canvas->revision() > before);
+    QCOMPARE(canvas->frame().palette().pulse, canvas->palette().pulse);
+    canvas->setPulse(old);
     QTest::qWait(400); // a few frames
 
     QQuickItem *graph = ui.view(u"graph"_s);

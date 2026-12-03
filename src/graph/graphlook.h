@@ -29,8 +29,29 @@ struct FAIRAGRAPH_EXPORT GraphRgb
     friend bool operator==(const GraphRgb &, const GraphRgb &) = default;
 };
 
-// How the graph looks: the numbers of servorra.com's front-page graph, as plain functions, so the
-// view only draws what they say.
+// The graph's colours, all taken from the window's theme so the graph follows a theme switch: the
+// sky behind it, the three stops of the ramp the top-level folders are coloured along, the faint
+// edges, the pulses (also flashes and the selection ring), the stars and meteors, and the labels of
+// large and small nodes. Zero (black) until the view hands in its theme's colours.
+struct FAIRAGRAPH_EXPORT GraphPalette
+{
+    GraphRgb background;
+    GraphRgb rampStart;
+    GraphRgb rampMiddle;
+    GraphRgb rampEnd;
+    GraphRgb edge;
+    GraphRgb pulse;
+    GraphRgb star;
+    GraphRgb labelBright;
+    GraphRgb labelDim;
+
+    friend bool operator==(const GraphPalette &, const GraphPalette &) = default;
+};
+
+// How the graph looks, as plain functions, so the view only draws what they say: a starry sky, the
+// tree in 3D with faint edges, nodes coloured by top-level folder along a ramp of the theme's
+// colours, sized by the files below them and dimmed with depth, pulses running along the edges, and
+// labels when zoomed in.
 namespace GraphLook {
 
 // The camera stands this far behind the [-1,1] layout.
@@ -40,23 +61,14 @@ inline constexpr double NearestDepth = 0.35;
 // The layout fills this share of the view's shorter side at zoom 1.
 inline constexpr double ViewShare = 0.4;
 
-inline constexpr GraphRgb Background{ 0x1a, 0x1b, 0x26 };
-inline constexpr GraphRgb Teal{ 0x7d, 0xd3, 0xc0 };
-inline constexpr GraphRgb Violet{ 0xbb, 0x9a, 0xf7 };
-inline constexpr GraphRgb Amber{ 0xe0, 0xaf, 0x68 };
-inline constexpr GraphRgb PulseColour{ 0xe6, 0xff, 0xfa };
-inline constexpr GraphRgb LabelBright{ 0xc0, 0xca, 0xf5 };
-inline constexpr GraphRgb LabelDim{ 0x7f, 0x87, 0xa5 };
-
-// Tree edges: teal, faint and thin.
-inline constexpr GraphRgb EdgeColour = Teal;
+// Tree edges, in the palette's edge colour: faint and thin.
 inline constexpr double EdgeAlpha = 0.15;
 inline constexpr double EdgeWidth = 0.6;
 
 // Group 0 is the folder walked; groups 1..25 colour the top-level folders, in turn.
 inline constexpr int GroupCount = 26;
-// The ramp's middle stop: violet at t = 0.6, group 15.
-inline constexpr double VioletAt = 0.6;
+// Where the ramp's middle stop sits: t = 0.6, group 15.
+inline constexpr double RampMiddleAt = 0.6;
 
 // Where the layout lands on the view: its middle and its scale in pixels.
 struct Frame
@@ -94,10 +106,11 @@ double FAIRAGRAPH_EXPORT bandAlpha(DepthBand band);
 // r = (max(0.55, s/420) + size/110) * p * (1 + flash*1.6).
 double FAIRAGRAPH_EXPORT nodeRadius(double s, int size, double p, double flash);
 
-// The colour of a group, as servorra.com reads its colours: the ramp at t = group / 25, teal to
-// violet over t < 0.6, then violet to amber, in straight RGB lines, each channel rounded. Group 0,
-// the folder walked, is teal, group 15 violet, group 25 amber. Out of range is held to the ends.
-GraphRgb FAIRAGRAPH_EXPORT groupColour(int group);
+// The colour of a group: the palette's ramp at t = group / 25, rampStart to rampMiddle over
+// t < 0.6, then rampMiddle to rampEnd, in straight RGB lines, each channel rounded. Group 0, the
+// folder walked, is rampStart, group 15 rampMiddle, group 25 rampEnd. Out of range is held to the
+// ends.
+GraphRgb FAIRAGRAPH_EXPORT groupColour(const GraphPalette &palette, int group);
 // Each node's group: 0 for the folder walked, else 1 + (index of its top-level folder among the
 // folder walked's children) % 25.
 QList<int> FAIRAGRAPH_EXPORT groupsOf(const GraphTree &tree);
@@ -121,7 +134,8 @@ QList<NodeBatch> FAIRAGRAPH_EXPORT batchNodes(const QList<Projected> &points,
 inline constexpr double LabelZoom = 1.6;
 inline constexpr int LabelMost = 36;
 inline constexpr double LabelGap = 6; // px right of the node
-inline constexpr int LabelFontPx = 11; // monospace
+// The labels' monospace size at the window's base font size; the view hands in its own size.
+inline constexpr int LabelFontPx = 11;
 inline constexpr double LabelHalfHeight = 7;
 inline constexpr int LabelBrightSize = 170;
 
@@ -142,6 +156,8 @@ struct Label
     double x = 0; // the text's left edge
     double y = 0; // the text's middle
     QString text;
+    // A large node's label is bright (the palette's labelBright), a small one's dim (labelDim).
+    bool bright = false;
     GraphRgb colour;
     double alpha = 0;
 };
@@ -181,15 +197,16 @@ struct LabelsAvoid
 double FAIRAGRAPH_EXPORT labelMinSize(double zoom);
 // min(1, (zoom - 1.6) * 1.5) * 0.85, 0 below zoom 1.6.
 double FAIRAGRAPH_EXPORT labelAlpha(double zoom);
-// The width of a name in 11 px monospace, as an estimate when no font is at hand.
-double FAIRAGRAPH_EXPORT monospaceWidth(const QString &text);
+// The width of a name in pixelSize px monospace, as an estimate when no font is at hand.
+double FAIRAGRAPH_EXPORT monospaceWidth(const QString &text, int pixelSize = LabelFontPx);
 // The labels of a w x h view: none below zoom 1.6; else the nodes on the view, in front (p > 0.9),
 // shown and at least labelMinSize, biggest first, at most 36, a box never overlapping one placed
-// before, and none for avoid.node or under avoid.box. `measure` gives a text's width
-// (monospaceWidth when not given).
+// before, and none for avoid.node or under avoid.box. Nodes larger than LabelBrightSize get the
+// palette's labelBright, the others its labelDim. `measure` gives a text's width (monospaceWidth
+// when not given).
 QList<Label>
         FAIRAGRAPH_EXPORT placeLabels(const QList<LabelCandidate> &nodes, double zoom, double width,
-                                      double height,
+                                      double height, const GraphPalette &palette,
                                       const std::function<double(const QString &)> &measure = { },
                                       const LabelsAvoid &avoid = { });
 // The box a label's text takes: from its left edge, LabelHalfHeight above and below its middle.

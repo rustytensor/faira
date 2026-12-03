@@ -54,7 +54,7 @@ Rectangle {
 
         width: ListView.view ? ListView.view.width : 0
         height: Theme.rowHeight
-        radius: Theme.radius - 2
+        radius: Theme.radiusSmall
         color: current ? Theme.cursorRow
                        : marked ? Theme.restingRow
                                 : (mouse.containsMouse ? Theme.hoverRow : Theme.none)
@@ -66,7 +66,7 @@ Rectangle {
         Rectangle {
             anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 6 }
             width: 2
-            radius: 1
+            radius: width / 2
             visible: row.marked
             color: Theme.accent
         }

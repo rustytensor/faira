@@ -1,8 +1,9 @@
 # Faira
 
 Faira is a file manager for Omarchy and any other Linux desktop. It is made for Hyprland and works
-just as well without it. It follows the colours of the active Omarchy theme, and falls back to its
-own light and dark palette elsewhere. It aims to be quiet and pleasant to look at, quick from the
+just as well without it. It follows the active Omarchy theme live (every colour, light or dark,
+its text size and its icon theme) and Hyprland's window rounding, and falls back to a built-in
+light and dark palette elsewhere. It aims to be quiet and pleasant to look at, quick from the
 keyboard, and careful with your files: delete goes to the trash, every operation can be undone and
 a name clash is always asked about.
 
@@ -43,7 +44,41 @@ Then:
 
 Pass `-DBUILD_TESTING=OFF` to skip the tests. `faira --check-ui` loads the main window and exits,
 which is handy for checking a build on a machine without a display
-(`QT_QPA_PLATFORM=offscreen faira --check-ui`).
+(`QT_QPA_PLATFORM=offscreen faira --check-ui`). With `--screenshot <file.png>` it also shows the
+window at 1200x800 and saves what it shows as a PNG image.
+
+## Theme
+
+Faira takes its colours from one `colors.toml`, the first that exists of:
+
+1. `~/.config/faira/colors.toml` (`$XDG_CONFIG_HOME/faira`): a theme of your own;
+2. `~/.local/state/omarchy/current/theme/colors.toml` (`$XDG_STATE_HOME`): the current Omarchy
+   theme.
+
+Without either it uses its built-in palette, Omarchy's Tokyo Night when dark and Catppuccin Latte
+when light, following the desktop's light or dark preference (the settings portal's
+`color-scheme`).
+
+The file uses Omarchy's keys: `accent`, `selection`, `muted`, `background`, `dark_background`,
+`darker_background`, `lighter_background`, `foreground`, `dark_foreground`, `light_foreground`,
+`bright_foreground`, `red`, `yellow`, `orange`, `green`, `cyan`, `blue`, `magenta`, and `mode`
+(`"dark"` or `"light"`). A value is a six-digit hex colour, quoted or not, optionally followed by
+a `# comment`; anything else is ignored, and a key that is missing or ignored takes the built-in
+palette's value for the file's mode. The 3D graph view takes its colours from the same theme.
+
+Everything follows changes as they happen, without a restart: an edit, an Omarchy theme switch, a
+theme of your own made or removed, Omarchy installed later.
+
+- Corners follow Hyprland's `decoration:rounding` (asked of `hyprctl`, again whenever Hyprland
+  reloads its configuration); elsewhere the radius is 8.
+- Text sizes follow Omarchy's `[font] base-size`, from `~/.config/omarchy/shell.toml` or else the
+  theme's `shell.toml`, scaled from 12.
+- File and place icons use the icon theme the Omarchy theme names in `icons.theme`, else the
+  desktop's.
+
+`faira --print-theme` prints what Faira found as one JSON object (source, path, mode, the 18
+colours, radius, rounding source, normal text size, icon theme) and exits; `faira --watch-theme`
+prints it, then one more line each time any of it changes. Neither needs a display.
 
 ## Services
 

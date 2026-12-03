@@ -15,7 +15,7 @@
 
 namespace Faira {
 
-// The starry sky behind the graph, as servorra.com's: three layers of stars (far: many and tiny,
+// The starry sky behind the graph: three layers of stars (far: many and tiny,
 // middle, near: few and larger) twinkling in groups, each layer shifting with the graph's turn by
 // its depth (parallax), and now and then a shooting star. Times are in milliseconds.
 class FAIRAGRAPH_EXPORT GraphSky
@@ -23,7 +23,8 @@ class FAIRAGRAPH_EXPORT GraphSky
 public:
     static constexpr int LayerCount = 3;
     static constexpr int TwinkleGroups = 4;
-    static constexpr double WhiteShare = 0.78;
+    // The share of stars in the palette's plain star colour; the rest take the ramp's stops.
+    static constexpr double PlainShare = 0.78;
     static constexpr double FirstMeteorMinMs = 2500;
     static constexpr double FirstMeteorMaxMs = 5500;
     static constexpr double MeteorMinMs = 7000;
@@ -38,16 +39,18 @@ public:
     };
     static LayerKind kind(int layer);
 
-    enum Tint { White = 0, TintTeal = 1, TintViolet = 2, TintAmber = 3 };
+    // A star's colour, as a role: the palette's star colour, or one of the ramp's three stops.
+    enum Tint { TintPlain = 0, TintStart = 1, TintMiddle = 2, TintEnd = 3 };
     static constexpr int TintCount = 4;
-    static GraphRgb tintColour(int tint);
+    // The colour of a tint in a palette: star, rampStart, rampMiddle or rampEnd.
+    static GraphRgb tintColour(const GraphPalette &palette, int tint);
 
     struct Star
     {
         double x = 0; // 0..1 of the tile
         double y = 0;
         double r = 0;
-        int tint = White;
+        int tint = TintPlain;
         int group = 0;
     };
 
@@ -73,7 +76,7 @@ public:
     double tile() const { return m_tile; }
     const QList<Star> &stars(int layer) const { return m_layers[layer]; }
 
-    // A twinkle group's brightness at time t in a layer, as the site's Universe.astro has it:
+    // A twinkle group's brightness at time t in a layer, a slow sine per group and layer:
     // 0.7 + 0.3 * sin(t * 0.0011 * (1 + group * 0.37) + group * 1.9 + layer).
     static double twinkle(double tMs, int group, int layer);
     // A layer's alpha before twinkling: 0.55 + 0.4 * depth.

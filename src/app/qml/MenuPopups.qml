@@ -122,7 +122,7 @@ Item {
                         Rectangle {
                             visible: !entry.separator && entry.current
                             anchors { fill: parent; leftMargin: 4; rightMargin: 4 }
-                            radius: 4
+                            radius: Theme.radiusSmall
                             color: Theme.cursorRow
                         }
 

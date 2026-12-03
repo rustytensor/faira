@@ -49,10 +49,10 @@ public:
     // The graph last built, and where each of its nodes is.
     const GraphTree &tree() const { return m_tree; }
     const QList<GraphPoint> &positions() const { return m_positions; }
-    // The same graph laid out as servorra.com lays out its own (SiteLayout), in [-1,1], with each
+    // The same graph laid out for the view (GalaxyLayout), in [-1,1], with each
     // node's size (1..255), colour group (GraphLook::groupsOf) and the time it first appeared
     // (GraphHistory::bornTimes), for the view and "Watch it grow".
-    const QList<GraphPoint> &sitePositions() const { return m_sitePositions; }
+    const QList<GraphPoint> &layoutPositions() const { return m_layoutPositions; }
     const QList<int> &sizes() const { return m_sizes; }
     const QList<int> &groups() const { return m_groups; }
     const QList<qint64> &bornTimes() const { return m_born; }
@@ -96,7 +96,7 @@ private:
     {
         GraphTree tree;
         QList<GraphPoint> positions;
-        QList<GraphPoint> sitePositions;
+        QList<GraphPoint> layoutPositions;
         QList<int> sizes;
         QList<int> groups;
         QList<qint64> born;
@@ -109,7 +109,7 @@ private:
     bool m_running = false;
     GraphTree m_tree;
     QList<GraphPoint> m_positions;
-    QList<GraphPoint> m_sitePositions;
+    QList<GraphPoint> m_layoutPositions;
     QList<int> m_sizes;
     QList<int> m_groups;
     QList<qint64> m_born;

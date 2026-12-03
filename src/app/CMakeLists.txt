@@ -29,7 +29,11 @@ qt_add_library(faira-ui SHARED
     thumbnailprovider.h thumbnailprovider.cpp
     details.h details.cpp
     preview.h preview.cpp
-    themefile.h themefile.cpp
+    appearance.h appearance.cpp
+    hyprlandrounding.h hyprlandrounding.cpp
+    palette.h palette.cpp
+    themecolors.h themecolors.cpp
+    themereport.h themereport.cpp
     translations.h translations.cpp
 )
 
@@ -95,7 +99,7 @@ qt_add_qml_module(faira-ui
 target_include_directories(faira-ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(faira-ui
-    PUBLIC faira-core faira-thumbs faira-graph faira-index Qt6::Gui Qt6::Qml Qt6::Quick
+    PUBLIC faira-core faira-thumbs faira-graph faira-index Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus
     PRIVATE faira_warnings)
 
 set_target_properties(faira-ui PROPERTIES

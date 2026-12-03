@@ -63,7 +63,7 @@ Rectangle {
         width: Math.min(parent.width - Theme.spacing * 4, 680)
         height: Math.min(parent.height - Theme.spacing * 4,
                          rows.contentHeight + title.height + pageBar.height + Theme.spacing * 5)
-        radius: Theme.radius * 1.5
+        radius: Theme.radius
         color: Theme.card
         border.color: Theme.cardBorder
         border.width: 1
@@ -122,7 +122,7 @@ Rectangle {
                     Accessible.onPressAction: panel.prefs.page = tab.index
                     width: tabText.implicitWidth + Theme.spacing * 2
                     height: Theme.buttonHeight - 2
-                    radius: Theme.radius - 2
+                    radius: Theme.radius
                     color: chosen ? Theme.accentSoft : (tabMouse.containsMouse ? Theme.buttonHover : Theme.button)
                     Behavior on color { ColorAnimation { duration: Theme.quick } }
                     border.color: chosen ? Theme.accent : Theme.none
@@ -218,7 +218,7 @@ Rectangle {
                 }
                 width: ListView.view ? ListView.view.width : 0
                 height: Math.max(Theme.rowHeight + 14, texts.implicitHeight + 12)
-                radius: Theme.radius - 2
+                radius: Theme.radiusSmall
                 color: current ? Theme.cursorRow : (rowMouse.containsMouse ? Theme.hoverRow : Theme.none)
                 Behavior on color { ColorAnimation { duration: Theme.quick } }
                 border.width: current ? Theme.focusWidth : 0
@@ -269,7 +269,7 @@ Rectangle {
                               verticalCenter: parent.verticalCenter }
                     width: row.removable ? removeText.implicitWidth + Theme.spacing * 1.5 : 0
                     height: Theme.buttonHeight - 4
-                    radius: Theme.radius - 2
+                    radius: Theme.radius
                     color: removeMouse.containsMouse ? Theme.buttonHover : Theme.button
 
                     Text {
@@ -321,7 +321,7 @@ Rectangle {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         width: buttonText.implicitWidth + Theme.spacing * 2
                         height: parent.height
-                        radius: Theme.radius - 2
+                        radius: Theme.radius
                         color: buttonMouse.containsMouse ? Theme.buttonHover : Theme.button
                         border.color: Theme.cardBorder
                         border.width: 1
@@ -355,7 +355,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 40
                         height: 22
-                        radius: 11
+                        radius: height / 2
                         color: row.on ? Theme.accent : (switchMouse.containsMouse ? Theme.buttonHover : Theme.track)
                         Behavior on color { ColorAnimation { duration: Theme.quick } }
 
@@ -365,7 +365,7 @@ Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 16
                             height: 16
-                            radius: 8
+                            radius: width / 2
                             color: row.on ? Theme.card : Theme.textMuted
                         }
 
@@ -401,7 +401,7 @@ Rectangle {
                                 Accessible.onPressAction: panel.prefs.choose(row.index, segment.index)
                                 width: segmentText.implicitWidth + Theme.spacing * 1.5
                                 height: control.height
-                                radius: Theme.radius - 2
+                                radius: Theme.radius
                                 color: chosen ? Theme.accentSoft : (segmentMouse.containsMouse ? Theme.buttonHover : Theme.button)
                                 Behavior on color { ColorAnimation { duration: Theme.quick } }
                                 border.color: chosen ? Theme.accent : Theme.none
@@ -429,7 +429,7 @@ Rectangle {
                     Rectangle {
                         visible: row.kind === Preferences.Text
                         anchors.fill: parent
-                        radius: Theme.radius - 2
+                        radius: Theme.radius
                         color: Theme.field
                         border.color: input.activeFocus ? Theme.accent : Theme.cardBorder
                         border.width: 1

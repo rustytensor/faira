@@ -37,9 +37,9 @@ struct GraphVertex
     unsigned char a;
 };
 
-// One frame of the graph as triangles, the way servorra.com draws its graph on a 2D canvas: the
-// sky (three layers of stars and the shooting stars), the tree's edges, the nodes (far band first,
-// one batch per colour and band), a ring round the selected node, and the pulses (a soft glow
+// One frame of the graph as flat triangles, in the colours of its palette: the sky (three layers
+// of stars and the shooting stars), the tree's edges, the nodes (far band first, one batch per
+// colour and band), a ring round the selected node, and the pulses (a soft glow
 // under a bright dot). Every shape is a fan or a strip with a one-pixel soft edge, so it is
 // smooth without multisampling. Also the labels to write and where each node landed, for the
 // mouse. Qt Core only, so it can be checked without a window.
@@ -57,6 +57,12 @@ public:
                   const QList<int> &groups, const QStringList &names,
                   const QList<QPair<int, int>> &edges);
     int nodeCount() const { return int(m_points.size()); }
+
+    // The colours the next frames are drawn in: edges in edge, nodes along the ramp, flashes, the
+    // selection ring and pulses in pulse, stars and meteors in star (some stars in the ramp's
+    // stops), labels in labelBright or labelDim.
+    void setPalette(const GraphPalette &palette) { m_palette = palette; }
+    const GraphPalette &palette() const { return m_palette; }
 
     struct View
     {
@@ -125,6 +131,7 @@ private:
     QList<int> m_groups;
     QStringList m_names;
     QList<QPair<int, int>> m_edges;
+    GraphPalette m_palette;
 
     QList<GraphLook::Projected> m_projected;
     std::vector<double> m_radii;

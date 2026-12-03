@@ -73,8 +73,10 @@ QImage GlyphProvider::requestImage(const QString &id, QSize *size, const QSize &
     int pixels = std::max(requestedSize.width(), requestedSize.height());
     if (pixels <= 0)
         pixels = defaultPixels;
+    // The colour always comes from FileGlyphs::source(), so one that does not read is a
+    // hand-made address: it is drawn invisible rather than in a colour of no theme.
     const QImage glyph =
-            FileGlyphs::draw(kind, colour.isValid() ? colour : QColor(Qt::gray), pixels);
+            FileGlyphs::draw(kind, colour.isValid() ? colour : QColor(Qt::transparent), pixels);
     if (size)
         *size = glyph.size();
     return glyph;

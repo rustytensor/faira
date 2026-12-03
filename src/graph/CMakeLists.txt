@@ -4,10 +4,10 @@
 # faira-graph: what the graph view shows, with no interface. graphtree.h walks a
 # folder and everything below it into nodes joined to their parent folder, folders only when the
 # tree is large; forcelayout.h places the nodes in 3D, the same way every time; graphbuilder.h does
-# both on a worker thread. Qt Core only, like faira-core. The look of servorra.com's graph
-# as numbers the view draws: graphlook.h (projection, depth bands, colours, node sizes, labels),
-# sitelayout.h (the site's layout), graphmotion.h (turning, zoom, pulses, flashes), graphsky.h (the
-# stars), graphgrowth.h (when each node appeared, and "Watch it grow") and graphframe.h (one frame
+# both on a worker thread. Qt Core only, like faira-core. The graph's look as numbers the view
+# draws, its colours taken from the theme: graphlook.h (projection, depth bands, the palette, node
+# sizes, labels), galaxylayout.h (the galaxy-like layout the view shows), graphmotion.h (turning,
+# zoom, pulses, flashes), graphsky.h (the stars), graphgrowth.h (when each node appeared, and "Watch it grow") and graphframe.h (one frame
 # of it all as triangles, ready for the view to copy to the screen).
 
 add_library(faira-graph SHARED
@@ -15,7 +15,7 @@ add_library(faira-graph SHARED
     forcelayout.h forcelayout.cpp
     graphbuilder.h graphbuilder.cpp
     graphlook.h graphlook.cpp
-    sitelayout.h sitelayout.cpp
+    galaxylayout.h galaxylayout.cpp
     graphmotion.h graphmotion.cpp
     graphsky.h graphsky.cpp
     graphgrowth.h graphgrowth.cpp

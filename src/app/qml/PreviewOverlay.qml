@@ -34,7 +34,7 @@ Rectangle {
     Rectangle {
         id: card
         anchors { fill: parent; margins: Theme.spacing * 3 }
-        radius: Theme.radius * 1.5
+        radius: Theme.radius
         color: Theme.card
         border.color: Theme.cardBorder
         border.width: 1

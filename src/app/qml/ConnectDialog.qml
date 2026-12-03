@@ -39,7 +39,7 @@ Rectangle {
         anchors.centerIn: parent
         width: Math.min(Theme.dialogWidth, dialog.width - Theme.spacing * 4)
         height: content.implicitHeight + Theme.spacing * 4
-        radius: Theme.radius * 1.5
+        radius: Theme.radius
         color: Theme.card
         border.color: Theme.cardBorder
         border.width: 1
@@ -63,7 +63,7 @@ Rectangle {
             Rectangle {
                 width: parent.width
                 height: Theme.rowHeight + 4
-                radius: 4
+                radius: Theme.radius
                 color: Theme.field
                 border.color: Theme.accent
                 border.width: 1

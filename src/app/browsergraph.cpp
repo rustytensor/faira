@@ -8,14 +8,8 @@
 
 #include "browser.h"
 
-#include "graphlook.h"
-
-#include <QColor>
-
 #include <QQuickWindow>
 #include <QSGRendererInterface>
-
-using namespace Qt::StringLiterals;
 
 void Browser::startGraph()
 {
@@ -88,18 +82,6 @@ bool Browser::graphCanDraw(QObject *window) const
         return false;
     const QSGRendererInterface::GraphicsApi api = renderer->graphicsApi();
     return QSGRendererInterface::isApiRhiBased(api) && api != QSGRendererInterface::Null;
-}
-
-QVariantMap Browser::graphPalette() const
-{
-    const auto colour = [](const Faira::GraphRgb &rgb) {
-        return QVariant::fromValue(QColor(rgb.r, rgb.g, rgb.b));
-    };
-    return { { u"background"_s, colour(Faira::GraphLook::Background) },
-             { u"text"_s, colour(Faira::GraphLook::LabelBright) },
-             { u"dim"_s, colour(Faira::GraphLook::LabelDim) },
-             { u"accent"_s, colour(Faira::GraphLook::Teal) },
-             { u"panel"_s, colour(Faira::GraphLook::Background) } };
 }
 
 bool Browser::graphKey(int key)

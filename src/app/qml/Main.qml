@@ -225,6 +225,11 @@ Window {
             Math.ceil(Theme.spacing * 3.25 + Theme.iconSize + 10))
     }
     Component.onCompleted: tellRowFont()
+    // The text size follows Omarchy's live, so the widths are measured again when it changes.
+    Connections {
+        target: Theme
+        function onFontNormalChanged() { root.tellRowFont() }
+    }
     onBrowserChanged: {
         tellRowFont()
         giveKeysBack()

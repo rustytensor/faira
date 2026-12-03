@@ -33,10 +33,11 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-// Faira's own palette, as Theme.qml writes it.
-constexpr auto builtinDarkBackground = "#1c1916";
-constexpr auto builtinDarkAccent = "#e0894a";
-constexpr auto builtinLightBackground = "#f7f2eb";
+// The built-in palette (Omarchy's Tokyo Night and Catppuccin Latte). The tests run without a
+// session bus, so with no theme it is the dark one.
+constexpr auto builtinDarkBackground = "#1a1b26";
+constexpr auto builtinDarkAccent = "#7aa2f7";
+constexpr auto builtinLightBackground = "#eff1f5";
 
 bool writeFile(const QString &path, const QByteArray &bytes)
 {
@@ -197,6 +198,7 @@ class LookUiTests : public QObject
 
 private slots:
     void themeFollowsOmarchy();
+    void sizesAndGraphFollowTheTheme();
     void noColoursOutsideTheTheme();
     void scalesOnHiDPI();
     void startsQuickly();
@@ -271,6 +273,42 @@ void LookUiTests::themeFollowsOmarchy()
     theme = themeOf(ui);
     QCOMPARE(colourOf(theme, "accent"), QString::fromLatin1(builtinDarkAccent));
     QVERIFY(distinctColours(ui.window()->grabWindow()) >= 8);
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
+}
+
+void LookUiTests::sizesAndGraphFollowTheTheme()
+{
+    UiHarness ui;
+    const QString current = ui.scratch() + u"/state/omarchy/current"_s;
+    QVERIFY(writeFile(current + u"/theme/colors.toml"_s,
+                      "mode = \"dark\"\nbackground = \"#202020\"\n"));
+    QVERIFY(writeFile(current + u"/theme/shell.toml"_s, "[font]\nbase-size = 12\n"));
+    QVERIFY(ui.makeFile(u"a.txt"_s));
+    QVERIFY(ui.start({ ui.root() }));
+    QObject *theme = themeOf(ui);
+    QVERIFY(theme);
+
+    // The default radius off Hyprland; small marks and rows keep to 4 of it.
+    QCOMPARE(theme->property("radius").toInt(), 8);
+    QCOMPARE(theme->property("radiusSmall").toInt(), 4);
+    // Base size 12: the sizes the window is drawn for.
+    QCOMPARE(theme->property("fontNormal").toInt(), 14);
+    QCOMPARE(theme->property("fontSmall").toInt(), 12);
+    QCOMPARE(theme->property("fontTitle").toInt(), 20);
+
+    // A larger base size scales every text size, live.
+    QVERIFY(writeFile(current + u"/theme/shell.toml"_s, "[font]\nbase-size = 18\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(theme->property("fontNormal").toInt(), 21, 2000);
+    QCOMPARE(theme->property("fontSmall").toInt(), 18);
+    QCOMPARE(theme->property("fontTitle").toInt(), 30);
+
+    // The graph's sky is the theme's background, dark or light, and its ramp the theme's own.
+    QCOMPARE(colourOf(theme, "graphBackground"), u"#202020"_s);
+    QCOMPARE(colourOf(theme, "graphRampStart"), colourOf(theme, "cyan"));
+    QVERIFY(writeFile(current + u"/theme/colors.toml"_s, "mode = \"light\"\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(colourOf(theme, "graphBackground"),
+                              QString::fromLatin1(builtinLightBackground), 2000);
+    QCOMPARE(colourOf(theme, "graphRampEnd"), u"#df8e1d"_s);
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }
 

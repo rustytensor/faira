@@ -57,13 +57,13 @@ Rectangle {
         Rectangle {
             width: parent.width
             height: 4
-            radius: 2
+            radius: Theme.radiusSmall
             color: Theme.track
 
             Rectangle {
                 width: parent.width * strip.ops.progressFraction
                 height: parent.height
-                radius: 2
+                radius: Theme.radiusSmall
                 color: Theme.accent
                 Behavior on width { NumberAnimation { duration: 120 } }
             }

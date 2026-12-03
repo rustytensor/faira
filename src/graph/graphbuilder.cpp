@@ -5,7 +5,7 @@
 
 #include "graphgrowth.h"
 #include "graphlook.h"
-#include "sitelayout.h"
+#include "galaxylayout.h"
 
 #include <QDir>
 #include <QLocale>
@@ -60,7 +60,7 @@ void GraphBuilder::clear()
     stop();
     m_tree = GraphTree();
     m_positions.clear();
-    m_sitePositions.clear();
+    m_layoutPositions.clear();
     m_sizes.clear();
     m_groups.clear();
     m_born.clear();
@@ -78,10 +78,10 @@ void GraphBuilder::run(quint64 generation, QString folder, bool showHidden,
     made.positions = ForceLayout::layOut(made.tree, stop.get());
     if (stop->load())
         return;
-    made.sitePositions = SiteLayout::layOut(made.tree, stop.get());
+    made.layoutPositions = GalaxyLayout::layOut(made.tree, stop.get());
     if (stop->load())
         return;
-    made.sizes = SiteLayout::sizes(made.tree);
+    made.sizes = GalaxyLayout::sizes(made.tree);
     made.groups = GraphLook::groupsOf(made.tree);
     made.born = GraphHistory::bornTimes(made.tree, stop.get());
     if (stop->load())
@@ -100,7 +100,7 @@ void GraphBuilder::receive(quint64 generation, Built made)
         return;
     m_tree = std::move(made.tree);
     m_positions = std::move(made.positions);
-    m_sitePositions = std::move(made.sitePositions);
+    m_layoutPositions = std::move(made.layoutPositions);
     m_sizes = std::move(made.sizes);
     m_groups = std::move(made.groups);
     m_born = std::move(made.born);

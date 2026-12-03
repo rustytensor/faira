@@ -77,9 +77,6 @@ class Browser : public QObject
     Q_PROPERTY(int graphHover READ graphHover NOTIFY graphNodeChanged)
     Q_PROPERTY(int graphLabelNode READ graphLabelNode NOTIFY graphNodeChanged)
     Q_PROPERTY(QString graphLabel READ graphLabel NOTIFY graphNodeChanged)
-    // The graph's own colours, servorra.com's whatever the desktop's theme is: background, text, dim,
-    // accent (teal) and panel (the background, for what floats over the graph).
-    Q_PROPERTY(QVariantMap graphPalette READ graphPalette CONSTANT)
 
     // The sidebar: places, then pinned folders. The keyboard is in it or in the files (Tab).
     // Its cursor counts the places first, then the pinned folders after them.
@@ -425,7 +422,6 @@ public:
     // triangles. FAIRA_NO_3D set in the environment says no, so the view's other face can
     // be seen and tested.
     Q_INVOKABLE bool graphCanDraw(QObject *window) const;
-    QVariantMap graphPalette() const;
 
     // Folders open in place in the list view. Off by default; turning it off closes them.
     bool tree() const { return m_tree; }

@@ -38,6 +38,9 @@ public:
     // folder), or empty.
     QString placeFileFor(const QString &place, bool wait = false);
 
+    // The icon theme in use changed: what was found is dropped and the rows ask again.
+    void refresh();
+
 signals:
     // The themes were walked: answers given empty before may have an icon now.
     void ready();

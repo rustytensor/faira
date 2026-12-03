@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(faira
-    VERSION 0.1.0
+    VERSION 0.6.0
     DESCRIPTION "A file manager for Omarchy and any Linux desktop"
     LANGUAGES CXX)
 
@@ -15,7 +15,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(GNUInstallDirs)
 include(CTest)   # defines BUILD_TESTING (on by default) and enables ctest
 
-set(rf_qt_components Core Gui Qml Quick LinguistTools)
+set(rf_qt_components Core Gui Qml Quick DBus LinguistTools)
 if(BUILD_TESTING)
     list(APPEND rf_qt_components Test)
 endif()

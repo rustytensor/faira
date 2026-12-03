@@ -97,6 +97,9 @@ UiHarness::UiHarness()
     qputenv("XDG_STATE_HOME", m_scratch.filePath(QStringLiteral("state")).toUtf8());
     // Custom icons, the trash and the user's applications live in this test's own data folder.
     qputenv("XDG_DATA_HOME", m_scratch.filePath(QStringLiteral("data")).toUtf8());
+    // The window's corners follow Hyprland's rounding when it runs; the tests keep the default
+    // radius, whatever desktop runs them.
+    qunsetenv("HYPRLAND_INSTANCE_SIGNATURE");
 }
 
 void UiHarness::drawWithOpenGL()

@@ -24,9 +24,14 @@ constexpr double ClickSlack = 4;
 
 QColor colourOf(const Faira::GraphRgb &rgb, double alpha = 1)
 {
-    QColor c(rgb.r, rgb.g, rgb.b);
+    QColor c = QColor::fromRgb(rgb.r, rgb.g, rgb.b);
     c.setAlphaF(float(std::clamp(alpha, 0.0, 1.0)));
     return c;
+}
+
+Faira::GraphRgb rgbOf(const QColor &colour)
+{
+    return { colour.red(), colour.green(), colour.blue() };
 }
 
 // The scene graph's nodes of the canvas: the triangles, then the bright and the dim labels.
@@ -45,12 +50,56 @@ GraphCanvas::GraphCanvas(QQuickItem *parent) : QQuickItem(parent)
     setFlag(ItemHasContents);
     setAcceptedMouseButtons(Qt::LeftButton);
     setAcceptHoverEvents(true);
-    m_labelFont.setFamily(QStringLiteral("monospace"));
+    // Any fixed-pitch face until the QML around it hands in the theme's.
     m_labelFont.setStyleHint(QFont::TypeWriter);
+    m_labelFont.setFixedPitch(true);
     m_labelFont.setPixelSize(Faira::GraphLook::LabelFontPx);
 }
 
 GraphCanvas::~GraphCanvas() = default;
+
+void GraphCanvas::setColour(QColor &field, const QColor &colour)
+{
+    if (colour == field)
+        return;
+    field = colour;
+    m_frame.setPalette(palette());
+    emit paletteChanged();
+    prepare();
+    update();
+}
+
+Faira::GraphPalette GraphCanvas::palette() const
+{
+    return { rgbOf(m_background), rgbOf(m_rampStart),  rgbOf(m_rampMiddle),
+             rgbOf(m_rampEnd),    rgbOf(m_edge),       rgbOf(m_pulse),
+             rgbOf(m_star),       rgbOf(m_labelColor), rgbOf(m_labelDimColor) };
+}
+
+void GraphCanvas::setLabelFamily(const QString &family)
+{
+    if (family == m_labelFont.family())
+        return;
+    m_labelFont.setFamily(family);
+    labelFontSet();
+}
+
+void GraphCanvas::setLabelPixelSize(int pixels)
+{
+    if (pixels <= 0 || pixels == m_labelFont.pixelSize())
+        return;
+    m_labelFont.setPixelSize(pixels);
+    labelFontSet();
+}
+
+void GraphCanvas::labelFontSet()
+{
+    // The laid-out names were measured in the old font.
+    m_layouts.clear();
+    emit labelFontChanged();
+    prepare();
+    update();
+}
 
 void GraphCanvas::setBuilder(Faira::GraphBuilder *builder)
 {
@@ -113,7 +162,7 @@ void GraphCanvas::graphBuilt()
     QList<QPair<int, int>> edges;
     if (m_builder) {
         const Faira::GraphTree &tree = m_builder->tree();
-        points = m_builder->sitePositions();
+        points = m_builder->layoutPositions();
         const int n = int(std::min<qsizetype>(tree.size(), points.size()));
         points.resize(n);
         sizes = m_builder->sizes();
@@ -384,15 +433,15 @@ QSGNode *GraphCanvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
     root->dim->clear();
     const QList<Faira::GraphLook::Label> &labels = m_frame.labels();
     const double alpha = labels.isEmpty() ? 0.0 : labels.first().alpha;
-    root->bright->setColor(colourOf(Faira::GraphLook::LabelBright, alpha));
-    root->dim->setColor(colourOf(Faira::GraphLook::LabelDim, alpha));
+    const Faira::GraphPalette &colours = m_frame.palette();
+    root->bright->setColor(colourOf(colours.labelBright, alpha));
+    root->dim->setColor(colourOf(colours.labelDim, alpha));
     const QFontMetricsF metrics(m_labelFont);
     for (const Faira::GraphLook::Label &label : labels) {
         auto found = m_layouts.constFind(label.text);
         if (found == m_layouts.cend())
             continue;
-        QSGTextNode *node =
-                label.colour == Faira::GraphLook::LabelBright ? root->bright : root->dim;
+        QSGTextNode *node = label.bright ? root->bright : root->dim;
         node->addTextLayout(QPointF(label.x, label.y - metrics.height() / 2), found->get());
     }
     return root;

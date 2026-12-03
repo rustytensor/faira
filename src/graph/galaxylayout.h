@@ -16,14 +16,14 @@ namespace Faira {
 
 class GraphTree;
 
-// The layout of servorra.com's graph: every node pushes every other away (far groups taken as one
+// The graph's layout, a loose galaxy of folders: every node pushes every other away (far groups taken as one
 // through an octree, Barnes-Hut), each tree edge is a spring of weight 1, a weak pull holds all
 // near the middle, for 260 steps that shrink as they go, each step's force held to +-1 per axis.
 // The start comes from a normal distribution with seed 7, so the same tree always lands the same
 // way. At the end the layout is centred and scaled so its largest coordinate is exactly 1.
 //
 // Plain and blocking: call it from a worker thread.
-class FAIRAGRAPH_EXPORT SiteLayout
+class FAIRAGRAPH_EXPORT GalaxyLayout
 {
 public:
     static constexpr int Iterations = 260;

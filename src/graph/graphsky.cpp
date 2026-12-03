@@ -31,19 +31,19 @@ GraphSky::LayerKind GraphSky::kind(int layer)
     return { 0.9, 0.000035, 0.9, 1.7 };
 }
 
-GraphRgb GraphSky::tintColour(int tint)
+GraphRgb GraphSky::tintColour(const GraphPalette &palette, int tint)
 {
     switch (tint) {
-    case TintTeal:
-        return GraphLook::Teal;
-    case TintViolet:
-        return GraphLook::Violet;
-    case TintAmber:
-        return GraphLook::Amber;
+    case TintStart:
+        return palette.rampStart;
+    case TintMiddle:
+        return palette.rampMiddle;
+    case TintEnd:
+        return palette.rampEnd;
     default:
         break;
     }
-    return { 0xec, 0xf0, 0xff };
+    return palette.star;
 }
 
 double GraphSky::Meteor::fade() const
@@ -83,10 +83,10 @@ void GraphSky::build(double width, double height)
             const double u = unit();
             s.r = k.minRadius + (k.maxRadius - k.minRadius) * u * u;
             const double t = unit();
-            s.tint = t < WhiteShare ? White
-                    : t < 0.86      ? TintTeal
-                    : t < 0.94      ? TintViolet
-                                    : TintAmber;
+            s.tint = t < PlainShare ? TintPlain
+                    : t < 0.86      ? TintStart
+                    : t < 0.94      ? TintMiddle
+                                    : TintEnd;
             s.group = std::min(TwinkleGroups - 1, int(unit() * TwinkleGroups));
             stars.append(s);
         }

@@ -5,67 +5,24 @@ pragma Singleton
 
 import QtQuick
 
-// Every colour, size and spacing the window uses, by name. No other file holds a literal colour.
+// Every colour, size and spacing the window uses, by name. No other QML file holds a literal
+// colour.
 //
-// The colours follow the active Omarchy theme (ThemeFile reads
-// $XDG_STATE_HOME/omarchy/current/theme/colors.toml and follows switches as they happen). A colour
-// the theme does not give, or every colour when there is no theme, comes from Faira's own palette
-// below: warm charcoal and ginger, in a dark and a light variant. The theme's colours are mapped
-// onto the window's roles in one place, the "Roles" section.
+// The colours, the corner radius, the text size and the icons follow Appearance: the person's
+// own colors.toml, else the current Omarchy theme, else Faira's built-in palette (Omarchy's
+// Tokyo Night when dark, Catppuccin Latte when light), switched live. The theme's colours are
+// mapped onto the window's roles in one place, the "Roles" section, and every other colour is
+// made from them, the 3D graph's included.
 QtObject {
     id: theme
 
-    // Faira's own palette, in the theme's colour names.
-    readonly property var builtinDark: ({
-        accent: "#e0894a",
-        selection: "#4a3526",
-        muted: "#7b6f62",
-        background: "#1c1916",
-        dark_background: "#171512",
-        darker_background: "#11100e",
-        lighter_background: "#26221e",
-        foreground: "#e4d8c8",
-        dark_foreground: "#a99b8a",
-        light_foreground: "#efe5d8",
-        bright_foreground: "#faf4ec",
-        red: "#d96a5b",
-        yellow: "#e2b763",
-        orange: "#e0894a",
-        green: "#9fb872",
-        cyan: "#7fb6a7",
-        blue: "#82a0c2",
-        magenta: "#c08ba8"
-    })
-    readonly property var builtinLight: ({
-        accent: "#bf6527",
-        selection: "#f1d6bd",
-        muted: "#9a8b7a",
-        background: "#f7f2eb",
-        dark_background: "#efe8de",
-        darker_background: "#e5dccf",
-        lighter_background: "#fdfbf8",
-        foreground: "#2a231c",
-        dark_foreground: "#66594b",
-        light_foreground: "#3b3229",
-        bright_foreground: "#14100c",
-        red: "#b5463a",
-        yellow: "#9c7418",
-        orange: "#bf6527",
-        green: "#5d7d31",
-        cyan: "#3c8375",
-        blue: "#3d6494",
-        magenta: "#8d4e71"
-    })
-
-    // "dark" or "light", as the theme says (dark without a theme).
-    readonly property string mode: ThemeFile.mode === "light" ? "light" : "dark"
+    // "dark" or "light", as the theme says.
+    readonly property string mode: Appearance.mode === "light" ? "light" : "dark"
     readonly property bool light: mode === "light"
-    readonly property var builtin: light ? builtinLight : builtinDark
 
-    // A Faira colour: the theme's, or the palette's when the theme has none by that name.
-    function faira(name) {
-        const given = ThemeFile.colors[name]
-        return given !== undefined ? given : builtin[name]
+    // A colour of the theme by its colors.toml name; Appearance gives every one of them.
+    function themeColour(name) {
+        return Appearance.colors[name]
     }
     // A colour `amount` (0 to 1) of the way from a to b.
     function mix(a, b, amount) {
@@ -77,24 +34,24 @@ QtObject {
     }
 
     // ---- The theme's colours, by their own names.
-    readonly property color accent: faira("accent")
-    readonly property color selection: faira("selection")
-    readonly property color muted: faira("muted")
-    readonly property color background: faira("background")
-    readonly property color darkBackground: faira("dark_background")
-    readonly property color darkerBackground: faira("darker_background")
-    readonly property color lighterBackground: faira("lighter_background")
-    readonly property color foreground: faira("foreground")
-    readonly property color darkForeground: faira("dark_foreground")
-    readonly property color lightForeground: faira("light_foreground")
-    readonly property color brightForeground: faira("bright_foreground")
-    readonly property color red: faira("red")
-    readonly property color yellow: faira("yellow")
-    readonly property color orange: faira("orange")
-    readonly property color green: faira("green")
-    readonly property color cyan: faira("cyan")
-    readonly property color blue: faira("blue")
-    readonly property color magenta: faira("magenta")
+    readonly property color accent: themeColour("accent")
+    readonly property color selection: themeColour("selection")
+    readonly property color muted: themeColour("muted")
+    readonly property color background: themeColour("background")
+    readonly property color darkBackground: themeColour("dark_background")
+    readonly property color darkerBackground: themeColour("darker_background")
+    readonly property color lighterBackground: themeColour("lighter_background")
+    readonly property color foreground: themeColour("foreground")
+    readonly property color darkForeground: themeColour("dark_foreground")
+    readonly property color lightForeground: themeColour("light_foreground")
+    readonly property color brightForeground: themeColour("bright_foreground")
+    readonly property color red: themeColour("red")
+    readonly property color yellow: themeColour("yellow")
+    readonly property color orange: themeColour("orange")
+    readonly property color green: themeColour("green")
+    readonly property color cyan: themeColour("cyan")
+    readonly property color blue: themeColour("blue")
+    readonly property color magenta: themeColour("magenta")
 
     // ---- Roles: what each part of the window is drawn in.
     // Nothing: a fill or border that is not there.
@@ -166,6 +123,23 @@ QtObject {
         return categoryColors[category] ?? categoryColors.file
     }
 
+    // The 3D graph: the theme's background as its sky, its nodes coloured along a ramp of the
+    // theme's own colours (cyan, then magenta, then yellow) by top-level folder, its edges and
+    // its stars in the theme's text colours, so it looks at home in any theme, dark or light.
+    readonly property color graphBackground: background
+    readonly property color graphRampStart: cyan
+    readonly property color graphRampMiddle: magenta
+    readonly property color graphRampEnd: yellow
+    readonly property color graphEdge: mix(cyan, foreground, 0.25)
+    // Pulses along the edges, the ring round the chosen node, a flashing node's glow.
+    readonly property color graphPulse: light ? mix(cyan, foreground, 0.35) : mix(cyan, brightForeground, 0.6)
+    // Stars and shooting stars: bright on a dark sky, soft ink on a light one.
+    readonly property color graphStar: light ? mix(foreground, background, 0.3) : brightForeground
+    readonly property color graphLabel: brightForeground
+    readonly property color graphLabelDim: darkForeground
+    // The tooltip and the button that floats over the graph.
+    readonly property color graphPanel: lighterBackground
+
     // ---- Sizes, in logical pixels (Qt scales them for the screen).
     // The spacing scale: every gap and margin is one of these or a step of `spacing`.
     readonly property int spaceTiny: 2
@@ -175,17 +149,18 @@ QtObject {
     readonly property int spaceLarge: 18
     readonly property int spaceHuge: 24
 
-    // Corner radii: small for marks and rows, normal for buttons and fields, large for cards.
-    readonly property int radiusSmall: 4
-    property int radius: 8
-    readonly property int radiusLarge: 12
+    // Corner radii: the desktop's window rounding (Hyprland's, else 8) for every rounded panel,
+    // dialog, button and field, and no more than 4 of it for small marks and rows.
+    readonly property int radius: Appearance.radius
+    readonly property int radiusSmall: Math.min(4, radius)
 
-    // The type scale.
-    readonly property int fontTiny: 11
-    property int fontSmall: 12
-    property int fontNormal: 14
-    property int fontLarge: 17
-    readonly property int fontTitle: 20
+    // The type scale, drawn for Omarchy's base text size 12 and scaled with it.
+    readonly property real fontScale: Appearance.fontScale
+    readonly property int fontTiny: Math.round(11 * fontScale)
+    readonly property int fontSmall: Math.round(12 * fontScale)
+    readonly property int fontNormal: Appearance.fontNormal
+    readonly property int fontLarge: Math.round(17 * fontScale)
+    readonly property int fontTitle: Math.round(20 * fontScale)
     // Text files in the preview.
     property string monoFamily: "monospace"
 

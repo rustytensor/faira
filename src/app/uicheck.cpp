@@ -6,7 +6,9 @@
 #include "browser.h"
 #include "foldermodel.h"
 
+#include <QFile>
 #include <QGuiApplication>
+#include <QImage>
 #include <QQmlApplicationEngine>
 #include <QQmlError>
 #include <QQuickWindow>
@@ -51,7 +53,7 @@ void countingHandler(QtMsgType type, const QMessageLogContext &context, const QS
 
 } // namespace
 
-UiCheck::UiCheck()
+UiCheck::UiCheck(const QString &screenshot) : m_screenshot(screenshot)
 {
     m_clock.start();
     // Draw in software: the check is about the window loading, and should not depend on the
@@ -88,6 +90,9 @@ int UiCheck::run(QQmlApplicationEngine &engine)
         return 1;
     }
 
+    if (!m_screenshot.isEmpty())
+        window->resize(ScreenshotWidth, ScreenshotHeight);
+
     // The first finished frame means the window was shown with all its content in place.
     connect(
             window, &QQuickWindow::frameSwapped, this, [this, window] { frameDone(window); },
@@ -101,6 +106,12 @@ void UiCheck::frameDone(QQuickWindow *window)
 {
     if (m_done)
         return;
+    // A picture is taken of the window at its full size, not of a frame drawn before.
+    if (!m_screenshot.isEmpty() && window->size() != QSize(ScreenshotWidth, ScreenshotHeight)) {
+        window->resize(ScreenshotWidth, ScreenshotHeight);
+        window->update();
+        return;
+    }
     if (m_browser) {
         // A frame counts once the folder is read and its files were in the window it drew.
         const Faira::FolderModel *model = m_browser->model();
@@ -134,6 +145,10 @@ void UiCheck::finish(QQuickWindow *window, bool shown)
     } else if (const int count = qmlWarnings.load(); count > 0) {
         std::fprintf(stderr, "faira: QML reported %d warning(s) while loading\n", count);
         code = 3;
+    } else if (!m_screenshot.isEmpty() && !window->grabWindow().save(m_screenshot, "PNG")) {
+        std::fprintf(stderr, "faira: could not save the picture in %s\n",
+                     QFile::encodeName(m_screenshot).constData());
+        code = 4;
     }
     QCoreApplication::exit(code);
 }

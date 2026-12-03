@@ -3,9 +3,9 @@
 
 // The graph view's library on real files: the tree walked into nodes and edges, folders only for
 // a large tree, and a layout that is the same every time, keeps nodes apart and is made off the
-// UI thread. Then the look of servorra.com's graph as numbers: projection, colours, the
-// site's layout, node sizes, motion, pulses, the sky, labels and "Watch it grow". Then the
-// palette and the twinkle exactly as the site's code has them, and labels kept clear of the tooltip.
+// UI thread. Then the graph's look as numbers: projection, the palette's ramp and how a frame uses
+// it, the galaxy layout, node sizes, motion, pulses, the sky, labels and "Watch it grow". Then the
+// twinkle exactly, and labels kept clear of the tooltip.
 
 #include "forcelayout.h"
 #include "graphbuilder.h"
@@ -15,7 +15,7 @@
 #include "graphmotion.h"
 #include "graphsky.h"
 #include "graphtree.h"
-#include "sitelayout.h"
+#include "galaxylayout.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -48,16 +48,16 @@ private slots:
     void graphCapsLargeTrees();
     void graphLayoutIsStable();
     void graphWalkSkipsLinkLoops();
-    void graphProjectsLikeTheSite();
-    void graphPaletteExactlyLikeTheSite();
-    void graphLayoutMatchesTheSite();
-    void graphNodesDrawLikeTheSite();
-    void graphMovesLikeTheSite();
+    void graphProjectsInPerspective();
+    void graphPaletteFollowsTheRamp();
+    void graphGalaxyLayoutIsExact();
+    void graphNodesDrawInBands();
+    void graphMovesAndZooms();
     void graphPulsesGlow();
-    void graphSkyLikeTheSite();
-    void graphLabelsLikeTheSite();
+    void graphSkyHasStarsAndMeteors();
+    void graphLabelsWhenZoomedIn();
     void graphGrowsOverTime();
-    void graphTwinkleExactlyLikeTheSite();
+    void graphTwinkleIsExact();
     void graphLabelNotUnderTooltip();
 };
 
@@ -95,6 +95,33 @@ qint64 build(GraphBuilder &builder, const QString &root, int timeoutMs)
 QString nameOf(const GraphTree &tree, int index)
 {
     return index < 0 ? QStringLiteral("(none)") : tree.node(index).name;
+}
+
+GraphRgb rgb(int value)
+{
+    return { (value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff };
+}
+
+// A palette as a dark theme (Tokyo Night) gives it, every role a different colour.
+GraphPalette tokyoNight()
+{
+    GraphPalette palette;
+    palette.background = rgb(0x1a1b26);
+    palette.rampStart = rgb(0x449dab);
+    palette.rampMiddle = rgb(0xad8ee6);
+    palette.rampEnd = rgb(0xe0af68);
+    palette.edge = rgb(0x7dcfff);
+    palette.pulse = rgb(0xb4f9f8);
+    palette.star = rgb(0xa9b1d6);
+    palette.labelBright = rgb(0xc0caf5);
+    palette.labelDim = rgb(0x7f87a5);
+    return palette;
+}
+
+// A vertex's colour channel: the colour premultiplied by its alpha, as GraphFrame stores it.
+int premultiplied(int channel, double alpha)
+{
+    return std::clamp(int(std::lround(channel * alpha)), 0, 255);
 }
 
 } // namespace
@@ -313,7 +340,7 @@ QList<int> bigParents()
 
 } // namespace
 
-void GraphTests::graphProjectsLikeTheSite()
+void GraphTests::graphProjectsInPerspective()
 {
     using namespace GraphLook;
     const Frame frame = frameFor(1000, 1000, 1);
@@ -352,20 +379,63 @@ void GraphTests::graphProjectsLikeTheSite()
              qPrintable(describe(at.x) + u' ' + describe(at.p)));
 }
 
-void GraphTests::graphPaletteExactlyLikeTheSite()
+void GraphTests::graphPaletteFollowsTheRamp()
 {
     using namespace GraphLook;
-    // The site's readColors: colour(i) is the ramp at t = i / 25, teal..violet over t < 0.6, then
-    // violet..amber, each channel rounded.
+    // colour(i) is the palette's ramp at t = i / 25, rampStart..rampMiddle over t < 0.6, then
+    // rampMiddle..rampEnd, each channel rounded.
+    const GraphPalette palette = tokyoNight();
     QCOMPARE(GroupCount, 26);
-    QCOMPARE(groupColour(0).name(), u"#7dd3c0"_s);
-    QCOMPARE(groupColour(1).name(), u"#81cfc4"_s);
-    QCOMPARE(groupColour(15).name(), u"#bb9af7"_s);
-    QCOMPARE(groupColour(25).name(), u"#e0af68"_s);
-    QCOMPARE(Background.name(), u"#1a1b26"_s);
-    QCOMPARE(EdgeColour.name(), u"#7dd3c0"_s);
+    QCOMPARE(groupColour(palette, 0), palette.rampStart);
+    QCOMPARE(groupColour(palette, 15), palette.rampMiddle);
+    QCOMPARE(groupColour(palette, 25), palette.rampEnd);
+    QCOMPARE(groupColour(palette, -3), palette.rampStart);
+    QCOMPARE(groupColour(palette, 99), palette.rampEnd);
+    // Group 1: t = 0.04, a fifteenth of the way from rampStart to rampMiddle.
+    const double share = (1.0 / 25) / 0.6;
+    const auto mixed = [share](int a, int b) { return int(std::lround(a + (b - a) * share)); };
+    const GraphRgb one{ mixed(palette.rampStart.r, palette.rampMiddle.r),
+                        mixed(palette.rampStart.g, palette.rampMiddle.g),
+                        mixed(palette.rampStart.b, palette.rampMiddle.b) };
+    QCOMPARE(groupColour(palette, 1), one);
+    QCOMPARE(groupColour(palette, 1).name(), u"#4b9caf"_s);
+    // Another theme moves the whole ramp.
+    GraphPalette light = palette;
+    light.rampStart = rgb(0x2e7de9);
+    QCOMPARE(groupColour(light, 0), light.rampStart);
+    QVERIFY(groupColour(light, 1) != groupColour(palette, 1));
+    QCOMPARE(groupColour(light, 25), palette.rampEnd);
     QCOMPARE(EdgeAlpha, 0.15);
     QCOMPARE(EdgeWidth, 0.6);
+
+    // GraphFrame draws in the palette it is given. Two nodes and one edge, no sky: the edge comes
+    // first, its spine (vertex 1) at EdgeAlpha * 0.75 (the line's width over its soft half-width)
+    // in the edge colour, premultiplied. The selected node's ring is in the pulse colour at 0.7.
+    GraphFrame drawn;
+    drawn.setPalette(palette);
+    QCOMPARE(drawn.palette(), palette);
+    drawn.setGraph({ { 0, 0, 0 }, { 0.5, 0, 0 } }, { 255, 100 }, { 0, 1 }, { u"root"_s, u"a"_s },
+                   { { 1, 0 } });
+    GraphFrame::View view;
+    view.width = 800;
+    view.height = 600;
+    view.selected = 0;
+    drawn.prepare(view, nullptr, nullptr, nullptr, nullptr);
+    QCOMPARE(drawn.drawnEdges(), 1);
+    QVERIFY(drawn.vertices().size() > 2);
+    const double spine = EdgeAlpha * (EdgeWidth / (EdgeWidth / 2 + GraphFrame::Feather));
+    const GraphVertex &edgeSpine = drawn.vertices().at(1);
+    QCOMPARE(int(edgeSpine.r), premultiplied(palette.edge.r, spine));
+    QCOMPARE(int(edgeSpine.g), premultiplied(palette.edge.g, spine));
+    QCOMPARE(int(edgeSpine.b), premultiplied(palette.edge.b, spine));
+    QCOMPARE(int(edgeSpine.a), premultiplied(255, spine));
+    const bool ringInPulse = std::any_of(
+            drawn.vertices().cbegin(), drawn.vertices().cend(), [&palette](const GraphVertex &v) {
+                return v.a == premultiplied(255, 0.7) && v.r == premultiplied(palette.pulse.r, 0.7)
+                        && v.g == premultiplied(palette.pulse.g, 0.7)
+                        && v.b == premultiplied(palette.pulse.b, 0.7);
+            });
+    QVERIFY2(ringInPulse, "no vertex of the selection ring in the pulse colour");
 
     // The small tree: root's children are a, b, f1.txt, f2.txt (folders first), groups 1..4; what
     // is below a top-level folder takes its group.
@@ -398,19 +468,19 @@ void GraphTests::graphPaletteExactlyLikeTheSite()
     QCOMPARE(wrapped.at(many.indexOf(wide + u"/t26"_s)), 2);
 }
 
-void GraphTests::graphLayoutMatchesTheSite()
+void GraphTests::graphGalaxyLayoutIsExact()
 {
-    QCOMPARE(SiteLayout::sizes(QList<qint64>{ 0, 1, 3, 7 }), (QList<int>{ 1, 85, 170, 255 }));
-    QVERIFY(near(SiteLayout::repulsionFor(2411), 0.004, 1e-15));
-    QVERIFY(near(SiteLayout::repulsionFor(2600), 0.004 * std::sqrt(2411.0 / 2600), 1e-15));
-    QVERIFY(near(SiteLayout::stepAt(0), 0.084, 1e-15));
-    QVERIFY(near(SiteLayout::stepAt(130), 0.044, 1e-15));
-    QVERIFY(near(SiteLayout::stepAt(259), 0.08 / 260 + 0.004, 1e-15));
-    QCOMPARE(SiteLayout::Iterations, 260);
-    QCOMPARE(SiteLayout::Seed, quint64(7));
+    QCOMPARE(GalaxyLayout::sizes(QList<qint64>{ 0, 1, 3, 7 }), (QList<int>{ 1, 85, 170, 255 }));
+    QVERIFY(near(GalaxyLayout::repulsionFor(2411), 0.004, 1e-15));
+    QVERIFY(near(GalaxyLayout::repulsionFor(2600), 0.004 * std::sqrt(2411.0 / 2600), 1e-15));
+    QVERIFY(near(GalaxyLayout::stepAt(0), 0.084, 1e-15));
+    QVERIFY(near(GalaxyLayout::stepAt(130), 0.044, 1e-15));
+    QVERIFY(near(GalaxyLayout::stepAt(259), 0.08 / 260 + 0.004, 1e-15));
+    QCOMPARE(GalaxyLayout::Iterations, 260);
+    QCOMPARE(GalaxyLayout::Seed, quint64(7));
 
     // The start is a standard normal distribution: 30,000 values, mean 0 and variance 1.
-    const QList<GraphPoint> start = SiteLayout::start(10000);
+    const QList<GraphPoint> start = GalaxyLayout::start(10000);
     double sum = 0, squares = 0;
     for (const GraphPoint &p : start) {
         sum += p.x + p.y + p.z;
@@ -419,12 +489,12 @@ void GraphTests::graphLayoutMatchesTheSite()
     const double mean = sum / 30000, variance = squares / 30000 - mean * mean;
     QVERIFY2(std::abs(mean) < 0.03 && std::abs(variance - 1) < 0.04,
              qPrintable(describe(mean) + u' ' + describe(variance)));
-    QVERIFY(SiteLayout::start(10000) == start);
+    QVERIFY(GalaxyLayout::start(10000) == start);
 
     // The octree's push is close to the exact sum over every pair (RMS error under 3%).
-    const QList<GraphPoint> points = SiteLayout::start(2600);
-    const QList<GraphPoint> exact = SiteLayout::repulsion(points, 1, true);
-    const QList<GraphPoint> fast = SiteLayout::repulsion(points, 1, false);
+    const QList<GraphPoint> points = GalaxyLayout::start(2600);
+    const QList<GraphPoint> exact = GalaxyLayout::repulsion(points, 1, true);
+    const QList<GraphPoint> fast = GalaxyLayout::repulsion(points, 1, false);
     double error = 0, size = 0;
     for (int i = 0; i < 2600; ++i) {
         const double dx = fast[i].x - exact[i].x, dy = fast[i].y - exact[i].y,
@@ -438,11 +508,11 @@ void GraphTests::graphLayoutMatchesTheSite()
     const QList<int> parents = bigParents();
     QElapsedTimer clock;
     clock.start();
-    const QList<GraphPoint> laid = SiteLayout::layOut(parents);
+    const QList<GraphPoint> laid = GalaxyLayout::layOut(parents);
     const qint64 took = clock.elapsed();
     QCOMPARE(laid.size(), 2600);
     QVERIFY2(took < 5000, qPrintable(u"took %1 ms"_s.arg(took)));
-    QVERIFY(SiteLayout::layOut(parents) == laid);
+    QVERIFY(GalaxyLayout::layOut(parents) == laid);
     double largest = 0, mx = 0, my = 0, mz = 0;
     for (const GraphPoint &p : laid) {
         largest = std::max({ largest, std::abs(p.x), std::abs(p.y), std::abs(p.z) });
@@ -467,18 +537,18 @@ void GraphTests::graphLayoutMatchesTheSite()
     const QString root = scratch.filePath(u"root"_s);
     QVERIFY(makeSmallTree(root));
     const GraphTree tree = GraphTree::walk(root, false);
-    const QList<int> sizes = SiteLayout::sizes(tree);
+    const QList<int> sizes = GalaxyLayout::sizes(tree);
     // root holds 3 files (the largest), a holds 1, b none: log2(2)/log2(4)*255 = 127.
     QCOMPARE(sizes.at(0), 255);
     QCOMPARE(sizes.at(tree.indexOf(root + u"/a"_s)), 127);
     QCOMPARE(sizes.at(tree.indexOf(root + u"/b"_s)), 1);
     QCOMPARE(sizes.at(tree.indexOf(root + u"/f1.txt"_s)), 1);
-    const QList<GraphPoint> small = SiteLayout::layOut(tree);
+    const QList<GraphPoint> small = GalaxyLayout::layOut(tree);
     QCOMPARE(small.size(), tree.size());
-    QVERIFY(SiteLayout::layOut(tree) == small);
+    QVERIFY(GalaxyLayout::layOut(tree) == small);
 }
 
-void GraphTests::graphNodesDrawLikeTheSite()
+void GraphTests::graphNodesDrawInBands()
 {
     using namespace GraphLook;
     const double r = nodeRadius(400, 255, 1, 0);
@@ -512,7 +582,7 @@ void GraphTests::graphNodesDrawLikeTheSite()
     QCOMPARE(some[0].nodes, QList<int>{ 0 });
 }
 
-void GraphTests::graphMovesLikeTheSite()
+void GraphTests::graphMovesAndZooms()
 {
     GraphMotion motion;
     QCOMPARE(motion.rotY(), 0.6);
@@ -581,7 +651,33 @@ void GraphTests::graphPulsesGlow()
     QCOMPARE(GraphPulses::GlowAlpha, 0.18);
     QCOMPARE(GraphPulses::DotRadius, 1.6);
     QCOMPARE(GraphPulses::DotAlpha, 0.95);
-    QCOMPARE(GraphLook::PulseColour.name(), u"#e6fffa"_s);
+    // Pulses are drawn in the palette's pulse colour: the bright dot at DotAlpha, premultiplied.
+    {
+        const GraphPalette palette = tokyoNight();
+        GraphPulses running;
+        running.setEdges({ { 1, 0 } });
+        GraphFlash lit;
+        lit.resize(2);
+        running.step(16, &lit);
+        QCOMPARE(running.pulses().size(), 1);
+        GraphFrame drawn;
+        drawn.setPalette(palette);
+        drawn.setGraph({ { 0, 0, 0 }, { 0.5, 0, 0 } }, { 255, 100 }, { 0, 1 },
+                       { u"root"_s, u"a"_s }, { { 1, 0 } });
+        GraphFrame::View view;
+        view.width = 800;
+        view.height = 600;
+        drawn.prepare(view, nullptr, &running, nullptr, nullptr);
+        QCOMPARE(drawn.drawnPulses(), 1);
+        const auto inPulse = [&palette](const GraphVertex &v, double alpha) {
+            return v.a == premultiplied(255, alpha) && v.r == premultiplied(palette.pulse.r, alpha)
+                    && v.g == premultiplied(palette.pulse.g, alpha)
+                    && v.b == premultiplied(palette.pulse.b, alpha);
+        };
+        QVERIFY(std::any_of(
+                drawn.vertices().cbegin(), drawn.vertices().cend(),
+                [&inPulse](const GraphVertex &v) { return inPulse(v, GraphPulses::DotAlpha); }));
+    }
 
     // One edge: one pulse; it arrives after ceil(1 / (v * 16 * 0.06)) frames and flashes its end.
     GraphPulses one;
@@ -636,7 +732,7 @@ void GraphTests::graphPulsesGlow()
     QCOMPARE(on.size(), 50);
 }
 
-void GraphTests::graphSkyLikeTheSite()
+void GraphTests::graphSkyHasStarsAndMeteors()
 {
     GraphSky sky;
     sky.build(1000, 1000);
@@ -644,7 +740,7 @@ void GraphTests::graphSkyLikeTheSite()
     QCOMPARE(sky.stars(1).size(), 100);
     QCOMPARE(sky.stars(2).size(), 35);
     const double radii[3][2] = { { 0.35, 0.8 }, { 0.6, 1.15 }, { 0.9, 1.7 } };
-    int white = 0, total = 0;
+    int plain = 0, total = 0;
     for (int layer = 0; layer < 3; ++layer) {
         QSet<int> groups;
         for (const GraphSky::Star &s : sky.stars(layer)) {
@@ -652,19 +748,25 @@ void GraphTests::graphSkyLikeTheSite()
             QVERIFY(s.x >= 0 && s.x <= 1 && s.y >= 0 && s.y <= 1);
             QVERIFY(s.tint >= 0 && s.tint < 4);
             groups.insert(s.group);
-            white += s.tint == GraphSky::White ? 1 : 0;
+            plain += s.tint == GraphSky::TintPlain ? 1 : 0;
             ++total;
         }
         QCOMPARE(groups, (QSet<int>{ 0, 1, 2, 3 }));
     }
-    QVERIFY2(near(double(white) / total, 0.78, 0.07),
-             qPrintable(u"%1 of %2 white"_s.arg(white).arg(total)));
+    QVERIFY2(near(double(plain) / total, 0.78, 0.07),
+             qPrintable(u"%1 of %2 plain"_s.arg(plain).arg(total)));
+    // The tints are roles in the palette: plain stars in its star colour, the rest the ramp's stops.
+    const GraphPalette palette = tokyoNight();
+    QCOMPARE(GraphSky::tintColour(palette, GraphSky::TintPlain), palette.star);
+    QCOMPARE(GraphSky::tintColour(palette, GraphSky::TintStart), palette.rampStart);
+    QCOMPARE(GraphSky::tintColour(palette, GraphSky::TintMiddle), palette.rampMiddle);
+    QCOMPARE(GraphSky::tintColour(palette, GraphSky::TintEnd), palette.rampEnd);
     // The same sky every time.
     GraphSky again;
     again.build(1000, 1000);
     QCOMPARE(again.stars(2).first().x, sky.stars(2).first().x);
 
-    // Twinkle, as the site's Universe.astro has it (see graphTwinkleExactlyLikeTheSite):
+    // Twinkle (see graphTwinkleIsExact):
     // 0.7 + 0.3 sin(t * 0.0011 * (1 + group * 0.37) + group * 1.9 + layer).
     QCOMPARE(GraphSky::twinkle(0, 0, 0), 0.7);
     QVERIFY(near(GraphSky::twinkle(1000, 1, 0), 0.7 + 0.3 * std::sin(1.1 * 1.37 + 1.9), 1e-12));
@@ -706,9 +808,10 @@ void GraphTests::graphSkyLikeTheSite()
     QVERIFY(sky.meteors().size() <= 1);
 }
 
-void GraphTests::graphLabelsLikeTheSite()
+void GraphTests::graphLabelsWhenZoomedIn()
 {
     using namespace GraphLook;
+    const GraphPalette palette = tokyoNight();
     QCOMPARE(labelMinSize(1.6), 200.0);
     QVERIFY(near(labelMinSize(2.6), 110, 1e-9));
     QCOMPARE(labelMinSize(5), 40.0);
@@ -720,14 +823,14 @@ void GraphTests::graphLabelsLikeTheSite()
     QList<LabelCandidate> nodes;
     for (int k = 0; k < 40; ++k)
         nodes.append({ 100, 20.0 + k * 20, 1.0, 200 + k, u"n%1"_s.arg(k) });
-    QCOMPARE(placeLabels(nodes, 1.59, 1000, 1000).size(), 0);
-    QList<Label> labels = placeLabels(nodes, 3, 1000, 1000);
+    QCOMPARE(placeLabels(nodes, 1.59, 1000, 1000, palette).size(), 0);
+    QList<Label> labels = placeLabels(nodes, 3, 1000, 1000, palette);
     QCOMPARE(labels.size(), 36);
     QCOMPARE(labels.first().text, u"n39"_s);
     QCOMPARE(labels.first().x, 106.0);
     QCOMPARE(labels.first().y, nodes[39].y);
     QCOMPARE(labels.last().text, u"n4"_s);
-    QCOMPARE(labels.first().colour.name(), u"#c0caf5"_s);
+    QCOMPARE(labels.first().colour, palette.labelBright);
     QCOMPARE(labels.first().alpha, 0.85);
 
     // Overlaps, colours and the rules for what is labelled.
@@ -741,22 +844,24 @@ void GraphTests::graphLabelsLikeTheSite()
         { 100, 600, 1.0, 39, u"small"_s }, // below 40 even zoomed in all the way
         { 100, 700, 1.0, 255, u"hidden"_s, false },
     };
-    labels = placeLabels(mixed, 7, 1000, 1000);
+    labels = placeLabels(mixed, 7, 1000, 1000, palette);
     QStringList texts;
     for (const Label &l : labels)
         texts.append(l.text);
     QCOMPARE(texts, (QStringList{ u"big"_s, u"bright"_s, u"dim"_s }));
-    QCOMPARE(labels[1].colour.name(), u"#c0caf5"_s);
-    QCOMPARE(labels[2].colour.name(), u"#7f87a5"_s);
+    QCOMPARE(labels[1].colour, palette.labelBright);
+    QCOMPARE(labels[2].colour, palette.labelDim);
+    QVERIFY(labels[1].bright);
+    QVERIFY(!labels[2].bright);
     // At zoom 2 only sizes of at least 164 are labelled.
-    labels = placeLabels(mixed, 2, 1000, 1000);
+    labels = placeLabels(mixed, 2, 1000, 1000, palette);
     texts.clear();
     for (const Label &l : labels)
         texts.append(l.text);
     QCOMPARE(texts, (QStringList{ u"big"_s, u"bright"_s, u"dim"_s }));
-    labels = placeLabels(mixed, 2.2, 1000, 1000);
+    labels = placeLabels(mixed, 2.2, 1000, 1000, palette);
     QCOMPARE(labels.size(), 3);
-    labels = placeLabels(mixed, 1.9, 1000, 1000);
+    labels = placeLabels(mixed, 1.9, 1000, 1000, palette);
     QCOMPARE(labels.size(), 1); // 173 at least: bright (171) and dim (170) are left out
 
     // The hover tooltip: "name · N files".
@@ -885,7 +990,7 @@ void GraphTests::graphGrowsOverTime()
     QCOMPARE(times.at(0), may);
 }
 
-void GraphTests::graphTwinkleExactlyLikeTheSite()
+void GraphTests::graphTwinkleIsExact()
 {
     // 0.7 + 0.3 sin(1000 * 0.0011 * 1.74 + 3.8 + 1) = 0.7 + 0.3 sin(6.714).
     const double t = GraphSky::twinkle(1000, 2, 1);
@@ -915,7 +1020,8 @@ void GraphTests::graphLabelNotUnderTooltip()
     for (int i = 0; i < builder.count(); ++i)
         names.append(tree.node(i).name);
     GraphFrame frame;
-    frame.setGraph(builder.sitePositions(), builder.sizes(), builder.groups(), names, tree.edges());
+    frame.setGraph(builder.layoutPositions(), builder.sizes(), builder.groups(), names,
+                   tree.edges());
 
     // A wide window, 1920 x 800, as the graph opens: turned 0.6 and tipped -0.25, zoomed to 3.
     GraphFrame::View view;

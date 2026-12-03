@@ -25,11 +25,12 @@
 
 class QTextLayout;
 
-// The graph view's drawing, as servorra.com's front-page graph: a starry sky, the tree's edges,
-// the nodes coloured by top-level folder in three depth bands, pulses running along the edges,
-// labels when zoomed in, and "Watch it grow". Everything it shows is worked out in faira-graph
+// The graph view's drawing: a starry sky, the tree's edges, the nodes coloured by top-level folder
+// along a ramp of the theme's colours in three depth bands, pulses running along the edges, labels
+// when zoomed in, and "Watch it grow". Everything it shows is worked out in faira-graph
 // (GraphFrame and the classes it draws from); this item keeps the time, takes the mouse, and
-// copies each frame to the scene graph as one batch of triangles and two of text.
+// copies each frame to the scene graph as one batch of triangles and two of text. Its colours and
+// label font come from the QML around it, bound to the theme, and it redraws when they change.
 //
 // advance() moves it on by one frame; the QML around it calls it on every frame shown.
 class GraphCanvas : public QQuickItem
@@ -52,6 +53,20 @@ class GraphCanvas : public QQuickItem
     // Goes up by one with every frame made, for what is placed on the nodes.
     Q_PROPERTY(int revision READ revision NOTIFY framed)
     Q_PROPERTY(double zoom READ zoom NOTIFY framed)
+    // The colours drawn in (see Faira::GraphPalette); the alpha of each is ignored.
+    Q_PROPERTY(QColor background READ background WRITE setBackground NOTIFY paletteChanged)
+    Q_PROPERTY(QColor rampStart READ rampStart WRITE setRampStart NOTIFY paletteChanged)
+    Q_PROPERTY(QColor rampMiddle READ rampMiddle WRITE setRampMiddle NOTIFY paletteChanged)
+    Q_PROPERTY(QColor rampEnd READ rampEnd WRITE setRampEnd NOTIFY paletteChanged)
+    Q_PROPERTY(QColor edge READ edge WRITE setEdge NOTIFY paletteChanged)
+    Q_PROPERTY(QColor pulse READ pulse WRITE setPulse NOTIFY paletteChanged)
+    Q_PROPERTY(QColor star READ star WRITE setStar NOTIFY paletteChanged)
+    Q_PROPERTY(QColor labelColor READ labelColor WRITE setLabelColor NOTIFY paletteChanged)
+    Q_PROPERTY(QColor labelDimColor READ labelDimColor WRITE setLabelDimColor NOTIFY paletteChanged)
+    // The labels' monospace font: its family and its size in pixels.
+    Q_PROPERTY(QString labelFamily READ labelFamily WRITE setLabelFamily NOTIFY labelFontChanged)
+    Q_PROPERTY(
+            int labelPixelSize READ labelPixelSize WRITE setLabelPixelSize NOTIFY labelFontChanged)
 
 public:
     // How long the last frame of "Watch it grow" stays before the whole graph is back.
@@ -77,6 +92,32 @@ public:
     int revision() const { return m_revision; }
     double zoom() const { return m_motion.zoom(); }
 
+    QColor background() const { return m_background; }
+    void setBackground(const QColor &colour) { setColour(m_background, colour); }
+    QColor rampStart() const { return m_rampStart; }
+    void setRampStart(const QColor &colour) { setColour(m_rampStart, colour); }
+    QColor rampMiddle() const { return m_rampMiddle; }
+    void setRampMiddle(const QColor &colour) { setColour(m_rampMiddle, colour); }
+    QColor rampEnd() const { return m_rampEnd; }
+    void setRampEnd(const QColor &colour) { setColour(m_rampEnd, colour); }
+    QColor edge() const { return m_edge; }
+    void setEdge(const QColor &colour) { setColour(m_edge, colour); }
+    QColor pulse() const { return m_pulse; }
+    void setPulse(const QColor &colour) { setColour(m_pulse, colour); }
+    QColor star() const { return m_star; }
+    void setStar(const QColor &colour) { setColour(m_star, colour); }
+    QColor labelColor() const { return m_labelColor; }
+    void setLabelColor(const QColor &colour) { setColour(m_labelColor, colour); }
+    QColor labelDimColor() const { return m_labelDimColor; }
+    void setLabelDimColor(const QColor &colour) { setColour(m_labelDimColor, colour); }
+    QString labelFamily() const { return m_labelFont.family(); }
+    void setLabelFamily(const QString &family);
+    int labelPixelSize() const { return m_labelFont.pixelSize(); }
+    void setLabelPixelSize(int pixels);
+
+    // The palette the colour properties make, as the frame is drawn in.
+    Faira::GraphPalette palette() const;
+
     // Moves time on by ms and makes the next frame.
     Q_INVOKABLE void advance(double ms);
     // Where a node is drawn in this item, (-1, -1) for none.
@@ -100,6 +141,8 @@ signals:
     void tooltipChanged();
     void growthChanged();
     void framed();
+    void paletteChanged();
+    void labelFontChanged();
     // The mouse came over a node (-1: over none), clicked one, or double-clicked one.
     void hovered(int node);
     void clicked(int node);
@@ -120,6 +163,8 @@ private:
     void graphBuilt();
     void prepare();
     void setHover(int node);
+    void setColour(QColor &field, const QColor &colour);
+    void labelFontSet();
     QTextLayout *layoutFor(const QString &text);
     double measure(const QString &text);
 
@@ -145,6 +190,15 @@ private:
     QList<double> m_times;
     bool m_frameDirty = true;
 
+    QColor m_background;
+    QColor m_rampStart;
+    QColor m_rampMiddle;
+    QColor m_rampEnd;
+    QColor m_edge;
+    QColor m_pulse;
+    QColor m_star;
+    QColor m_labelColor;
+    QColor m_labelDimColor;
     QFont m_labelFont;
     QHash<QString, std::shared_ptr<QTextLayout>> m_layouts;
 };

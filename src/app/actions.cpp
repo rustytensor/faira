@@ -42,6 +42,13 @@ Actions::Entry Actions::Entry::oneOff(const QString &label, std::function<void()
     return entry;
 }
 
+Actions::Entry Actions::Entry::choice(const QString &label, std::function<void()> run, bool on)
+{
+    Entry entry = oneOff(label, std::move(run));
+    entry.checked = on ? 1 : 0;
+    return entry;
+}
+
 Actions::Actions(QObject *parent) : QObject(parent) { }
 
 Actions::~Actions() = default;
@@ -259,8 +266,9 @@ QVariantList Actions::levels() const
             item.insert(QStringLiteral("label"), own ? entry.label : label(entry.id));
             item.insert(QStringLiteral("shortcut"), own ? QString() : shortcut(entry.id));
             item.insert(QStringLiteral("enabled"), entryEnabled(entry));
-            item.insert(QStringLiteral("checkable"), !own && isCheckable(entry.id));
-            item.insert(QStringLiteral("checked"), !own && isChecked(entry.id));
+            item.insert(QStringLiteral("checkable"),
+                        own ? entry.checked >= 0 : isCheckable(entry.id));
+            item.insert(QStringLiteral("checked"), own ? entry.checked > 0 : isChecked(entry.id));
             item.insert(QStringLiteral("separator"), entry.kind == Entry::Separator);
             item.insert(QStringLiteral("submenu"), entry.kind == Entry::Submenu);
             items.append(item);

@@ -242,7 +242,12 @@ void GraphTests::graphLayoutIsStable()
     QVERIFY2(took >= 0, "no layout within 10 s");
     QCOMPARE(big.count(), 2600);
     QVERIFY(!big.foldersOnly());
-    QVERIFY2(took < 3000, qPrintable(QStringLiteral("took %1 ms").arg(took)));
+    // Fast enough: measured as the processor time of the build's own thread, so other work on
+    // a busy machine does not count against it.
+    QVERIFY2(big.cpuMs() > 0 && big.cpuMs() < 3000,
+             qPrintable(QStringLiteral("took %1 ms of processor time (%2 ms in all)")
+                                .arg(big.cpuMs())
+                                .arg(took)));
     QCOMPARE(big.positions().size(), 2600);
     const double closest = ForceLayout::closestDistance(big.positions());
     QVERIFY2(closest >= ForceLayout::MinimumDistance,

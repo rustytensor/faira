@@ -6,7 +6,8 @@
 // through the graph and Return opens a folder in the list; the view draws a starry, coloured
 // frame with no warning and labels the node under the mouse; and where 3D cannot start, it says
 // so while every other view goes on working. Its colours follow the theme, and a theme's
-// graph_style = "grid" draws a floor grid instead of stars, live. Then "Watch it grow"
+// graph_style = "grid" draws a floor grid instead of stars, live, and a look chosen in Faira
+// (Preferences or View > Graph Look) restyles it whatever the theme. Then "Watch it grow"
 // from the key and the button, and a frame of 2,600 nodes made in time, with the window
 // never stalling.
 
@@ -14,6 +15,8 @@
 #include "browser.h"
 #include "graphcanvas.h"
 #include "uiharness.h"
+
+#include <QSettings>
 
 #include <QColor>
 #include <QDateTime>
@@ -172,6 +175,7 @@ private slots:
     void graphStaysInsideItsPane();
     void labelsClearTheirNode();
     void graphGridStyle();
+    void graphLookChosen();
 };
 
 void GraphUiTests::init()
@@ -756,6 +760,130 @@ void GraphUiTests::graphGridStyle()
     QCOMPARE(canvas->frame().drawnGridLines(), 0);
     QCOMPARE(canvas->trunkInEdge(), false);
     QCOMPARE(canvas->edgeAlpha(), Faira::GraphLook::EdgeAlphaDark);
+
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
+    QMutexLocker locker(&messagesLock);
+    QVERIFY2(warningsSeen.isEmpty(), qPrintable(warningsSeen.join(u'\n')));
+}
+
+// The labels of the open menu's deepest level, and the one shown checked.
+std::pair<QStringList, QString> menuLevel(const Actions &actions)
+{
+    const QVariantMap level = actions.levels().constLast().toMap();
+    QStringList labels;
+    QString checked;
+    for (const QVariant &entry : level.value(u"items"_s).toList()) {
+        const QVariantMap item = entry.toMap();
+        labels.append(item.value(u"label"_s).toString());
+        if (item.value(u"checked"_s).toBool())
+            checked = item.value(u"label"_s).toString();
+    }
+    return { labels, checked };
+}
+
+// Opens View > Graph Look.
+bool openLookMenu(Actions &actions)
+{
+    actions.closeMenu();
+    const int view = int(actions.menuTitles().indexOf(u"View"_s));
+    if (view < 0)
+        return false;
+    actions.openBarMenu(view);
+    const int row = int(menuLevel(actions).first.indexOf(u"Graph Look"_s));
+    if (row < 0)
+        return false;
+    actions.choose(0, row);
+    return actions.levels().size() == 2;
+}
+
+// The labels Preferences offers for the graph look.
+QStringList lookChoices(const Preferences &prefs)
+{
+    for (int row = 0; row < prefs.rowCount(); ++row) {
+        const QModelIndex at = prefs.index(row);
+        if (prefs.data(at, Preferences::IdRole).toString() == u"graphLook"_s)
+            return prefs.data(at, Preferences::ChoicesRole).toStringList();
+    }
+    return { };
+}
+
+void GraphUiTests::graphLookChosen()
+{
+    // A desktop theme with no graph keys: the galaxy, until a look is chosen in Faira.
+    UiHarness ui;
+    QVERIFY(makeFixture(ui));
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_VERIFY(ui.view(u"list"_s));
+    ui.press(Qt::Key_4, Qt::ControlModifier);
+    QTRY_VERIFY(canvasOf(ui));
+    GraphCanvas *canvas = canvasOf(ui);
+    QCOMPARE(canvas->graphStyle(), u"galaxy"_s);
+    const QColor themeBackground = canvas->background();
+    Browser &browser = ui.browser();
+    QCOMPARE(browser.graphLook(), u"theme"_s);
+    QCOMPARE(lookChoices(*browser.prefs()),
+             (QStringList{ u"Desktop theme"_s, u"Galaxy"_s, u"Neon Grid"_s }));
+
+    // Chosen in Preferences: kept in faira.conf, and the graph is Neon Grid at once.
+    browser.prefs()->setValue(u"graphLook"_s, u"neon-grid"_s);
+    QCOMPARE(QSettings(ui.settingsFile(), QSettings::IniFormat).value(u"graph/look"_s).toString(),
+             u"neon-grid"_s);
+    QTRY_COMPARE(canvas->graphStyle(), u"grid"_s);
+    QTRY_COMPARE(canvas->background(), QColor(u"#050a11"_s));
+    QTRY_COMPARE(canvas->edge(), QColor(u"#13b5d6"_s));
+    QTRY_VERIFY(canvas->frame().drawnGridLines() > 0);
+
+    // A tab opened now has the same look, and so does its Preferences.
+    ui.press(Qt::Key_T, Qt::ControlModifier);
+    QTRY_VERIFY(&ui.browser() != &browser);
+    QCOMPARE(ui.browser().graphLook(), u"neon-grid"_s);
+    ui.press(Qt::Key_W, Qt::ControlModifier);
+    QTRY_COMPARE(&ui.browser(), &browser);
+    // The tab's view is made again as it comes back to the front.
+    QTRY_VERIFY(canvasOf(ui));
+    canvas = canvasOf(ui);
+    QTRY_COMPARE(canvas->graphStyle(), u"grid"_s);
+
+    // View > Graph Look offers the same looks, the one in use checked, and choosing works.
+    Actions &actions = *browser.actions();
+    QVERIFY(openLookMenu(actions));
+    QCOMPARE(menuLevel(actions),
+             std::make_pair(QStringList{ u"Desktop theme"_s, u"Galaxy"_s, u"Neon Grid"_s },
+                            u"Neon Grid"_s));
+    actions.choose(1, 1);
+    QVERIFY(!actions.menuOpen());
+    QTRY_COMPARE(canvas->graphStyle(), u"galaxy"_s);
+    QTRY_COMPARE(canvas->background(), themeBackground);
+    QTRY_COMPARE(browser.graphLook(), u"galaxy"_s);
+
+    // A look file of one's own, added while running: offered at once, then chosen and edited.
+    const QString looks = ui.scratch() + u"/config/faira/graph-looks"_s;
+    QVERIFY(QDir().mkpath(looks));
+    const auto writeLook = [&looks](const QByteArray &bytes) {
+        QFile file(looks + u"/deep-sea.toml"_s);
+        return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(bytes) > 0;
+    };
+    QVERIFY(writeLook("graph_style = \"grid\"\ngraph_background = \"#001020\"\n"));
+    QTRY_COMPARE(lookChoices(*browser.prefs()),
+                 (QStringList{ u"Desktop theme"_s, u"Galaxy"_s, u"Neon Grid"_s, u"Deep Sea"_s }));
+    QVERIFY(openLookMenu(actions));
+    QCOMPARE(menuLevel(actions).first.last(), u"Deep Sea"_s);
+    actions.choose(1, 3);
+    QTRY_COMPARE(canvas->background(), QColor(u"#001020"_s));
+    QCOMPARE(canvas->graphStyle(), u"grid"_s);
+    QVERIFY(writeLook("graph_style = \"grid\"\ngraph_background = \"#002040\"\n"));
+    QTRY_COMPARE(canvas->background(), QColor(u"#002040"_s));
+
+    // Removed: the desktop theme's look while it is missing, the choice kept for its return.
+    QVERIFY(QFile::remove(looks + u"/deep-sea.toml"_s));
+    QTRY_COMPARE(canvas->graphStyle(), u"galaxy"_s);
+    QTRY_COMPARE(canvas->background(), themeBackground);
+    QTRY_COMPARE(lookChoices(*browser.prefs()).size(), 3);
+    QCOMPARE(browser.graphLook(), u"theme"_s);
+    QCOMPARE(QSettings(ui.settingsFile(), QSettings::IniFormat).value(u"graph/look"_s).toString(),
+             u"deep-sea"_s);
+    QVERIFY(writeLook("graph_style = \"grid\"\n"));
+    QTRY_COMPARE(canvas->graphStyle(), u"grid"_s);
 
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
     QMutexLocker locker(&messagesLock);

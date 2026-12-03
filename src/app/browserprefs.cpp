@@ -134,6 +134,21 @@ void Browser::addPreferences()
             u"off"_s,
             { },
             { } });
+    m_graphLooks = GraphLooks::available(GraphLooks::folder(GraphLooks::configHome()));
+    QStringList lookNames;
+    for (const GraphLooks::Look &look : std::as_const(m_graphLooks))
+        lookNames.append(look.name);
+    p.add({ appearance,
+            u"graphLook"_s,
+            tr("3D graph look"),
+            tr("The graph's colours and style, whatever the desktop theme"),
+            Preferences::Choice,
+            lookNames,
+            GraphLooks::idsOf(m_graphLooks),
+            GraphLooks::settingsKey(),
+            GraphLooks::ThemeId.toString(),
+            { },
+            { } });
     p.add({ appearance,
             u"themeIcons"_s,
             tr("Icons from the icon theme"),
@@ -229,6 +244,47 @@ void Browser::stepLineStyle(int by)
     const qsizetype count = styles.size();
     const qsizetype at = styles.indexOf(m_lineStyle);
     m_prefs->setValue(u"lineStyle"_s, styles.at(((at < 0 ? 0 : at) + by + count) % count));
+}
+
+QString Browser::graphLook() const
+{
+    return m_prefs->value(u"graphLook"_s);
+}
+
+void Browser::chooseGraphLook(const QString &id)
+{
+    m_prefs->setValue(u"graphLook"_s, id);
+}
+
+void Browser::followGraphLooks(const QList<GraphLooks::Look> &looks)
+{
+    for (Browser *browser : std::as_const(everyBrowser()))
+        browser->setGraphLooks(looks);
+}
+
+void Browser::setGraphLooks(const QList<GraphLooks::Look> &looks)
+{
+    // Another browser's settings object may have written the choice.
+    m_settings->sync();
+    m_graphLooks = looks;
+    QStringList names;
+    for (const GraphLooks::Look &look : looks)
+        names.append(look.name);
+    m_prefs->setChoices(u"graphLook"_s, names, GraphLooks::idsOf(looks));
+    m_prefs->refresh(u"graphLook"_s);
+}
+
+QList<Actions::Entry> Browser::graphLookEntries()
+{
+    // Made as the menu opens, so a look file added a moment ago is there.
+    setGraphLooks(GraphLooks::available(GraphLooks::folder(GraphLooks::configHome())));
+    const QString current = graphLook();
+    QList<Actions::Entry> entries;
+    for (const GraphLooks::Look &look : std::as_const(m_graphLooks)) {
+        entries.append(Actions::Entry::choice(
+                look.name, [this, id = look.id] { chooseGraphLook(id); }, look.id == current));
+    }
+    return entries;
 }
 
 bool Browser::listShown() const

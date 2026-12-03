@@ -4,6 +4,24 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.12.0] - 2026-12-03
+
+### Added
+
+- Graph looks, chosen in Faira whatever the desktop theme: Preferences > 3D graph look and
+  View > Graph Look offer Desktop theme (the default, as before), Galaxy, Neon Grid and looks of
+  your own, files in `~/.config/faira/graph-looks/` that use the graph keys of `colors.toml`. A
+  key a look leaves out is made from the theme's colours, and the graph stays readable as under a
+  theme. The choice is kept in `faira.conf` (`[graph]` `look`) and holds in every tab and
+  window; choosing, editing, adding or removing a look takes effect at once.
+- `--print-theme` and `--watch-theme` report the graph look in use (`look`) and every look
+  offered (`looks`).
+
+### Fixed
+
+- The graph layout's speed test measures the processor time of the layout itself, so it no
+  longer fails on a busy machine.
+
 ## [0.11.0] - 2026-12-03
 
 ### Added

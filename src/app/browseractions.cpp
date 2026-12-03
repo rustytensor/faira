@@ -550,6 +550,8 @@ void Browser::addActions()
                                            { item(u"lines-off"), item(u"lines-quiet"),
                                              item(u"lines-graph"), item(u"lines-trace"), sep,
                                              item(u"lines-next"), item(u"lines-previous") });
+    // The graph's looks: the built-in ones and the person's own files, listed as the menu opens.
+    const Entry graphLookMenu = Entry::submenu(u"graph-look"_s, tr("Graph Look"));
     const Entry panesMenu = Entry::submenu(
             u"panes"_s, tr("Pane Widths"),
             { item(u"panes-fixed"), item(u"panes-automatic"), item(u"panes-proportional") });
@@ -587,8 +589,9 @@ void Browser::addActions()
                 item(u"preferences") } },
             { tr("View"),
               { item(u"view-grid"), item(u"view-list"), item(u"view-columns"), item(u"view-graph"),
-                sep, item(u"tree"), linesMenu, item(u"hidden"), sep, item(u"sidebar"),
-                item(u"details"), sep, sortMenu, panesMenu, sep, item(u"reload") } },
+                graphLookMenu, sep, item(u"tree"), linesMenu, item(u"hidden"), sep,
+                item(u"sidebar"), item(u"details"), sep, sortMenu, panesMenu, sep,
+                item(u"reload") } },
             { tr("Go"),
               { item(u"back"), item(u"forward"), item(u"up"), item(u"home"), sep, item(u"recent"),
                 item(u"trash-place"), sep, item(u"location"), item(u"pin"), sep, item(u"next-tab"),
@@ -602,6 +605,7 @@ void Browser::addActions()
 
     // Open With lists the applications for the file under the cursor, each time it opens.
     a.setSubmenuFill(u"open-with"_s, [this] { return openWithEntries(); });
+    a.setSubmenuFill(u"graph-look"_s, [this] { return graphLookEntries(); });
 }
 
 void Browser::openUnderCursor()

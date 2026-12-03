@@ -47,6 +47,9 @@ QByteArray ThemeReport::json(const Appearance &appearance)
     using namespace Faira::GraphLook;
     const Faira::GraphPalette palette = appearance.graphPalette();
     QJsonObject graph;
+    // The look chosen in Faira (after falling back to "theme") and every look offered.
+    graph.insert(QLatin1String("look"), appearance.graphLook());
+    graph.insert(QLatin1String("looks"), QJsonArray::fromStringList(appearance.graphLookIds()));
     graph.insert(QLatin1String("style"), Faira::graphStyleName(palette.style));
     graph.insert(QLatin1String("stars"), palette.stars());
     graph.insert(QLatin1String("grid"), palette.grid());

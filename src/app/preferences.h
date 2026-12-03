@@ -93,6 +93,8 @@ public:
     int addPage(const QString &title);
     // Every option of `page` replaced by these (a list that grew or shrank).
     void setPageOptions(int page, const QList<Option> &options);
+    // New labels and values for a choice (the graph looks, as look files come and go).
+    void setChoices(const QString &id, const QStringList &labels, const QStringList &values);
 
     // A value, as kept: "true"/"false" for a switch, the chosen value for a choice.
     QString value(const QString &id) const;

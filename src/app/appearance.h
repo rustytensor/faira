@@ -4,6 +4,7 @@
 #pragma once
 
 #include "graphlook.h"
+#include "graphlooks.h"
 #include "hyprlandrounding.h"
 #include "palette.h"
 
@@ -27,6 +28,8 @@
 // prefers (the settings portal's color-scheme). A colour a file does not give comes from the
 // built-in palette of the file's mode. The same file may style the 3D graph with its own keys
 // (GraphKeys and graph_style); without them the graph is made from the theme's colours.
+// The graph look chosen in faira.conf ([graph] look, see GraphLooks) may replace those keys
+// with its own, whatever the desktop theme is.
 //
 // The radius is Hyprland's window rounding (HyprlandRounding). The text size follows Omarchy's
 // [font] base-size, from $XDG_CONFIG_HOME/omarchy/shell.toml or else the theme's shell.toml;
@@ -64,6 +67,9 @@ class Appearance : public QObject
     // style as "galaxy" or "grid", and trunkInEdge (whether the edges to the top-level items are
     // drawn in edge) as a bool.
     Q_PROPERTY(QVariantMap graph READ graph NOTIFY changed)
+    // The graph look in use (after falling back to "theme"), and the ids of every look offered.
+    Q_PROPERTY(QString graphLook READ graphLook NOTIFY changed)
+    Q_PROPERTY(QStringList graphLookIds READ graphLookIds NOTIFY changed)
 
 public:
     // Omarchy's default text size, the one Faira's sizes are drawn for.
@@ -94,6 +100,10 @@ public:
     // The palette the graph draws with for the current colours and mode.
     Faira::GraphPalette graphPalette() const;
     QVariantMap graph() const;
+    QString graphLook() const { return m_look.id; }
+    // Every graph look offered, in the order the menus show them.
+    QList<GraphLooks::Look> graphLooks() const { return m_looks; }
+    QStringList graphLookIds() const { return GraphLooks::idsOf(m_looks); }
 
     // Whether the first answers that come later (Hyprland's rounding, the desktop's colour
     // preference) are in, so what is reported is what will be shown.
@@ -126,14 +136,19 @@ private:
     QString m_userShell;
     QString m_themeShell;
     QString m_iconsFile;
+    QString m_settingsFile;
+    QString m_looksFolder;
 
     QString m_source = QStringLiteral("builtin");
     QString m_path;
     Palette::Mode m_mode = Palette::Mode::Dark;
     QHash<QString, QString> m_colours;
-    // The graph keys the file gives, each "#rrggbb", and its graph_style as written.
+    // The graph keys in use, each "#rrggbb", and graph_style as written: the theme file's, or
+    // the chosen look's.
     QHash<QString, QString> m_graphColours;
     QString m_graphStyle;
+    QList<GraphLooks::Look> m_looks;
+    GraphLooks::Look m_look;
     double m_baseSize = DesignBaseSize;
     QString m_iconTheme;
 

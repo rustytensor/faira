@@ -370,6 +370,21 @@ bool Preferences::key(int key, Qt::KeyboardModifiers mods)
     return true;
 }
 
+void Preferences::setChoices(const QString &id, const QStringList &labels,
+                             const QStringList &values)
+{
+    const int option = optionOf(id);
+    if (option < 0)
+        return;
+    Option &o = m_options[option];
+    if (o.choiceLabels == labels && o.choiceValues == values)
+        return;
+    o.choiceLabels = labels;
+    o.choiceValues = values;
+    refresh(id);
+    emit valuesChanged();
+}
+
 void Preferences::refresh()
 {
     if (!m_rows.isEmpty())

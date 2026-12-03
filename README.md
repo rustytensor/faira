@@ -129,8 +129,35 @@ graph_ramp_end = "#ff9f1c"
 graph_label = "#e6ffff"
 ```
 
+### Graph looks
+
+The graph's look can also be chosen in Faira itself, whatever the desktop theme is: one theme on
+the desktop and Neon Grid in the graph. Preferences > 3D graph look, or View > Graph Look, offers:
+
+- Desktop theme (the default): the theme's own graph keys, as above;
+- Galaxy: the starry sky in the theme's colours, the theme's graph keys left out;
+- Neon Grid: the grid in Neon Grid's colours, dark under any theme;
+- your own looks, one file each in `~/.config/faira/graph-looks/<name>.toml`, shown by name
+  (`deep-sea.toml` is "Deep Sea").
+
+A look file uses the graph keys above and nothing else (any other key in it is ignored, so a look
+cannot recolour the rest of Faira). A key it leaves out is made from the theme's colours, so this
+one line is the grid in the desktop theme's colours:
+
+```toml
+graph_style = "grid"
+```
+
+Names are lower case letters, digits and hyphens; a file named like a built-in look
+(`neon-grid.toml`) takes its place, and `theme.toml` is ignored. Files over 64 KiB and anything
+that is not a regular file are not looks, and at most 100 are read. The choice is kept in
+`~/.config/faira/faira.conf` (`[graph]`, `look=neon-grid`) and holds in every tab and window;
+while the chosen file is missing the graph takes the desktop theme's look. The labels and
+floor stay readable under a look exactly as under a theme.
+
 Everything follows changes as they happen, without a restart: an edit, an Omarchy theme switch, a
-theme of your own made or removed, Omarchy installed later.
+theme of your own made or removed, Omarchy installed later, and a graph look chosen, edited, added
+or removed.
 
 - Corners follow Hyprland's `decoration:rounding` (asked of `hyprctl`, again whenever Hyprland
   reloads its configuration); elsewhere the radius is 8.
@@ -140,9 +167,11 @@ theme of your own made or removed, Omarchy installed later.
   desktop's.
 
 `faira --print-theme` prints what Faira found as one JSON object (source, path, mode, the 18
-colours, radius, rounding source, normal text size, icon theme, and under `graph` the style,
+colours, radius, rounding source, normal text size, icon theme, and under `graph` the look in use
+and every look offered (`look`, `looks`), the style,
 whether it has stars or a grid, the floor's alpha and the colour its nearest lines show, and the
-colours, alphas and widths the 3D graph draws with, the theme's graph keys applied) and exits;
+colours, alphas and widths the 3D graph draws with, the theme's graph keys or the look applied)
+and exits;
 `faira --watch-theme` prints it, then one more line each time any of it changes. Neither needs a
 display.
 

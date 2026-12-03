@@ -12,7 +12,22 @@
 #include <QMetaObject>
 #include <QMutexLocker>
 
+#include <ctime>
+
 namespace Faira {
+
+namespace {
+
+// The processor time the calling thread has used so far, in ms.
+qint64 threadCpuMs()
+{
+    timespec now{ };
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now) != 0)
+        return 0;
+    return qint64(now.tv_sec) * 1000 + now.tv_nsec / 1000000;
+}
+
+} // namespace
 
 GraphBuilder::GraphBuilder(QObject *parent) : QObject(parent)
 {
@@ -71,6 +86,7 @@ void GraphBuilder::run(quint64 generation, QString folder, bool showHidden,
                        std::shared_ptr<std::atomic<bool>> stop)
 {
     noteThread();
+    const qint64 cpuAtStart = threadCpuMs();
     Built made;
     made.tree = GraphTree::walk(folder, showHidden, stop.get());
     if (stop->load())
@@ -86,6 +102,7 @@ void GraphBuilder::run(quint64 generation, QString folder, bool showHidden,
     made.born = GraphHistory::bornTimes(made.tree, stop.get());
     if (stop->load())
         return;
+    made.cpuMs = threadCpuMs() - cpuAtStart;
     QMetaObject::invokeMethod(
             this,
             [this, generation, made = std::move(made)]() mutable {
@@ -104,6 +121,7 @@ void GraphBuilder::receive(quint64 generation, Built made)
     m_sizes = std::move(made.sizes);
     m_groups = std::move(made.groups);
     m_born = std::move(made.born);
+    m_cpuMs = made.cpuMs;
     setRunning(false);
     emit built();
 }

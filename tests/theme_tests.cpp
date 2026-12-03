@@ -4,9 +4,11 @@
 // The theme Faira follows, without a window: reading colors.toml and shell.toml, the built-in
 // palette, which file wins, following edits, switches and files that come and go, Hyprland's
 // rounding through a stand-in hyprctl and event socket, and the JSON of --print-theme, with the
-// graph keys (graph_style and the graph's own colours) a theme may add.
+// graph keys (graph_style and the graph's own colours) a theme may add and the graph looks chosen
+// in Faira.
 
 #include "appearance.h"
+#include "graphlooks.h"
 #include "hyprlandrounding.h"
 #include "palette.h"
 #include "themecolors.h"
@@ -27,6 +29,8 @@
 #include <QTest>
 
 #include <memory>
+
+#include <sys/stat.h>
 
 using namespace Qt::StringLiterals;
 
@@ -84,6 +88,13 @@ struct Home
     QString current() const { return dir.filePath(u"state/omarchy/current"_s); }
     QString omarchyColours() const { return current() + u"/theme/colors.toml"_s; }
     QString userColours() const { return dir.filePath(u"config/faira/colors.toml"_s); }
+    QString looks() const { return dir.filePath(u"config/faira/graph-looks"_s); }
+    QString look(const QString &slug) const { return looks() + u'/' + slug + u".toml"_s; }
+    // Chooses a graph look as Preferences keeps it.
+    bool choose(const QByteArray &id) const
+    {
+        return writeFile(dir.filePath(u"config/faira/faira.conf"_s), "[graph]\nlook=" + id + "\n");
+    }
 };
 
 const QByteArray tokyo = "mode = \"dark\"\naccent = \"#7aa2f7\"\nbackground = \"#1a1b26\"\n";
@@ -119,6 +130,11 @@ private slots:
 
     void reportJson();
     void graphKeys();
+
+    void graphLookFiles();
+    void graphLookNames();
+    void graphLooksChosen();
+    void graphLooksLive();
 };
 
 void ThemeTests::initTestCase()
@@ -524,35 +540,40 @@ void ThemeTests::reportJson()
 
     // The 3D graph's look: the palette the graph library makes of these colours, and its numbers.
     const QJsonObject graph = object.value(u"graph"_s).toObject();
-    QCOMPARE(graph.keys(),
-             (QStringList{ u"background"_s,
-                           u"band_alpha"_s,
-                           u"edge"_s,
-                           u"edge_alpha"_s,
-                           u"edge_width"_s,
-                           u"floor_alpha"_s,
-                           u"floor_near"_s,
-                           u"glow"_s,
-                           u"glow_alpha"_s,
-                           u"grid"_s,
-                           u"label_bright"_s,
-                           u"label_dim"_s,
-                           u"label_halo"_s,
-                           u"label_halo_alpha"_s,
-                           u"label_halo_width"_s,
-                           u"ramp"_s,
-                           u"selection"_s,
-                           u"selection_width"_s,
-                           u"star"_s,
-                           u"stars"_s,
-                           u"style"_s,
-                           u"view_share"_s }));
+    QCOMPARE(graph.keys(), (QStringList{ u"background"_s,
+                                         u"band_alpha"_s,
+                                         u"edge"_s,
+                                         u"edge_alpha"_s,
+                                         u"edge_width"_s,
+                                         u"floor_alpha"_s,
+                                         u"floor_near"_s,
+                                         u"glow"_s,
+                                         u"glow_alpha"_s,
+                                         u"grid"_s,
+                                         u"label_bright"_s,
+                                         u"label_dim"_s,
+                                         u"label_halo"_s,
+                                         u"label_halo_alpha"_s,
+                                         u"label_halo_width"_s,
+                                         u"look"_s,
+                                         u"looks"_s,
+                                         u"ramp"_s,
+                                         u"selection"_s,
+                                         u"selection_width"_s,
+                                         u"star"_s,
+                                         u"stars"_s,
+                                         u"style"_s,
+                                         u"view_share"_s }));
     // No graph keys in the theme: the galaxy, on the theme's background.
     QCOMPARE(graph.value(u"style"_s).toString(), u"galaxy"_s);
     QCOMPARE(graph.value(u"stars"_s).toBool(), true);
     QCOMPARE(graph.value(u"grid"_s).toBool(), false);
     QCOMPARE(graph.value(u"background"_s).toString(), u"#1a1b26"_s);
     QCOMPARE(graph.value(u"floor_alpha"_s).toDouble(), 0.0); // no floor in the galaxy
+    // No look chosen: the desktop theme's, and the three built-in looks offered.
+    QCOMPARE(graph.value(u"look"_s).toString(), u"theme"_s);
+    QCOMPARE(graph.value(u"looks"_s).toArray(),
+             (QJsonArray{ u"theme"_s, u"galaxy"_s, u"neon-grid"_s }));
     const Faira::GraphPalette palette = builtin.graphPalette();
     QCOMPARE(graph.value(u"ramp"_s).toArray(),
              (QJsonArray{ palette.rampStart.name(), palette.rampMiddle.name(),
@@ -670,6 +691,222 @@ void ThemeTests::graphKeys()
                       latte + "graph_style = \"grid\"\ngraph_glow = \"#123456\"\n"));
     QTRY_COMPARE_WITH_TIMEOUT(appearance.graphPalette().pulse.name(), u"#123456"_s, liveMs);
     QVERIFY(changed.count() >= 1);
+}
+
+void ThemeTests::graphLookFiles()
+{
+    // Slugs: lower case letters, digits and hyphens.
+    QVERIFY(GraphLooks::isSlug(u"deep-sea"));
+    QVERIFY(GraphLooks::isSlug(u"80s"));
+    QVERIFY(!GraphLooks::isSlug(u"Deep-Sea"));
+    QVERIFY(!GraphLooks::isSlug(u"deep_sea"));
+    QVERIFY(!GraphLooks::isSlug(u"deep sea"));
+    QVERIFY(!GraphLooks::isSlug(u".hidden"));
+    QVERIFY(!GraphLooks::isSlug(u"s\u00e9a"));
+    QVERIFY(!GraphLooks::isSlug(u""));
+
+    // A look file gives only graph keys: the rest of Faira keeps the theme's colours.
+    const GraphLooks::Keys keys = GraphLooks::parse(
+            "accent = \"#ff0000\"\nbackground = \"#ffffff\"\ngraph_style = \"grid\"\n"
+            "graph_edge = \"#00E5FF\"\ngraph_glow = \"red\"\n");
+    QCOMPARE(keys.style, u"grid"_s);
+    QCOMPARE(keys.colours, (QHash<QString, QString>{ { u"graph_edge"_s, u"#00e5ff"_s } }));
+    QVERIFY(GraphLooks::parse(QByteArray("\xff\xfe\x00\x01", 4)).colours.isEmpty());
+
+    Home home;
+    const QString folder = home.looks();
+    const QByteArray grid = "graph_style = \"grid\"\n";
+    QVERIFY(writeFile(folder + u"/deep-sea.toml"_s, grid));
+    QVERIFY(writeFile(folder + u"/Bad.toml"_s, grid));
+    QVERIFY(writeFile(folder + u"/under_score.toml"_s, grid));
+    QVERIFY(writeFile(folder + u"/theme.toml"_s, grid));
+    QVERIFY(writeFile(folder + u"/notes.txt"_s, grid));
+    QVERIFY(writeFile(folder + u"/ocean.TOML"_s, grid));
+    QVERIFY(writeFile(folder + u"/ocean.toml.bak"_s, grid));
+    QVERIFY(writeFile(folder + u"/.hidden.toml"_s, grid));
+    QVERIFY(writeFile(folder + u"/exact.toml"_s, QByteArray(GraphLooks::MostBytes, '#')));
+    QVERIFY(writeFile(folder + u"/huge.toml"_s, QByteArray(GraphLooks::MostBytes + 1, '#')));
+    QVERIFY(QDir().mkpath(folder + u"/folder.toml"_s));
+    QVERIFY(::mkfifo(QFile::encodeName(folder + u"/fifo.toml"_s).constData(), 0600) == 0);
+    QVERIFY(QFile::link(folder + u"/deep-sea.toml"_s, folder + u"/linked.toml"_s));
+    QVERIFY(QFile::link(folder + u"/nowhere"_s, folder + u"/broken.toml"_s));
+    QVERIFY(QFile::link(folder + u"/folder.toml"_s, folder + u"/to-folder.toml"_s));
+    QCOMPARE(GraphLooks::idsOf(GraphLooks::available(folder)),
+             (QStringList{ u"theme"_s, u"galaxy"_s, u"neon-grid"_s, u"deep-sea"_s, u"exact"_s,
+                           u"linked"_s }));
+
+    // A file with a built-in look's slug takes its place; the built-ins stay first.
+    QVERIFY(writeFile(folder + u"/neon-grid.toml"_s, grid));
+    QVERIFY(writeFile(folder + u"/aaa.toml"_s, grid));
+    const QList<GraphLooks::Look> looks = GraphLooks::available(folder);
+    QCOMPARE(GraphLooks::idsOf(looks),
+             (QStringList{ u"theme"_s, u"galaxy"_s, u"neon-grid"_s, u"aaa"_s, u"deep-sea"_s,
+                           u"exact"_s, u"linked"_s }));
+    QCOMPARE(looks.at(2).path, folder + u"/neon-grid.toml"_s);
+    QCOMPARE(GraphLooks::keysOf(looks.at(2)).colours, (QHash<QString, QString>{ }));
+    QVERIFY(looks.at(1).path.isEmpty());
+
+    // At most a hundred files, in name order.
+    QTemporaryDir many;
+    for (int i = 0; i < 120; ++i)
+        QVERIFY(writeFile(many.filePath(u"look-%1.toml"_s.arg(i, 3, 10, u'0')), grid));
+    const QStringList ids = GraphLooks::idsOf(GraphLooks::available(many.path()));
+    QCOMPARE(ids.size(), 3 + GraphLooks::MostFiles);
+    QCOMPARE(ids.at(3), u"look-000"_s);
+    QCOMPARE(ids.last(), u"look-099"_s);
+
+    // No folder at all: the built-in looks.
+    QCOMPARE(GraphLooks::available(home.dir.filePath(u"nowhere"_s)).size(), 3);
+}
+
+void ThemeTests::graphLookNames()
+{
+    QCOMPARE(GraphLooks::nameOf(u"deep-sea"), u"Deep Sea"_s);
+    QCOMPARE(GraphLooks::nameOf(u"neon"), u"Neon"_s);
+    QCOMPARE(GraphLooks::nameOf(u"80s-retro"), u"80s Retro"_s);
+    QCOMPARE(GraphLooks::nameOf(u"a--b-"), u"A B"_s);
+
+    const QList<GraphLooks::Look> looks = GraphLooks::available(QString());
+    QCOMPARE(looks.at(0).name, u"Desktop theme"_s);
+    QCOMPARE(looks.at(1).name, u"Galaxy"_s);
+    QCOMPARE(looks.at(2).name, u"Neon Grid"_s);
+    // An id that names no look is the theme's.
+    QCOMPARE(GraphLooks::chosen(looks, u"nothing"_s).id, u"theme"_s);
+    QCOMPARE(GraphLooks::chosen(looks, QString()).id, u"theme"_s);
+    QCOMPARE(GraphLooks::chosen(looks, u"galaxy"_s).id, u"galaxy"_s);
+}
+
+void ThemeTests::graphLooksChosen()
+{
+    const QByteArray neonTheme =
+            "mode = \"dark\"\nbackground = \"#070c14\"\nforeground = \"#b4e4ee\"\n"
+            "bright_foreground = \"#e6fbff\"\naccent = \"#19e3ff\"\n"
+            "graph_style = \"grid\"\ngraph_background = \"#050a11\"\n"
+            "graph_ramp_start = \"#19e3ff\"\ngraph_ramp_middle = \"#a07bff\"\n"
+            "graph_ramp_end = \"#ff8a1f\"\ngraph_edge = \"#13b5d6\"\ngraph_glow = \"#ff8a1f\"\n"
+            "graph_label = \"#e6fbff\"\n";
+    Faira::GraphPalette onNeon;
+    {
+        Home home;
+        QVERIFY(writeFile(home.omarchyColours(), neonTheme));
+        Appearance appearance;
+        QCOMPARE(appearance.graphLook(), u"theme"_s);
+        onNeon = appearance.graphPalette();
+    }
+
+    Home home;
+    QVERIFY(writeFile(home.omarchyColours(),
+                      latte
+                              + "graph_style = \"grid\"\n"
+                                "graph_edge = \"#123456\"\n"));
+    {
+        // Nothing chosen: the theme's own keys, exactly as before looks.
+        Appearance appearance;
+        QCOMPARE(appearance.graphLook(), u"theme"_s);
+        QCOMPARE(appearance.graphLookIds(),
+                 (QStringList{ u"theme"_s, u"galaxy"_s, u"neon-grid"_s }));
+        QCOMPARE(appearance.graphPalette().style, Faira::GraphStyle::Grid);
+        QVERIFY(appearance.graphPalette().trunkInEdge);
+    }
+    {
+        // Neon Grid on a light desktop: dark, with Neon Grid's own colours and labels.
+        QVERIFY(home.choose("neon-grid"));
+        Appearance appearance;
+        QCOMPARE(appearance.graphLook(), u"neon-grid"_s);
+        const Faira::GraphPalette palette = appearance.graphPalette();
+        QCOMPARE(palette.style, Faira::GraphStyle::Grid);
+        QCOMPARE(palette.background.name(), u"#050a11"_s);
+        QCOMPARE(palette.edge.name(), u"#13b5d6"_s);
+        QCOMPARE(palette.pulse.name(), u"#ff8a1f"_s);
+        QCOMPARE(palette.labelBright, onNeon.labelBright);
+        QCOMPARE(palette.labelDim, onNeon.labelDim);
+        QCOMPARE(palette.rampStart, onNeon.rampStart);
+        QCOMPARE(palette.rampMiddle, onNeon.rampMiddle);
+        QCOMPARE(palette.rampEnd, onNeon.rampEnd);
+        QCOMPARE(palette.floorNear(), onNeon.floorNear());
+        // The rest of Faira keeps the desktop theme.
+        QCOMPARE(appearance.mode(), u"light"_s);
+        QCOMPARE(appearance.colour(u"background"_s), u"#eff1f5"_s);
+
+        const QJsonObject graph = QJsonDocument::fromJson(ThemeReport::json(appearance))
+                                          .object()
+                                          .value(u"graph"_s)
+                                          .toObject();
+        QCOMPARE(graph.value(u"look"_s).toString(), u"neon-grid"_s);
+        QCOMPARE(graph.value(u"looks"_s).toArray(),
+                 (QJsonArray{ u"theme"_s, u"galaxy"_s, u"neon-grid"_s }));
+        QCOMPARE(graph.value(u"background"_s).toString(), u"#050a11"_s);
+    }
+    {
+        // Galaxy: the theme's graph keys are ignored.
+        QVERIFY(home.choose("galaxy"));
+        Appearance appearance;
+        QCOMPARE(appearance.graphLook(), u"galaxy"_s);
+        QCOMPARE(appearance.graphPalette().style, Faira::GraphStyle::Galaxy);
+        QVERIFY(!appearance.graphPalette().trunkInEdge);
+        QCOMPARE(appearance.graphPalette().background.name(), u"#eff1f5"_s);
+    }
+    {
+        // A look of one line is the grid in the theme's colours; the floor stays readable.
+        QVERIFY(writeFile(home.look(u"plain"_s), "graph_style = \"grid\"\naccent = \"#ff0000\"\n"));
+        QVERIFY(home.choose("plain"));
+        Appearance appearance;
+        QCOMPARE(appearance.graphLook(), u"plain"_s);
+        QCOMPARE(appearance.graphLookIds().last(), u"plain"_s);
+        const Faira::GraphPalette palette = appearance.graphPalette();
+        QCOMPARE(palette.style, Faira::GraphStyle::Grid);
+        QCOMPARE(palette.background.name(), u"#eff1f5"_s);
+        QVERIFY(!palette.trunkInEdge); // the theme's graph_edge is not the look's
+        QVERIFY(Faira::GraphLook::contrast(palette.floorNear(), palette.background)
+                >= Faira::GraphLook::GridFloorContrast);
+        QCOMPARE(appearance.colour(u"accent"_s), u"#1e66f5"_s);
+    }
+    {
+        // An id that names no look, and theme.toml, are the theme's look.
+        QVERIFY(writeFile(home.look(u"theme"_s), "graph_style = \"galaxy\"\n"));
+        for (const QByteArray id : { "nothing", "theme", "Plain", "" }) {
+            QVERIFY(home.choose(id));
+            Appearance appearance;
+            QCOMPARE(appearance.graphLook(), u"theme"_s);
+            QCOMPARE(appearance.graphPalette().style, Faira::GraphStyle::Grid);
+        }
+    }
+}
+
+void ThemeTests::graphLooksLive()
+{
+    Home home;
+    QVERIFY(writeFile(home.omarchyColours(), tokyo));
+    Appearance appearance;
+    QCOMPARE(appearance.graphLook(), u"theme"_s);
+
+    // Chosen while running.
+    QVERIFY(home.choose("neon-grid"));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphLook(), u"neon-grid"_s, liveMs);
+    QCOMPARE(appearance.graphPalette().background.name(), u"#050a11"_s);
+
+    // A look file added, chosen, edited, removed (back to the theme) and made again.
+    QVERIFY(writeFile(home.look(u"deep-sea"_s), "graph_background = \"#001020\"\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphLookIds().size(), 4, liveMs);
+    QVERIFY(home.choose("deep-sea"));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphLook(), u"deep-sea"_s, liveMs);
+    QCOMPARE(appearance.graphPalette().background.name(), u"#001020"_s);
+    QVERIFY(writeFile(home.look(u"deep-sea"_s), "graph_background = \"#002040\"\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphPalette().background.name(), u"#002040"_s, liveMs);
+    QVERIFY(QFile::remove(home.look(u"deep-sea"_s)));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphLook(), u"theme"_s, liveMs);
+    QCOMPARE(appearance.graphLookIds().size(), 3);
+    QCOMPARE(appearance.graphPalette().background.name(), u"#1a1b26"_s);
+    QVERIFY(writeFile(home.look(u"deep-sea"_s), "graph_background = \"#001020\"\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphLook(), u"deep-sea"_s, liveMs);
+
+    // The desktop theme switched: a key the look leaves out follows it.
+    QVERIFY(writeFile(home.look(u"deep-sea"_s), "graph_style = \"grid\"\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphPalette().style, Faira::GraphStyle::Grid, liveMs);
+    QCOMPARE(appearance.graphPalette().background.name(), u"#1a1b26"_s);
+    QVERIFY(writeFile(home.omarchyColours(), latte));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphPalette().background.name(), u"#eff1f5"_s, liveMs);
+    QCOMPARE(appearance.graphLook(), u"deep-sea"_s);
 }
 
 QTEST_MAIN(ThemeTests)

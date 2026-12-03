@@ -14,6 +14,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
+#include <QSettings>
 
 #include <cmath>
 #include <optional>
@@ -93,7 +94,9 @@ Appearance::Appearance(QObject *parent)
       m_omarchyFile(m_stateHome + QStringLiteral("/omarchy/current/theme/colors.toml")),
       m_userShell(m_configHome + QStringLiteral("/omarchy/shell.toml")),
       m_themeShell(m_stateHome + QStringLiteral("/omarchy/current/theme/shell.toml")),
-      m_iconsFile(m_stateHome + QStringLiteral("/omarchy/current/theme/icons.theme"))
+      m_iconsFile(m_stateHome + QStringLiteral("/omarchy/current/theme/icons.theme")),
+      m_settingsFile(GraphLooks::settingsFile(m_configHome)),
+      m_looksFolder(GraphLooks::folder(m_configHome))
 {
     desktopIconTheme();
     for (const QString &key : Palette::keys())
@@ -276,8 +279,8 @@ void Appearance::reload()
 
     Palette::Mode mode = m_portalMode;
     QHash<QString, QString> colours;
-    QHash<QString, QString> graphColours;
-    QString graphStyle;
+    QHash<QString, QString> themeGraphColours;
+    QString themeGraphStyle;
     if (path.isEmpty()) {
         for (const QString &key : Palette::keys())
             colours.insert(key, Palette::builtin(mode, key));
@@ -288,9 +291,23 @@ void Appearance::reload()
         for (const QString &key : graphKeys()) {
             const QString value = file.colours.value(key);
             if (!value.isEmpty())
-                graphColours.insert(key, value);
+                themeGraphColours.insert(key, value);
         }
-        graphStyle = file.graphStyle;
+        themeGraphStyle = file.graphStyle;
+    }
+
+    // The graph look: the theme's own keys, or the chosen look's in their place.
+    const QList<GraphLooks::Look> looks = GraphLooks::available(m_looksFolder);
+    const QString wanted = QSettings(m_settingsFile, QSettings::IniFormat)
+                                   .value(GraphLooks::settingsKey())
+                                   .toString();
+    const GraphLooks::Look look = GraphLooks::chosen(looks, wanted);
+    QHash<QString, QString> graphColours = themeGraphColours;
+    QString graphStyle = themeGraphStyle;
+    if (look.id != GraphLooks::ThemeId) {
+        GraphLooks::Keys keys = GraphLooks::keysOf(look);
+        graphColours = std::move(keys.colours);
+        graphStyle = std::move(keys.style);
     }
 
     double base = baseSizeIn(m_userShell);
@@ -303,10 +320,13 @@ void Appearance::reload()
     if (QFile file(m_iconsFile); file.open(QIODevice::ReadOnly | QIODevice::Text))
         icons = QString::fromUtf8(file.readLine(1024)).trimmed();
 
+    // The look's file is watched from here on, even when nothing else changed.
+    const bool sameLook = look == m_look;
+    m_look = look;
     watchAgain();
-    if (source == m_source && path == m_path && mode == m_mode && colours == m_colours
-        && graphColours == m_graphColours && graphStyle == m_graphStyle && base == m_baseSize
-        && icons == m_iconTheme)
+    if (sameLook && looks == m_looks && source == m_source && path == m_path && mode == m_mode
+        && colours == m_colours && graphColours == m_graphColours && graphStyle == m_graphStyle
+        && base == m_baseSize && icons == m_iconTheme)
         return;
     const bool iconsChanged = icons != m_iconTheme;
     m_source = source;
@@ -315,6 +335,7 @@ void Appearance::reload()
     m_colours = colours;
     m_graphColours = graphColours;
     m_graphStyle = graphStyle;
+    m_looks = looks;
     m_baseSize = base;
     m_iconTheme = icons;
     if (iconsChanged)
@@ -363,6 +384,11 @@ void Appearance::watchAgain()
     chain(m_omarchyFile, m_stateHome);
     chain(m_themeShell, m_stateHome);
     chain(m_iconsFile, m_stateHome);
+    // The choice, the looks' folder (a look made or removed) and the look in use (edited).
+    chain(m_settingsFile, m_configHome);
+    chain(m_looksFolder, m_configHome);
+    if (!m_look.path.isEmpty())
+        chain(m_look.path, m_configHome);
     paths.removeDuplicates();
     if (!paths.isEmpty())
         m_watcher.addPaths(paths);

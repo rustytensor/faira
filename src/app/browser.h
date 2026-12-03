@@ -13,6 +13,7 @@
 #include "drives.h"
 #include "filesearch.h"
 #include "foldermodel.h"
+#include "graphlooks.h"
 #include "indexerclient.h"
 #include "indexsettings.h"
 #include "graphbuilder.h"
@@ -434,6 +435,14 @@ public:
     // Opens the menu of the four line styles at x, y in the window (the header's button).
     Q_INVOKABLE void openLinesMenu(qreal x, qreal y);
 
+    // The 3D graph's look, one setting for every tab and window (GraphLooks): the id chosen,
+    // read as "theme" when it names no look offered, and choosing one.
+    QString graphLook() const;
+    Q_INVOKABLE void chooseGraphLook(const QString &id);
+    // The looks offered changed or another browser chose one: every browser's Preferences shows
+    // them again (Appearance, which reads the same files, says when).
+    static void followGraphLooks(const QList<GraphLooks::Look> &looks);
+
     bool showHidden() const;
     void setShowHidden(bool show);
 
@@ -585,6 +594,8 @@ private:
     // The line style: read again from the settings and, when it changed, told to the window
     // and to every other browser on the same settings file (browserprefs.cpp).
     void followLineStyle(bool tellOthers);
+    void setGraphLooks(const QList<GraphLooks::Look> &looks);
+    QList<Actions::Entry> graphLookEntries();
     // Joins and leaves the program's browsers that share the line style.
     void registerBrowser();
     void unregisterBrowser();
@@ -667,6 +678,7 @@ private:
     View m_view = List;
     bool m_tree = false;
     QString m_lineStyle = QStringLiteral("off");
+    QList<GraphLooks::Look> m_graphLooks;
     int m_pageRows = 10;
     int m_gridColumns = 1;
 

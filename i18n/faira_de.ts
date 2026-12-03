@@ -290,6 +290,10 @@
         <translation>Graph</translation>
     </message>
     <message>
+        <source>Graph Look</source>
+        <translation>Graph-Aussehen</translation>
+    </message>
+    <message>
         <source>Tree</source>
         <translation>Baum</translation>
     </message>
@@ -613,6 +617,14 @@
     <message>
         <source>Tree lines</source>
         <translation>Baumlinien</translation>
+    </message>
+    <message>
+        <source>3D graph look</source>
+        <translation>Aussehen des 3D-Graphen</translation>
+    </message>
+    <message>
+        <source>The graph&apos;s colours and style, whatever the desktop theme</source>
+        <translation>Farben und Stil des Graphen, unabhängig vom Desktop-Thema</translation>
     </message>
     <message>
         <source>No lines</source>
@@ -1445,6 +1457,21 @@
     </message>
 </context>
 <context>
+    <name>GraphLooks</name>
+    <message>
+        <source>Desktop theme</source>
+        <translation>Desktop-Thema</translation>
+    </message>
+    <message>
+        <source>Galaxy</source>
+        <translation>Galaxie</translation>
+    </message>
+    <message>
+        <source>Neon Grid</source>
+        <translation>Neon-Gitter</translation>
+    </message>
+</context>
+<context>
     <name>GraphScene</name>
     <message>
         <source>Watch it grow</source>
@@ -1672,6 +1699,14 @@
     <message>
         <source>Remove</source>
         <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Zurück</translation>
     </message>
 </context>
 <context>

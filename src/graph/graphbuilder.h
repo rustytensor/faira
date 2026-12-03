@@ -81,6 +81,9 @@ public:
 
     // Every thread graph work ran on. A test can check that the UI thread is never among them.
     QSet<Qt::HANDLE> threads() const;
+    // The processor time the last finished build used on its own thread, in ms: what the walk
+    // and the layouts cost, whatever else the machine was doing meanwhile.
+    qint64 cpuMs() const { return m_cpuMs; }
 
 signals:
     void started();
@@ -100,6 +103,7 @@ private:
         QList<int> sizes;
         QList<int> groups;
         QList<qint64> born;
+        qint64 cpuMs = 0;
     };
     void receive(quint64 generation, Built made);
     void setRunning(bool running);
@@ -114,6 +118,7 @@ private:
     QList<int> m_groups;
     QList<qint64> m_born;
     quint64 m_generation = 0;
+    qint64 m_cpuMs = 0;
     std::shared_ptr<std::atomic<bool>> m_stop;
 
     mutable QMutex m_threadsLock;

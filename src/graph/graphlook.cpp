@@ -50,6 +50,28 @@ QString graphPulsesName(GraphPulseStyle style)
     return QStringLiteral("dots");
 }
 
+GraphEdgeShape graphEdgesNamed(const QString &name)
+{
+    if (name == QLatin1String("curved"))
+        return GraphEdgeShape::Curved;
+    if (name == QLatin1String("circuit"))
+        return GraphEdgeShape::Circuit;
+    return GraphEdgeShape::Straight;
+}
+
+QString graphEdgesName(GraphEdgeShape shape)
+{
+    switch (shape) {
+    case GraphEdgeShape::Curved:
+        return QStringLiteral("curved");
+    case GraphEdgeShape::Circuit:
+        return QStringLiteral("circuit");
+    case GraphEdgeShape::Straight:
+        break;
+    }
+    return QStringLiteral("straight");
+}
+
 double GraphPalette::floorAlpha() const
 {
     return grid() ? GraphLook::GridFloorAlpha : 0.0;
@@ -82,6 +104,114 @@ Projected project(const GraphPoint &point, double rotY, double rotX, const Frame
     const double z2 = point.y * sx + z1 * cx;
     const double p = perspective(z2);
     return { frame.cx + x1 * frame.s * p, frame.cy + y1 * frame.s * p, p };
+}
+
+namespace {
+
+GraphPoint plus(const GraphPoint &a, const GraphPoint &b)
+{
+    return { a.x + b.x, a.y + b.y, a.z + b.z };
+}
+
+GraphPoint minus(const GraphPoint &a, const GraphPoint &b)
+{
+    return { a.x - b.x, a.y - b.y, a.z - b.z };
+}
+
+GraphPoint times(const GraphPoint &a, double k)
+{
+    return { a.x * k, a.y * k, a.z * k };
+}
+
+double dot(const GraphPoint &a, const GraphPoint &b)
+{
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+double norm(const GraphPoint &a)
+{
+    return std::sqrt(dot(a, a));
+}
+
+// The part of v square to the unit direction u.
+GraphPoint across(const GraphPoint &v, const GraphPoint &u)
+{
+    return minus(v, times(u, dot(v, u)));
+}
+
+} // namespace
+
+QList<GraphPoint> edgePath(GraphEdgeShape shape, const GraphPoint &parent, const GraphPoint &child,
+                           const GraphPoint &centre)
+{
+    if (shape == GraphEdgeShape::Circuit) {
+        // Along y, then x, then z; a piece that would have no length is left out.
+        QList<GraphPoint> path{ parent };
+        const GraphPoint corners[] = { { parent.x, child.y, parent.z },
+                                       { child.x, child.y, parent.z },
+                                       child };
+        for (const GraphPoint &corner : corners) {
+            if (!(corner == path.constLast()))
+                path.append(corner);
+        }
+        if (path.size() == 1)
+            path.append(child);
+        return path;
+    }
+    const GraphPoint chord = minus(child, parent);
+    const double length = norm(chord);
+    if (shape == GraphEdgeShape::Straight || length <= 0)
+        return { parent, child };
+
+    // The curve bows away from the centre, square to the chord; from the centre itself, or where
+    // the way out runs along the chord, toward +y (or +x when the chord is upright).
+    const GraphPoint unit = times(chord, 1 / length);
+    const GraphPoint middle = times(plus(parent, child), 0.5);
+    const double near = 1e-9 * std::max(1.0, length);
+    GraphPoint out = norm(minus(parent, centre)) > near ? across(minus(middle, centre), unit)
+                                                        : GraphPoint{ };
+    if (norm(out) <= near)
+        out = across({ 0, 1, 0 }, unit);
+    if (norm(out) <= near)
+        out = across({ 1, 0, 0 }, unit);
+    const GraphPoint control = plus(middle, times(out, 2 * CurveBow * length / norm(out)));
+    QList<GraphPoint> path;
+    path.reserve(CurveSegments + 1);
+    for (int k = 0; k <= CurveSegments; ++k) {
+        const double t = double(k) / CurveSegments;
+        const double u = 1 - t;
+        path.append(
+                plus(plus(times(parent, u * u), times(control, 2 * u * t)), times(child, t * t)));
+    }
+    path.first() = parent;
+    path.last() = child;
+    return path;
+}
+
+double pathLength(const QList<GraphPoint> &path)
+{
+    double length = 0;
+    for (qsizetype i = 1; i < path.size(); ++i)
+        length += norm(minus(path.at(i), path.at(i - 1)));
+    return length;
+}
+
+PathPoint pointOnPath(const QList<GraphPoint> &path, double t)
+{
+    if (path.isEmpty())
+        return { };
+    const double want = std::clamp(t, 0.0, 1.0) * pathLength(path);
+    double walked = 0;
+    for (qsizetype i = 1; i < path.size(); ++i) {
+        const GraphPoint step = minus(path.at(i), path.at(i - 1));
+        const double piece = norm(step);
+        if (piece > 0 && (walked + piece >= want || i == path.size() - 1)) {
+            const double f = std::clamp((want - walked) / piece, 0.0, 1.0);
+            return { plus(path.at(i - 1), times(step, f)), int(i - 1) };
+        }
+        walked += piece;
+    }
+    return { path.constLast(), int(std::max<qsizetype>(0, path.size() - 2)) };
 }
 
 DepthBand bandOf(double p)
@@ -182,6 +312,7 @@ GraphPalette paletteFor(const GraphTheme &theme)
     palette.background = bg;
     palette.style = theme.style;
     palette.pulses = theme.pulses;
+    palette.edges = theme.edges;
     const double least = light ? RampContrastLight : RampContrast;
     if (oneColour(theme.cyan, theme.magenta, theme.yellow, MonochromeSpread)) {
         palette.rampStart = readable(mix(fg, bg, MonochromeStart), bg, fg, least);

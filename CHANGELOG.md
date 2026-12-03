@@ -4,6 +4,16 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.14.0] - 2026-12-03
+
+### Added
+
+- Edge shapes for the 3D graph, set with `graph_edges` in a theme or a graph look: `straight`
+  (the default, as before), `curved` (smooth arcs bowed away from the graph's centre) and
+  `circuit` (right-angle turns along the layout's axes, like traces on a circuit board, with
+  square corners). Pulses and trails follow the edges' paths. The built-in Neon Grid look uses
+  circuit edges. `--print-theme` reports `edges`, and `--print-graph-sample` prints the paths.
+
 ## [0.13.0] - 2026-12-03
 
 ### Added

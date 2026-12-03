@@ -155,6 +155,8 @@ QtObject {
     readonly property string graphStyle: graphColours.style
     // "dots", "trails" or "off", as graph_pulses says.
     readonly property string graphPulses: graphColours.pulses
+    // "straight", "curved" or "circuit", as graph_edges says.
+    readonly property string graphEdges: graphColours.edges
     // The tooltip and the button that floats over the graph.
     readonly property color graphPanel: lighterBackground
 

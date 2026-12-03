@@ -20,8 +20,8 @@ class Appearance;
 // (a.flac, b.flac), an empty photos/ and readme.txt: 11 nodes and 10 edges. It is laid out as
 // the graph view lays out a folder and seen in a 1200 by 800 px view from the view's starting
 // camera and rotation, its zoom times the factor, with time stopped. Every edge carries one
-// pulse, its head at <position> of the edge's length in 3D from the parent, in the look's pulse
-// style; a trail's tail is sampled at most 2 px apart.
+// pulse, its head at <position> of the edge's path length in 3D from the parent, in the look's
+// pulse style and edge shape; a trail's tail is sampled at most 2 px apart.
 namespace GraphSample {
 
 inline constexpr double ViewWidth = 1200;

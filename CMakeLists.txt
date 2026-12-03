@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(faira
-    VERSION 0.13.0
+    VERSION 0.14.0
     DESCRIPTION "A file manager for Omarchy and any Linux desktop"
     LANGUAGES CXX)
 

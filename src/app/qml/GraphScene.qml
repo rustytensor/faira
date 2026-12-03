@@ -47,6 +47,7 @@ Item {
         glowAlpha: Theme.graphGlowAlpha
         graphStyle: Theme.graphStyle
         graphPulses: Theme.graphPulses
+        graphEdges: Theme.graphEdges
         trunkInEdge: Theme.graphTrunkInEdge
         floor: Theme.graphFloor
         labelFamily: Theme.monoFamily

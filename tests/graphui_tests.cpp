@@ -428,8 +428,10 @@ void GraphUiTests::graphGrowsOverTime()
 void GraphUiTests::graphDrawsFast_data()
 {
     QTest::addColumn<QByteArray>("pulses");
-    QTest::newRow("dots") << QByteArray("dots");
-    QTest::newRow("trails") << QByteArray("trails");
+    QTest::addColumn<QByteArray>("edges");
+    QTest::newRow("dots") << QByteArray("dots") << QByteArray("straight");
+    QTest::newRow("trails") << QByteArray("trails") << QByteArray("straight");
+    QTest::newRow("circuit-trails") << QByteArray("trails") << QByteArray("circuit");
 }
 
 void GraphUiTests::graphDrawsFast()
@@ -437,6 +439,7 @@ void GraphUiTests::graphDrawsFast()
     // 2,600 nodes: the folder, 100 folders below it and 2,499 files in them (2,599 edges), with
     // the pulses as dots and as trails (a look of one line, chosen).
     QFETCH(QByteArray, pulses);
+    QFETCH(QByteArray, edges);
     UiHarness ui;
     const QString root = ui.root();
     const QString config = ui.scratch() + u"/config/faira"_s;
@@ -444,7 +447,7 @@ void GraphUiTests::graphDrawsFast()
     {
         QFile look(config + u"/graph-looks/pulses.toml"_s);
         QVERIFY(look.open(QIODevice::WriteOnly));
-        look.write("graph_pulses = \"" + pulses + "\"\n");
+        look.write("graph_pulses = \"" + pulses + "\"\ngraph_edges = \"" + edges + "\"\n");
         QFile conf(config + u"/faira.conf"_s);
         QVERIFY(conf.open(QIODevice::WriteOnly));
         conf.write("[graph]\nlook=pulses\n");
@@ -473,6 +476,7 @@ void GraphUiTests::graphDrawsFast()
     }
     QTRY_VERIFY(canvas->zoom() > 2.3);
     QCOMPARE(canvas->graphPulses(), QString::fromLatin1(pulses));
+    QCOMPARE(canvas->graphEdges(), QString::fromLatin1(edges));
     QTRY_COMPARE(canvas->frame().drawnPulses(), 90);
 
     QElapsedTimer clock;
@@ -828,6 +832,23 @@ void GraphUiTests::graphPulseStyles()
     QCOMPARE(canvas->frame().drawnPulses(), 0);
     QVERIFY(canvas->frame().drawnNodes() > 0);
     QVERIFY(canvas->frame().drawnEdges() > 0);
+
+    // Circuit edges, then curved ones: still every edge drawn, the pulses with them.
+    for (const QByteArray &shape : { QByteArray("circuit"), QByteArray("curved") }) {
+        QFile file(themeFile);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write("background = \"#0b0e14\"\nforeground = \"#bfbdb6\"\n"
+                   "graph_pulses = \"trails\"\ngraph_edges = \""
+                   + shape + "\"\n");
+        file.close();
+        QTRY_COMPARE(canvas->graphEdges(), QString::fromLatin1(shape));
+        QTRY_VERIFY(canvas->frame().drawnPulses() > 0);
+        QCOMPARE(canvas->frame().drawnEdges(), ui.browser().graph()->count() - 1);
+        QTest::qWait(300);
+        if (const QString shots = qEnvironmentVariable("FAIRA_SHOTS"); !shots.isEmpty())
+            grabGraph(ui).save(
+                    QDir(shots).filePath(u"graph-%1.png"_s.arg(QString::fromLatin1(shape))));
+    }
 
     // Dots again: pulses start once more.
     QVERIFY(writeTheme("dots"));

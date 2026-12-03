@@ -114,8 +114,9 @@ QByteArray json(const Faira::GraphPalette &palette, const QString &look, double 
 
     QJsonArray paths;
     for (const auto &[child, parent] : tree.edges()) {
-        // Edges are straight: the path is the parent and the child.
-        const QList<GraphPoint> path3d{ points.at(parent), points.at(child) };
+        // The edge's path in the look's shape, from the parent to the child.
+        const QList<GraphPoint> path3d = GraphLook::edgePath(palette.edges, points.at(parent),
+                                                             points.at(child), points.constFirst());
         QList<QPointF> screen;
         QJsonArray points3dJson;
         QJsonArray screenJson;
@@ -125,9 +126,7 @@ QByteArray json(const Faira::GraphPalette &palette, const QString &look, double 
             points3dJson.append(xyz(p));
             screenJson.append(xy(s.x, s.y));
         }
-        const GraphPoint &a = path3d.constFirst();
-        const GraphPoint &b = path3d.constLast();
-        const double length = std::hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+        const double length = GraphLook::pathLength(path3d);
         QJsonObject edge{ { QStringLiteral("parent"), tree.node(parent).path },
                           { QStringLiteral("child"), tree.node(child).path },
                           { QStringLiteral("points"), points3dJson },
@@ -137,11 +136,11 @@ QByteArray json(const Faira::GraphPalette &palette, const QString &look, double 
         if (palette.pulses == GraphPulseStyle::Off) {
             edge.insert(QStringLiteral("pulse"), QJsonValue::Null);
         } else {
-            const GraphPoint head{ a.x + (b.x - a.x) * position, a.y + (b.y - a.y) * position,
-                                   a.z + (b.z - a.z) * position };
+            // The head goes along the path at constant speed in 3D, around corners and curves.
+            const GraphLook::PathPoint along = GraphLook::pointOnPath(path3d, position);
+            const GraphPoint &head = along.at;
             const GraphLook::Projected s = onScreen(head);
-            const double arc =
-                    std::hypot(s.x - screen.constFirst().x(), s.y - screen.constFirst().y());
+            const double arc = GraphFrame::arcTo(screen, along.piece, { s.x, s.y });
             const GraphFrame::PulseShape shape =
                     GraphFrame::pulseShape(palette.pulses, screen, arc, TailStep);
             QJsonArray tail;
@@ -164,10 +163,10 @@ QByteArray json(const Faira::GraphPalette &palette, const QString &look, double 
     const QJsonObject object{
         { QStringLiteral("look"), look },
         { QStringLiteral("pulses"), graphPulsesName(palette.pulses) },
-        { QStringLiteral("edges"), QStringLiteral("straight") },
+        { QStringLiteral("edges"), graphEdgesName(palette.edges) },
         { QStringLiteral("view"), QJsonArray{ int(ViewWidth), int(ViewHeight) } },
         { QStringLiteral("zoom"), zoom },
-        // The root sits at the layout's middle.
+        // The root sits at the layout's middle; curved edges bow away from it.
         { QStringLiteral("centre"), xyz(points.constFirst()) },
         { QStringLiteral("nodes"), nodes },
         { QStringLiteral("paths"), paths },

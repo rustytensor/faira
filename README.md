@@ -104,6 +104,7 @@ other apps ignore them, and without them the graph looks as above:
 | --- | --- |
 | `graph_style` | `"galaxy"` (the default: a starry sky) or `"grid"`; any other value is galaxy |
 | `graph_pulses` | `"dots"` (the default), `"trails"` or `"off"`; any other value is dots |
+| `graph_edges` | `"straight"` (the default), `"curved"` or `"circuit"`; any other value is straight |
 | `graph_background` | the graph's background, in place of `background` |
 | `graph_ramp_start`, `graph_ramp_middle`, `graph_ramp_end` | the stops of the folder colour ramp |
 | `graph_edge` | the edges from the open folder to its top-level items, and the grid's floor lines |
@@ -161,6 +162,12 @@ a bright dot; `trails` is a light trail with a bright head and a tail along the 
 about a fifth of the edge (12 to 120 px on screen), fading to nothing on a soft glow in
 `graph_glow`; `off` stops the pulses, while nodes still flash when they appear. They start as
 often and travel as fast in all three. The built-in Neon Grid look uses trails, Galaxy dots.
+
+`graph_edges` sets the shape of the edges: `straight` lines; `curved`, smooth arcs that bow away
+from the graph's centre; or `circuit`, sharp right-angle turns like traces on a circuit board, an
+edge going first along the layout's vertical axis, then across, then in depth, so the edges out
+of one folder leave it together and split where they turn. Pulses and trails follow the path,
+around corners and along curves. The built-in Neon Grid look uses circuit edges, Galaxy straight.
 
 `faira --print-graph-sample <position>` prints the graph of a small fixed sample tree in the
 current look as one JSON object (each node, each edge's path in 3D and on screen, and a pulse at

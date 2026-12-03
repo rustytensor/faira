@@ -62,6 +62,7 @@ private slots:
     void graphMovesAndZooms();
     void graphPulsesGlow();
     void graphPulseStyles();
+    void graphEdgeShapes();
     void graphSkyHasStarsAndMeteors();
     void graphLabelsWhenZoomedIn();
     void graphGrowsOverTime();
@@ -1182,6 +1183,102 @@ void GraphTests::graphPulseStyles()
     QCOMPARE(off, 0);
     QVERIFY(withTrails > withDots);
     QVERIFY(withOff < withDots);
+}
+
+void GraphTests::graphEdgeShapes()
+{
+    // The key's values: curved and circuit as written, straight for anything else.
+    QCOMPARE(graphEdgesNamed(u"curved"_s), GraphEdgeShape::Curved);
+    QCOMPARE(graphEdgesNamed(u"circuit"_s), GraphEdgeShape::Circuit);
+    for (const QString &other : { u"straight"_s, u"Circuit"_s, u"bent"_s, QString() })
+        QCOMPARE(graphEdgesNamed(other), GraphEdgeShape::Straight);
+    QCOMPARE(graphEdgesName(GraphEdgeShape::Circuit), u"circuit"_s);
+    QCOMPARE(graphEdgesName(GraphEdgeShape::Curved), u"curved"_s);
+    QCOMPARE(graphEdgesName(GraphEdgeShape::Straight), u"straight"_s);
+    GraphTheme theme;
+    theme.edges = GraphEdgeShape::Circuit;
+    QCOMPARE(GraphLook::paletteFor(theme).edges, GraphEdgeShape::Circuit);
+
+    const GraphPoint centre{ 0, 0, 0 };
+    const GraphPoint p{ 0.1, 0.2, 0.3 };
+    const GraphPoint c{ 0.6, -0.3, 0.8 };
+    // Straight: its two ends.
+    QCOMPARE(GraphLook::edgePath(GraphEdgeShape::Straight, p, c, centre),
+             (QList<GraphPoint>{ p, c }));
+
+    // Circuit: along y, then x, then z, each piece along one axis, square to the one before.
+    const QList<GraphPoint> board = GraphLook::edgePath(GraphEdgeShape::Circuit, p, c, centre);
+    QCOMPARE(board, (QList<GraphPoint>{ p, { 0.1, -0.3, 0.3 }, { 0.6, -0.3, 0.3 }, c }));
+    const auto axisOf = [](const GraphPoint &a, const GraphPoint &b) {
+        const int moved = int(a.x != b.x) + int(a.y != b.y) + int(a.z != b.z);
+        if (moved != 1)
+            return -1;
+        return a.x != b.x ? 0 : (a.y != b.y ? 1 : 2);
+    };
+    QList<int> axes;
+    for (qsizetype i = 1; i < board.size(); ++i)
+        axes.append(axisOf(board.at(i - 1), board.at(i)));
+    QCOMPARE(axes, (QList<int>{ 1, 0, 2 }));
+    // Pieces of no length are left out: a child straight below its parent is one piece; one
+    // level with it, two.
+    QCOMPARE(GraphLook::edgePath(GraphEdgeShape::Circuit, p, { 0.1, -0.5, 0.3 }, centre).size(), 2);
+    QCOMPARE(GraphLook::edgePath(GraphEdgeShape::Circuit, p, { 0.4, 0.2, -0.3 }, centre),
+             (QList<GraphPoint>{ p, { 0.4, 0.2, 0.3 }, { 0.4, 0.2, -0.3 } }));
+
+    // A pulse goes along the path at constant speed, around the corners.
+    const QList<GraphPoint> l{ { 0, 0, 0 }, { 0, 2, 0 }, { 1, 2, 0 }, { 1, 2, 3 } };
+    QCOMPARE(GraphLook::pathLength(l), 6.0);
+    QCOMPARE(GraphLook::pointOnPath(l, 1.0 / 6).at, (GraphPoint{ 0, 1, 0 }));
+    QCOMPARE(GraphLook::pointOnPath(l, 0.5).at, (GraphPoint{ 1, 2, 0 }));
+    QCOMPARE(GraphLook::pointOnPath(l, 0.75).at, (GraphPoint{ 1, 2, 1.5 }));
+    QCOMPARE(GraphLook::pointOnPath(l, 0.75).piece, 2);
+    QCOMPARE(GraphLook::pointOnPath(l, 0).at, l.first());
+    QCOMPARE(GraphLook::pointOnPath(l, 1).at, l.last());
+
+    // Curved: CurveSegments segments, from the parent to the child, in one plane, bowed away
+    // from the centre; from the centre itself, toward +y.
+    const QList<GraphPoint> arc = GraphLook::edgePath(GraphEdgeShape::Curved, p, c, centre);
+    QCOMPARE(arc.size(), GraphLook::CurveSegments + 1);
+    QVERIFY(GraphLook::CurveSegments >= 12);
+    QCOMPARE(arc.first(), p);
+    QCOMPARE(arc.last(), c);
+    const GraphPoint middle = arc.at(GraphLook::CurveSegments / 2);
+    const GraphPoint chordMiddle{ (p.x + c.x) / 2, (p.y + c.y) / 2, (p.z + c.z) / 2 };
+    const GraphPoint bow{ middle.x - chordMiddle.x, middle.y - chordMiddle.y,
+                          middle.z - chordMiddle.z };
+    QVERIFY(bow.x * chordMiddle.x + bow.y * chordMiddle.y + bow.z * chordMiddle.z > 0);
+    const QList<GraphPoint> fromCentre =
+            GraphLook::edgePath(GraphEdgeShape::Curved, centre, { 1, 0, 0 }, centre);
+    QVERIFY(fromCentre.at(GraphLook::CurveSegments / 2).y > 0.05);
+    for (const GraphPoint &q : fromCentre)
+        QCOMPARE(q.z, 0.0);
+
+    // In a frame: circuit edges are drawn in more pieces than straight ones, as many edges, and
+    // a pulse on one lies on the edge's path on screen.
+    GraphPalette palette = tokyoNight();
+    GraphPulses running;
+    running.setEdges({ { 1, 0 } });
+    for (int k = 0; k < 20; ++k)
+        running.step(16);
+    GraphFrame::View view;
+    view.width = 800;
+    view.height = 600;
+    const auto drawn = [&](GraphEdgeShape shape) {
+        palette.edges = shape;
+        GraphFrame frame;
+        frame.setPalette(palette);
+        frame.setGraph({ { 0, 0, 0 }, { 0.6, 0.5, 0.4 } }, { 255, 100 }, { 0, 1 },
+                       { u"root"_s, u"a"_s }, { { 1, 0 } });
+        frame.prepare(view, nullptr, &running, nullptr, nullptr);
+        return std::make_pair(frame.vertices().size(), frame.drawnEdges());
+    };
+    const auto straight = drawn(GraphEdgeShape::Straight);
+    const auto circuit = drawn(GraphEdgeShape::Circuit);
+    const auto curved = drawn(GraphEdgeShape::Curved);
+    QCOMPARE(circuit.second, 1);
+    QCOMPARE(curved.second, 1);
+    QVERIFY(circuit.first > straight.first);
+    QVERIFY(curved.first > circuit.first);
 }
 
 void GraphTests::graphPulsesGlow()

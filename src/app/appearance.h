@@ -27,8 +27,8 @@
 // and otherwise from the built-in palette (source "builtin"), dark or light as the desktop
 // prefers (the settings portal's color-scheme). A colour a file does not give comes from the
 // built-in palette of the file's mode. The same file may style the 3D graph with its own keys
-// (GraphKeys, graph_style and graph_pulses); without them the graph is made from the theme's
-// colours.
+// (GraphKeys, graph_style, graph_pulses and graph_edges); without them the graph is made from the
+// theme's colours.
 // The graph look chosen in faira.conf ([graph] look, see GraphLooks) may replace those keys
 // with its own, whatever the desktop theme is.
 //
@@ -149,6 +149,7 @@ private:
     QHash<QString, QString> m_graphColours;
     QString m_graphStyle;
     QString m_graphPulses;
+    QString m_graphEdges;
     QList<GraphLooks::Look> m_looks;
     GraphLooks::Look m_look;
     double m_baseSize = DesignBaseSize;

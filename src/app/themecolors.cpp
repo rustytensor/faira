@@ -113,6 +113,10 @@ File parse(const QByteArray &bytes)
             file.graphPulses = value;
             return;
         }
+        if (key == u"graph_edges") {
+            file.graphEdges = value;
+            return;
+        }
         if (isHexColour(value))
             file.colours.insert(key, value.toLower());
     });

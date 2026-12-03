@@ -15,6 +15,7 @@
 #include <QtGlobal>
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace Faira {
@@ -154,6 +155,11 @@ public:
     // The point arc px along a path on screen (its ends beyond it), and the path's length.
     static QPointF pointAlong(const QList<QPointF> &path, double arc);
     static double lengthOf(const QList<QPointF> &path);
+    // How far along a path on screen a point on its piece `piece` lies, in px.
+    static double arcTo(const QList<QPointF> &path, int piece, QPointF at);
+    // The path in the layout's space of edge (child, parent) in the palette's edge shape, from the
+    // parent to the child; the graph's centre is the folder walked.
+    QList<GraphPoint> pathOf(int child, int parent) const;
 
 private:
     // The grid style's floor: lines on a plane under the tree, turned and seen in perspective
@@ -162,6 +168,12 @@ private:
     // A pulse in the palette's pulse colour: dots as a glow under a dot, trails as a fading line
     // on a glow with the dot at its head.
     void pulse(const PulseShape &shape);
+    // A path on screen drawn as lines of the given width; with square ends where pieces meet at
+    // a corner, so a right-angle turn shows no notch.
+    void polyline(const QList<QPointF> &path, double width, const GraphRgb &colour, double alpha,
+                  bool squareCorners);
+    // Every edge's path in the layout's space, made again when the graph or the shape changes.
+    void makePaths();
     quint32 vertex(double x, double y, const GraphRgb &colour, double alpha);
     void triangle(quint32 a, quint32 b, quint32 c);
 
@@ -171,6 +183,10 @@ private:
     QStringList m_names;
     QList<QPair<int, int>> m_edges;
     GraphPalette m_palette;
+    // Each edge's path (parent to child) for m_pathShape, and on screen in the last frame.
+    QList<QList<GraphPoint>> m_paths;
+    std::optional<GraphEdgeShape> m_pathShape;
+    QList<QList<QPointF>> m_screenPaths;
 
     QList<GraphLook::Projected> m_projected;
     std::vector<double> m_radii;

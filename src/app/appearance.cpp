@@ -182,6 +182,7 @@ Faira::GraphPalette Appearance::graphPalette() const
     theme.graphLabel = given("graph_label");
     theme.style = Faira::graphStyleNamed(m_graphStyle);
     theme.pulses = Faira::graphPulsesNamed(m_graphPulses);
+    theme.edges = Faira::graphEdgesNamed(m_graphEdges);
     return Faira::GraphLook::paletteFor(theme);
 }
 
@@ -203,6 +204,7 @@ QVariantMap Appearance::graph() const
         { QStringLiteral("selection"), palette.selection.name() },
         { QStringLiteral("style"), Faira::graphStyleName(palette.style) },
         { QStringLiteral("pulses"), Faira::graphPulsesName(palette.pulses) },
+        { QStringLiteral("edges"), Faira::graphEdgesName(palette.edges) },
         { QStringLiteral("trunkInEdge"), palette.trunkInEdge },
         { QStringLiteral("floor"), palette.floor.name() },
     };
@@ -283,6 +285,7 @@ void Appearance::reload()
     QHash<QString, QString> themeGraphColours;
     QString themeGraphStyle;
     QString themeGraphPulses;
+    QString themeGraphEdges;
     if (path.isEmpty()) {
         for (const QString &key : Palette::keys())
             colours.insert(key, Palette::builtin(mode, key));
@@ -297,6 +300,7 @@ void Appearance::reload()
         }
         themeGraphStyle = file.graphStyle;
         themeGraphPulses = file.graphPulses;
+        themeGraphEdges = file.graphEdges;
     }
 
     // The graph look: the theme's own keys, or the chosen look's in their place.
@@ -310,11 +314,13 @@ void Appearance::reload()
     QHash<QString, QString> graphColours = themeGraphColours;
     QString graphStyle = themeGraphStyle;
     QString graphPulses = themeGraphPulses;
+    QString graphEdges = themeGraphEdges;
     if (look.id != GraphLooks::ThemeId) {
         GraphLooks::Keys keys = GraphLooks::keysOf(look);
         graphColours = std::move(keys.colours);
         graphStyle = std::move(keys.style);
         graphPulses = std::move(keys.pulses);
+        graphEdges = std::move(keys.edges);
     }
 
     double base = baseSizeIn(m_userShell);
@@ -333,7 +339,8 @@ void Appearance::reload()
     watchAgain();
     if (sameLook && looks == m_looks && source == m_source && path == m_path && mode == m_mode
         && colours == m_colours && graphColours == m_graphColours && graphStyle == m_graphStyle
-        && graphPulses == m_graphPulses && base == m_baseSize && icons == m_iconTheme)
+        && graphPulses == m_graphPulses && graphEdges == m_graphEdges && base == m_baseSize
+        && icons == m_iconTheme)
         return;
     const bool iconsChanged = icons != m_iconTheme;
     m_source = source;
@@ -343,6 +350,7 @@ void Appearance::reload()
     m_graphColours = graphColours;
     m_graphStyle = graphStyle;
     m_graphPulses = graphPulses;
+    m_graphEdges = graphEdges;
     m_looks = looks;
     m_baseSize = base;
     m_iconTheme = icons;

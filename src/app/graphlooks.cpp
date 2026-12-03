@@ -21,10 +21,11 @@ namespace {
 const QString suffix = QStringLiteral(".toml");
 
 // The built-in Neon Grid: the grid in the Neon Grid desktop theme's graph colours, with light
-// trails for pulses.
+// trails for pulses and circuit edges.
 Keys neonGrid()
 {
-    return { Palette::neonGridGraph(), QStringLiteral("grid"), QStringLiteral("trails") };
+    return { Palette::neonGridGraph(), QStringLiteral("grid"), QStringLiteral("trails"),
+             QStringLiteral("circuit") };
 }
 
 // The built-in looks, in the order they are offered.
@@ -147,6 +148,7 @@ Keys parse(const QByteArray &bytes)
     }
     keys.style = file.graphStyle;
     keys.pulses = file.graphPulses;
+    keys.edges = file.graphEdges;
     return keys;
 }
 

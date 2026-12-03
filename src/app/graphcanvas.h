@@ -74,6 +74,8 @@ class GraphCanvas : public QQuickItem
     Q_PROPERTY(QString graphStyle READ graphStyle WRITE setGraphStyle NOTIFY paletteChanged)
     // "dots", "trails" or "off": how pulses are drawn; off also stops their timer work.
     Q_PROPERTY(QString graphPulses READ graphPulses WRITE setGraphPulses NOTIFY paletteChanged)
+    // "straight", "curved" or "circuit": the shape of every edge.
+    Q_PROPERTY(QString graphEdges READ graphEdges WRITE setGraphEdges NOTIFY paletteChanged)
     // Whether the edges from the folder shown to its top-level items are drawn in edge.
     Q_PROPERTY(bool trunkInEdge READ trunkInEdge WRITE setTrunkInEdge NOTIFY paletteChanged)
     // The labels' monospace font: its family and its size in pixels.
@@ -134,6 +136,8 @@ public:
     QString graphStyle() const { return Faira::graphStyleName(m_style); }
     QString graphPulses() const { return Faira::graphPulsesName(m_pulseStyle); }
     void setGraphPulses(const QString &name);
+    QString graphEdges() const { return Faira::graphEdgesName(m_edgeShape); }
+    void setGraphEdges(const QString &name);
     // The pulses travelling now (none while they are off).
     int pulseCount() const { return int(m_pulses.pulses().size()); }
     void setGraphStyle(const QString &name);
@@ -235,6 +239,7 @@ private:
     double m_glowAlpha = Faira::GraphLook::GlowAlphaDark;
     Faira::GraphStyle m_style = Faira::GraphStyle::Galaxy;
     Faira::GraphPulseStyle m_pulseStyle = Faira::GraphPulseStyle::Dots;
+    Faira::GraphEdgeShape m_edgeShape = Faira::GraphEdgeShape::Straight;
     bool m_trunkInEdge = false;
     QFont m_labelFont;
     QHash<QString, std::shared_ptr<QTextLayout>> m_layouts;

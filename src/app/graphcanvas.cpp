@@ -170,6 +170,15 @@ void GraphCanvas::setGraphPulses(const QString &name)
     paletteSet();
 }
 
+void GraphCanvas::setGraphEdges(const QString &name)
+{
+    const Faira::GraphEdgeShape shape = Faira::graphEdgesNamed(name);
+    if (shape == m_edgeShape)
+        return;
+    m_edgeShape = shape;
+    paletteSet();
+}
+
 void GraphCanvas::setTrunkInEdge(bool inEdge)
 {
     if (inEdge == m_trunkInEdge)
@@ -204,6 +213,7 @@ Faira::GraphPalette GraphCanvas::palette() const
     palette.glowAlpha = m_glowAlpha;
     palette.style = m_style;
     palette.pulses = m_pulseStyle;
+    palette.edges = m_edgeShape;
     palette.trunkInEdge = m_trunkInEdge;
     return palette;
 }

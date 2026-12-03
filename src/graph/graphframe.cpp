@@ -69,6 +69,7 @@ void GraphFrame::setGraph(const QList<GraphPoint> &points, const QList<int> &siz
     m_groups = groups;
     m_names = names;
     m_edges = edges;
+    m_pathShape.reset();
     m_projected.clear();
     m_radii.clear();
     m_shown.clear();
@@ -266,6 +267,61 @@ GraphFrame::PulseShape GraphFrame::pulseShape(GraphPulseStyle style, const QList
     return shape;
 }
 
+double GraphFrame::arcTo(const QList<QPointF> &path, int piece, QPointF at)
+{
+    if (path.isEmpty())
+        return 0;
+    const int last = int(std::clamp<qsizetype>(piece, 0, path.size() - 1));
+    double arc = 0;
+    for (int i = 1; i <= last; ++i)
+        arc += std::hypot(path.at(i).x() - path.at(i - 1).x(), path.at(i).y() - path.at(i - 1).y());
+    return arc + std::hypot(at.x() - path.at(last).x(), at.y() - path.at(last).y());
+}
+
+QList<GraphPoint> GraphFrame::pathOf(int child, int parent) const
+{
+    const GraphPoint centre = m_points.isEmpty() ? GraphPoint{ } : m_points.constFirst();
+    return GraphLook::edgePath(m_palette.edges, m_points.at(parent), m_points.at(child), centre);
+}
+
+void GraphFrame::makePaths()
+{
+    if (m_pathShape == m_palette.edges && m_paths.size() == m_edges.size())
+        return;
+    m_pathShape = m_palette.edges;
+    m_paths.clear();
+    m_paths.reserve(m_edges.size());
+    const int n = int(m_points.size());
+    for (const auto &[child, parent] : std::as_const(m_edges)) {
+        if (child < 0 || parent < 0 || child >= n || parent >= n)
+            m_paths.append(QList<GraphPoint>());
+        else
+            m_paths.append(pathOf(child, parent));
+    }
+}
+
+void GraphFrame::polyline(const QList<QPointF> &path, double width, const GraphRgb &colour,
+                          double alpha, bool squareCorners)
+{
+    for (qsizetype i = 1; i < path.size(); ++i) {
+        QPointF a = path.at(i - 1);
+        QPointF b = path.at(i);
+        if (squareCorners) {
+            // Each piece reaches half its width past a corner, so the outside of the turn is
+            // filled square.
+            const double length = std::hypot(b.x() - a.x(), b.y() - a.y());
+            if (length > 0) {
+                const QPointF along = (b - a) * (width / 2 / length);
+                if (i > 1)
+                    a -= along;
+                if (i < path.size() - 1)
+                    b += along;
+            }
+        }
+        line(a.x(), a.y(), b.x(), b.y(), width, colour, alpha, alpha);
+    }
+}
+
 void GraphFrame::pulse(const PulseShape &shape)
 {
     if (shape.alpha <= 0)
@@ -404,26 +460,42 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
     // folder walked (node 0) to its top-level items when the theme asks. In the grid style each edge is
     // stronger and lies on a soft glow of its own colour; the glows go first, so no glow covers a
     // line.
+    // Each edge follows its path (straight, curved or a circuit's right-angle pieces) on screen,
+    // from the parent to the child.
     const bool grid = m_palette.grid();
+    makePaths();
+    const bool square = m_palette.edges == GraphEdgeShape::Circuit;
+    m_screenPaths.resize(m_edges.size());
+    for (qsizetype e = 0; e < m_edges.size(); ++e) {
+        const auto &[a, b] = m_edges.at(e);
+        QList<QPointF> &screen = m_screenPaths[e];
+        screen.clear();
+        if (a < 0 || b < 0 || a >= n || b >= n)
+            continue;
+        const QList<GraphPoint> &path = m_paths.at(e);
+        screen.reserve(path.size());
+        for (qsizetype k = 0; k < path.size(); ++k) {
+            // The ends are the nodes, projected already.
+            const Projected at = k == 0    ? m_projected.at(b)
+                    : k == path.size() - 1 ? m_projected.at(a)
+                                           : project(path.at(k), view.rotY, view.rotX, frame);
+            screen.append({ at.x, at.y });
+        }
+    }
     for (int pass = grid ? 0 : 1; pass < 2; ++pass) {
-        for (const auto &edge : std::as_const(m_edges)) {
-            const int a = edge.first;
-            const int b = edge.second;
+        for (qsizetype e = 0; e < m_edges.size(); ++e) {
+            const auto &[a, b] = m_edges.at(e);
             if (a < 0 || b < 0 || a >= n || b >= n || !m_shown[size_t(a)] || !m_shown[size_t(b)])
                 continue;
-            const Projected &pa = m_projected.at(a);
-            const Projected &pb = m_projected.at(b);
             const int group = a < m_groups.size() ? m_groups.at(a) : 0; // a is the child
             const bool trunk = m_palette.trunkInEdge && b == 0;
             const GraphRgb colour =
                     group > 0 && !trunk ? groupColour(m_palette, group) : m_palette.edge;
             if (pass == 0) {
-                line(pa.x, pa.y, pb.x, pb.y, GridEdgeGlowWidth, colour, GridEdgeGlowAlpha,
-                     GridEdgeGlowAlpha);
+                polyline(m_screenPaths.at(e), GridEdgeGlowWidth, colour, GridEdgeGlowAlpha, square);
                 continue;
             }
-            line(pa.x, pa.y, pb.x, pb.y, EdgeWidth, colour, m_palette.edgeAlpha,
-                 m_palette.edgeAlpha);
+            polyline(m_screenPaths.at(e), EdgeWidth, colour, m_palette.edgeAlpha, square);
             ++m_drawnEdges;
         }
     }
@@ -466,18 +538,20 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
             const int b = pulses->to(p);
             if (a < 0 || b < 0 || a >= n || b >= n || !m_shown[size_t(a)] || !m_shown[size_t(b)])
                 continue;
-            const Projected &pa = m_projected.at(a);
-            const Projected &pb = m_projected.at(b);
-            const double t = std::clamp(p.t, 0.0, 1.0);
-            const GraphPoint &from = m_points.at(a);
-            const GraphPoint &to = m_points.at(b);
-            const Projected head =
-                    project({ from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t,
-                              from.z + (to.z - from.z) * t },
-                            view.rotY, view.rotX, frame);
-            const QList<QPointF> path{ { pa.x, pa.y }, { pb.x, pb.y } };
-            const double arc = std::hypot(head.x - pa.x, head.y - pa.y);
-            pulse(pulseShape(m_palette.pulses, path, arc, TrailDrawStep));
+            // The edge's path runs from its parent; a pulse going the other way runs it backwards.
+            const bool fromParent = a == m_edges.at(p.edge).second;
+            QList<GraphPoint> path = m_paths.at(p.edge);
+            QList<QPointF> screen = m_screenPaths.at(p.edge);
+            if (path.size() < 2 || screen.size() != path.size())
+                continue;
+            if (!fromParent) {
+                std::reverse(path.begin(), path.end());
+                std::reverse(screen.begin(), screen.end());
+            }
+            const PathPoint along = pointOnPath(path, std::clamp(p.t, 0.0, 1.0));
+            const Projected head = project(along.at, view.rotY, view.rotX, frame);
+            const double arc = arcTo(screen, along.piece, { head.x, head.y });
+            pulse(pulseShape(m_palette.pulses, screen, arc, TrailDrawStep));
             ++m_drawnPulses;
         }
     }

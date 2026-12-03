@@ -49,6 +49,17 @@ GraphPulseStyle FAIRAGRAPH_EXPORT graphPulsesNamed(const QString &name);
 // "dots", "trails" or "off".
 QString FAIRAGRAPH_EXPORT graphPulsesName(GraphPulseStyle style);
 
+// The shape of an edge from a folder to what is in it. Straight: one line. Curved: a smooth arc
+// bowed away from the graph's centre. Circuit: one to three pieces along the layout's axes, y then
+// x then z, meeting at sharp right-angle corners, like traces on a circuit board.
+enum class GraphEdgeShape { Straight, Curved, Circuit };
+
+// The shape a theme's graph_edges names: Curved for "curved", Circuit for "circuit", Straight
+// for anything else.
+GraphEdgeShape FAIRAGRAPH_EXPORT graphEdgesNamed(const QString &name);
+// "straight", "curved" or "circuit".
+QString FAIRAGRAPH_EXPORT graphEdgesName(GraphEdgeShape shape);
+
 // The graph's colours, all taken from the window's theme so the graph follows a theme switch: the
 // sky behind it, the three stops of the ramp the top-level folders and their branches are coloured
 // along, the edges of the folder walked and how strongly edges are drawn, the pulses (also
@@ -74,6 +85,7 @@ struct FAIRAGRAPH_EXPORT GraphPalette
     double glowAlpha = 0.18;
     GraphStyle style = GraphStyle::Galaxy;
     GraphPulseStyle pulses = GraphPulseStyle::Dots;
+    GraphEdgeShape edges = GraphEdgeShape::Straight;
     // Whether the edges from the folder walked to its top-level items are drawn in edge instead
     // of their branch's colour: true when the theme gives graph_edge.
     bool trunkInEdge = false;
@@ -115,6 +127,7 @@ struct FAIRAGRAPH_EXPORT GraphTheme
     std::optional<GraphRgb> graphLabel;
     GraphStyle style = GraphStyle::Galaxy;
     GraphPulseStyle pulses = GraphPulseStyle::Dots;
+    GraphEdgeShape edges = GraphEdgeShape::Straight;
 };
 
 // How the graph looks, as plain functions, so the view only draws what they say: a starry sky, the
@@ -227,6 +240,28 @@ double FAIRAGRAPH_EXPORT perspective(double z);
 // projected: x = cx + x*s*p, y = cy + y*s*p.
 Projected FAIRAGRAPH_EXPORT project(const GraphPoint &point, double rotY, double rotX,
                                     const Frame &frame);
+
+// A curved edge is cut into this many segments; its middle bows away from the centre by this
+// share of the distance between its ends (the curve's control point is twice as far out).
+inline constexpr int CurveSegments = 16;
+inline constexpr double CurveBow = 0.15;
+
+// The path of an edge from parent to child in the layout's space, its ends included: two points
+// when straight; for a circuit its corners too (pieces of no length left out); for a curve the
+// points of a quadratic curve whose middle bows away from centre (toward +y when the parent is
+// the centre), CurveSegments + 1 of them.
+QList<GraphPoint> FAIRAGRAPH_EXPORT edgePath(GraphEdgeShape shape, const GraphPoint &parent,
+                                             const GraphPoint &child, const GraphPoint &centre);
+// The path's length in the layout's space.
+double FAIRAGRAPH_EXPORT pathLength(const QList<GraphPoint> &path);
+// The point a share t (0 to 1) of the path's length along it, and the piece it lies on (the index
+// of that piece's first point).
+struct PathPoint
+{
+    GraphPoint at;
+    int piece = 0;
+};
+PathPoint FAIRAGRAPH_EXPORT pointOnPath(const QList<GraphPoint> &path, double t);
 
 // Far below p 0.93, middle below 1.07, near from there; drawn in that order.
 DepthBand FAIRAGRAPH_EXPORT bandOf(double p);

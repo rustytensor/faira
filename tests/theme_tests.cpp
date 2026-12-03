@@ -139,6 +139,7 @@ private slots:
 
     void graphPulsesKey();
     void graphSampleHook();
+    void graphEdgesKey();
 };
 
 void ThemeTests::initTestCase()
@@ -550,6 +551,7 @@ void ThemeTests::reportJson()
                            u"edge"_s,
                            u"edge_alpha"_s,
                            u"edge_width"_s,
+                           u"edges"_s,
                            u"floor_alpha"_s,
                            u"floor_near"_s,
                            u"glow"_s,
@@ -577,6 +579,7 @@ void ThemeTests::reportJson()
     QCOMPARE(graph.value(u"background"_s).toString(), u"#1a1b26"_s);
     QCOMPARE(graph.value(u"floor_alpha"_s).toDouble(), 0.0); // no floor in the galaxy
     QCOMPARE(graph.value(u"pulses"_s).toString(), u"dots"_s);
+    QCOMPARE(graph.value(u"edges"_s).toString(), u"straight"_s);
     // No look chosen: the desktop theme's, and the three built-in looks offered.
     QCOMPARE(graph.value(u"look"_s).toString(), u"theme"_s);
     QCOMPARE(graph.value(u"looks"_s).toArray(),
@@ -1008,6 +1011,55 @@ void ThemeTests::graphSampleHook()
             QCOMPARE(tail.isEmpty(), style == Faira::GraphPulseStyle::Dots);
         }
     }
+}
+
+void ThemeTests::graphEdgesKey()
+{
+    // graph_edges is read like the other graph keys.
+    QCOMPARE(ThemeColors::parse("graph_edges = \"circuit\"\n").graphEdges, u"circuit"_s);
+    QCOMPARE(ThemeColors::parse("graph_edges='curved' # soft\n").graphEdges, u"curved"_s);
+    QCOMPARE(GraphLooks::parse("graph_edges = circuit\n").edges, u"circuit"_s);
+
+    Home home;
+    QVERIFY(writeFile(home.omarchyColours(), tokyo + "graph_edges = \"curved\"\n"));
+    const auto edgesWith = [&home](const QByteArray &look) {
+        if (!home.choose(look))
+            return QString();
+        Appearance appearance;
+        return Faira::graphEdgesName(appearance.graphPalette().edges);
+    };
+    QCOMPARE(edgesWith("theme"), u"curved"_s);
+    // Galaxy is straight whatever the theme says; Neon Grid is circuit; a look's own key counts.
+    QCOMPARE(edgesWith("galaxy"), u"straight"_s);
+    QCOMPARE(edgesWith("neon-grid"), u"circuit"_s);
+    QVERIFY(writeFile(home.look(u"board"_s), "graph_edges = \"circuit\"\n"));
+    QCOMPARE(edgesWith("board"), u"circuit"_s);
+    {
+        Appearance appearance;
+        QCOMPARE(appearance.graph().value(u"edges"_s).toString(), u"circuit"_s);
+        const QJsonObject graph = QJsonDocument::fromJson(ThemeReport::json(appearance))
+                                          .object()
+                                          .value(u"graph"_s)
+                                          .toObject();
+        QCOMPARE(graph.value(u"edges"_s).toString(), u"circuit"_s);
+    }
+
+    // The sample hook draws the look's shapes: circuit paths of two to four points, curves of
+    // CurveSegments + 1.
+    Faira::GraphPalette palette;
+    palette.edges = Faira::GraphEdgeShape::Circuit;
+    QJsonObject sample =
+            QJsonDocument::fromJson(GraphSample::json(palette, u"board"_s, 0.5, 1)).object();
+    QCOMPARE(sample.value(u"edges"_s).toString(), u"circuit"_s);
+    for (const QJsonValue &edge : sample.value(u"paths"_s).toArray()) {
+        const qsizetype points = edge.toObject().value(u"points"_s).toArray().size();
+        QVERIFY(points >= 2 && points <= 4);
+    }
+    palette.edges = Faira::GraphEdgeShape::Curved;
+    sample = QJsonDocument::fromJson(GraphSample::json(palette, u"board"_s, 0.5, 1)).object();
+    for (const QJsonValue &edge : sample.value(u"paths"_s).toArray())
+        QCOMPARE(edge.toObject().value(u"points"_s).toArray().size(),
+                 Faira::GraphLook::CurveSegments + 1);
 }
 
 QTEST_MAIN(ThemeTests)

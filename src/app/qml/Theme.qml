@@ -76,6 +76,10 @@ QtObject {
 
     // Rows: the one under the cursor, and the one under the mouse.
     readonly property color cursorRow: selection
+    // The tree's open and close mark: seen on any row, quieter than the names; the accent under
+    // the pointer.
+    readonly property color treeMark: Appearance.treeMark
+    readonly property color treeMarkHover: Appearance.treeMarkHover
     readonly property color hoverRow: mix(background, foreground, 0.05)
     // The cursor in a column the keys are not in (columns view), and the place shown.
     readonly property color restingRow: mix(background, foreground, 0.085)

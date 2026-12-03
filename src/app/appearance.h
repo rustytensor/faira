@@ -70,11 +70,17 @@ class Appearance : public QObject
     Q_PROPERTY(QVariantMap graph READ graph NOTIFY changed)
     // The graph look in use (after falling back to "theme"), and the ids of every look offered.
     Q_PROPERTY(QString graphLook READ graphLook NOTIFY changed)
+    // The tree's open and close mark for folders, "#rrggbb": seen on the background and on a
+    // selected row, quieter than the file names; and under the pointer, the accent.
+    Q_PROPERTY(QString treeMark READ treeMark NOTIFY changed)
+    Q_PROPERTY(QString treeMarkHover READ treeMarkHover NOTIFY changed)
     Q_PROPERTY(QStringList graphLookIds READ graphLookIds NOTIFY changed)
 
 public:
     // Omarchy's default text size, the one Faira's sizes are drawn for.
     static constexpr double DesignBaseSize = 12;
+    // How far the tree's mark stands out from the background and from a selected row (WCAG).
+    static constexpr double TreeMarkContrast = 3.0;
     // The colour keys a colors.toml may give for the 3D graph alone.
     static const QStringList &graphKeys();
 
@@ -102,6 +108,10 @@ public:
     Faira::GraphPalette graphPalette() const;
     QVariantMap graph() const;
     QString graphLook() const { return m_look.id; }
+    // muted moved toward foreground by the least whole percent that stands out at TreeMarkContrast
+    // from both background and selection.
+    QString treeMark() const;
+    QString treeMarkHover() const { return colour(QStringLiteral("accent")); }
     // Every graph look offered, in the order the menus show them.
     QList<GraphLooks::Look> graphLooks() const { return m_looks; }
     QStringList graphLookIds() const { return GraphLooks::idsOf(m_looks); }

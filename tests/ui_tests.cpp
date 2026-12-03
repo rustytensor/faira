@@ -4,14 +4,19 @@
 // The main window as a person uses it: the real QML and C++, started on real folders and
 // driven with keys.
 
+#include "appearance.h"
 #include "browser.h"
 #include "uiharness.h"
 
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QColor>
+#include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QGuiApplication>
+#include <QStyleHints>
 #include <QTest>
 #include <QTimer>
 
@@ -27,6 +32,7 @@ private slots:
     void uiOpensAFolderGivenOnTheCommandLine();
     void uiKeyboardBrowses();
     void uiTreeKeys();
+    void treeMarkVisible();
     void uiSwitchesViews();
     void uiColumnsBrowse();
     void uiGridMovesByRows();
@@ -94,6 +100,79 @@ void UiTests::uiKeyboardBrowses()
     ui.press(Qt::Key_H, Qt::ControlModifier);
     QTRY_COMPARE(UiHarness::shownNames(list), (QStringList{ u"Alpha"_s, u"Zeta"_s, u"e.txt"_s }));
     QCOMPARE(UiHarness::currentName(list), u"e.txt"_s);
+
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
+}
+
+namespace {
+
+// The tree marks shown now, top to bottom.
+QList<QQuickItem *> shownMarks(QQuickItem *under)
+{
+    QList<QQuickItem *> marks;
+    const QList<QQuickItem *> children = under->childItems();
+    for (QQuickItem *child : children) {
+        if (child->objectName() == u"treeMark"_s && child->isVisible())
+            marks.append(child);
+        marks += shownMarks(child);
+    }
+    std::sort(marks.begin(), marks.end(), [](QQuickItem *a, QQuickItem *b) {
+        return a->mapToScene(QPointF()).y() < b->mapToScene(QPointF()).y();
+    });
+    return marks;
+}
+
+} // namespace
+
+void UiTests::treeMarkVisible()
+{
+    UiHarness ui;
+    QVERIFY(ui.makeTreeFixture());
+    QVERIFY(ui.start({ ui.root() }));
+    QQuickItem *list = ui.view(u"list"_s);
+    QVERIFY(list);
+    QTRY_COMPARE(UiHarness::shownNames(list), (QStringList{ u"Alpha"_s, u"Zeta"_s, u"e.txt"_s }));
+    ui.press(Qt::Key_T);
+    QVERIFY(ui.browser().tree());
+
+    // One mark for each folder, drawn (not a text glyph), its long side at least 8 px.
+    QTRY_COMPARE(shownMarks(ui.window()->contentItem()).size(), 2);
+    QQuickItem *mark = shownMarks(ui.window()->contentItem()).first();
+    QVERIFY(!mark->inherits("QQuickText"));
+    QQuickItem *shape = nullptr;
+    for (QQuickItem *child : mark->childItems()) {
+        if (child->objectName() == u"treeMarkShape"_s)
+            shape = child;
+    }
+    QVERIFY(shape);
+    QVERIFY(shape->inherits("QQuickShape"));
+    QVERIFY2(std::max(shape->width(), shape->height()) >= 8,
+             qPrintable(QString::number(std::max(shape->width(), shape->height()))));
+
+    // In the theme's tree_mark; the accent (tree_mark_hover) under the pointer.
+    QQmlEngine *engine = qmlEngine(ui.window());
+    QVERIFY(engine);
+    auto *appearance = engine->singletonInstance<Appearance *>("Faira", "Appearance");
+    QVERIFY(appearance);
+    QCOMPARE(mark->property("color").value<QColor>(), QColor(appearance->treeMark()));
+    const QPoint centre =
+            mark->mapToScene(QPointF(mark->width() / 2, mark->height() / 2)).toPoint();
+    QTest::mouseMove(ui.window(), centre);
+    QTRY_COMPARE(mark->property("color").value<QColor>(), QColor(appearance->treeMarkHover()));
+    QCOMPARE(appearance->treeMarkHover(), appearance->colour(u"accent"_s));
+
+    // A click opens the folder in place and turns the mark down; another closes it.
+    QCOMPARE(shape->rotation(), 0.0);
+    QTest::mouseClick(ui.window(), Qt::LeftButton, Qt::NoModifier, centre);
+    QTRY_COMPARE(UiHarness::shownNames(list),
+                 (QStringList{ u"Alpha"_s, u"Beta"_s, u"d.txt"_s, u"Zeta"_s, u"e.txt"_s }));
+    QTRY_COMPARE(shape->rotation(), 90.0);
+    if (const QString shots = qEnvironmentVariable("FAIRA_SHOTS"); !shots.isEmpty())
+        ui.window()->grabWindow().save(QDir(shots).filePath(u"tree-mark-open.png"_s));
+    QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 150);
+    QTest::mouseClick(ui.window(), Qt::LeftButton, Qt::NoModifier, centre);
+    QTRY_COMPARE(UiHarness::shownNames(list), (QStringList{ u"Alpha"_s, u"Zeta"_s, u"e.txt"_s }));
+    QTRY_COMPARE(shape->rotation(), 0.0);
 
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }

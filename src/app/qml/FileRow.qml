@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Marc Mironescu
 
 import QtQuick
+import QtQuick.Shapes
 
 // One row of the list view's table: the icon, the name, and on the right how long ago it changed.
 // In a git repository, the subject of the last commit that touched it sits between the two.
@@ -49,18 +50,20 @@ Rectangle {
         color: Theme.accent
     }
 
-    // The tree's open and close mark for folders.
-    Text {
+    // The tree's open and close mark for folders: a drawn chevron, pointing right while the folder
+    // is closed and down while it is open, turning between the two. Clicking anywhere in its
+    // column opens or closes the folder; under the pointer it takes the accent.
+    Item {
         id: disclosure
+        objectName: "treeMark"
         visible: row.browser.tree && row.isDir
         x: Theme.spacing * 1.5 + row.indent
         width: Theme.indent
         height: parent.height
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        text: row.open ? "▾" : "▸"
-        color: Theme.textMuted
-        font.pixelSize: Theme.fontSmall
+
+        // The chevron's long side grows with the small text size: 9 px at the default.
+        readonly property real size: Math.round(Theme.fontSmall * 0.75)
+        readonly property color color: markMouse.containsMouse ? Theme.treeMarkHover : Theme.treeMark
 
         Accessible.role: Accessible.Button
         Accessible.name: row.open ? qsTr("Close “%1”").arg(row.name) : qsTr("Open “%1” in place").arg(row.name)
@@ -69,8 +72,34 @@ Rectangle {
             row.browser.model.toggleOpen(row.index)
         }
 
+        Shape {
+            id: chevron
+            objectName: "treeMarkShape"
+            // Drawn pointing right, half as wide as it is tall; turned a quarter for open.
+            width: disclosure.size / 2
+            height: disclosure.size
+            anchors.centerIn: parent
+            rotation: row.open ? 90 : 0
+            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeColor: disclosure.color
+                strokeWidth: 1.5
+                fillColor: Theme.none
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+                startX: 0
+                startY: 0
+                PathLine { x: chevron.width; y: chevron.height / 2 }
+                PathLine { x: 0; y: chevron.height }
+            }
+        }
+
         MouseArea {
+            id: markMouse
             anchors.fill: parent
+            hoverEnabled: true
             onClicked: {
                 row.browser.cursor = row.index
                 row.browser.model.toggleOpen(row.index)

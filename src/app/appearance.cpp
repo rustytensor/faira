@@ -15,6 +15,7 @@
 #include <QFileInfo>
 #include <QIcon>
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <utility>
@@ -208,6 +209,36 @@ QVariantMap Appearance::graph() const
         { QStringLiteral("trunkInEdge"), palette.trunkInEdge },
         { QStringLiteral("floor"), palette.floor.name() },
     };
+}
+
+QString Appearance::treeMark() const
+{
+    using Faira::GraphLook::contrast;
+    using Faira::GraphLook::mix;
+    const auto rgbOf = [this](const char *key) {
+        const QString name = colour(QLatin1String(key));
+        const auto channel = [&name](int at) { return name.mid(at, 2).toInt(nullptr, 16); };
+        return Faira::GraphRgb{ channel(1), channel(3), channel(5) };
+    };
+    const Faira::GraphRgb muted = rgbOf("muted");
+    const Faira::GraphRgb foreground = rgbOf("foreground");
+    const Faira::GraphRgb background = rgbOf("background");
+    const Faira::GraphRgb selection = rgbOf("selection");
+    // The weakest of its two contrasts decides; where no step reaches it, the step that comes
+    // closest, which is never louder than the names themselves.
+    Faira::GraphRgb best = muted;
+    double bestLeast = -1;
+    for (int step = 0; step <= 100; ++step) {
+        const Faira::GraphRgb mark = mix(muted, foreground, step / 100.0);
+        const double least = std::min(contrast(mark, background), contrast(mark, selection));
+        if (least >= TreeMarkContrast)
+            return mark.name();
+        if (least > bestLeast) {
+            bestLeast = least;
+            best = mark;
+        }
+    }
+    return best.name();
 }
 
 int Appearance::fontNormal() const

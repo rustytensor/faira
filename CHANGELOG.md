@@ -4,6 +4,16 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.14.1] - 2026-12-03
+
+### Changed
+
+- The folder mark in the list view's tree is easier to see: a drawn chevron in place of the small
+  arrow glyph, pointing right when the folder is closed and turning down when it opens, in a
+  colour of its own (`tree_mark` in `--print-theme`) that stands out at 3 : 1 from the background
+  and from a selected row in every theme while staying quieter than the names, and in the accent
+  under the pointer.
+
 ## [0.14.0] - 2026-12-03
 
 ### Added

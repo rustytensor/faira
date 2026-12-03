@@ -41,6 +41,9 @@ QByteArray ThemeReport::json(const Appearance &appearance)
     object.insert(QLatin1String("rounding_source"), appearance.roundingSource());
     object.insert(QLatin1String("font_normal"), appearance.fontNormal());
     object.insert(QLatin1String("icon_theme"), appearance.iconTheme());
+    // The tree's folder mark, and its colour under the pointer.
+    object.insert(QLatin1String("tree_mark"), appearance.treeMark());
+    object.insert(QLatin1String("tree_mark_hover"), appearance.treeMarkHover());
 
     // What the 3D graph draws with: its palette as Appearance hands it to the view, and the
     // graph library's own widths, alphas and share of the view.

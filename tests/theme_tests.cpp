@@ -532,7 +532,23 @@ void ThemeTests::reportJson()
     Home home;
     Appearance builtin;
     QJsonObject object = QJsonDocument::fromJson(ThemeReport::json(builtin)).object();
-    QCOMPARE(object.keys().size(), 9);
+    QCOMPARE(object.keys().size(), 11);
+    // The tree's mark: seen at 3 : 1 on the background and on a selected row, quieter than the
+    // names, the accent under the pointer.
+    {
+        const auto rgb = [](const QString &name) {
+            const QColor c(name);
+            return Faira::GraphRgb{ c.red(), c.green(), c.blue() };
+        };
+        const Faira::GraphRgb mark = rgb(object.value(u"tree_mark"_s).toString());
+        const Faira::GraphRgb background = rgb(builtin.colour(u"background"_s));
+        QVERIFY(Faira::GraphLook::contrast(mark, background) >= Appearance::TreeMarkContrast);
+        QVERIFY(Faira::GraphLook::contrast(mark, rgb(builtin.colour(u"selection"_s)))
+                >= Appearance::TreeMarkContrast);
+        QVERIFY(Faira::GraphLook::contrast(mark, background)
+                < Faira::GraphLook::contrast(rgb(builtin.colour(u"foreground"_s)), background));
+        QCOMPARE(object.value(u"tree_mark_hover"_s).toString(), builtin.colour(u"accent"_s));
+    }
     QCOMPARE(object.value(u"source"_s).toString(), u"builtin"_s);
     QVERIFY(object.value(u"path"_s).isNull());
     QCOMPARE(object.value(u"mode"_s).toString(), u"dark"_s);

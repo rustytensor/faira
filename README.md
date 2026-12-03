@@ -69,9 +69,10 @@ palette's value for the file's mode.
 The 3D graph view takes its colours from the same theme. Each top-level folder gets its own colour
 along a ramp from the theme's `cyan` through `magenta` to `yellow`, however few folders there are,
 and so do its branch's edges. Each of the three is darkened or lightened toward `foreground` just
-enough to read at 3 : 1 on the background; when the three are one grey (as in a black and white
-theme), the ramp is greys from `foreground` toward the background instead, made readable the same
-way. The selected node has a
+enough to read at 3 : 1 on the background (3.5 : 1 on a light one); when the three are one grey
+(as in a black and white theme), the ramp is greys from `foreground` toward the background
+instead, made readable the same way. Labels sit just right of their node, with a soft outline in
+the background colour so lines behind them do not cross the letters. The selected node has a
 ring in `accent`.
 
 Everything follows changes as they happen, without a restart: an edit, an Omarchy theme switch, a

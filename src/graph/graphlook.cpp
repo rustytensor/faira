@@ -122,17 +122,19 @@ GraphPalette paletteFor(const GraphTheme &theme)
     const GraphRgb &fg = theme.foreground;
     GraphPalette palette;
     palette.background = bg;
+    const double least = theme.light ? RampContrastLight : RampContrast;
     if (oneColour(theme.cyan, theme.magenta, theme.yellow, MonochromeSpread)) {
-        palette.rampStart = readable(fg, bg, fg, RampContrast);
-        palette.rampMiddle = readable(mix(fg, bg, 0.25), bg, fg, RampContrast);
-        palette.rampEnd = readable(mix(fg, bg, 0.5), bg, fg, RampContrast);
+        palette.rampStart = readable(mix(fg, bg, MonochromeStart), bg, fg, least);
+        palette.rampMiddle = readable(mix(fg, bg, 0.25), bg, fg, least);
+        palette.rampEnd = readable(mix(fg, bg, 0.5), bg, fg, least);
     } else {
-        palette.rampStart = readable(theme.cyan, bg, fg, RampContrast);
-        palette.rampMiddle = readable(theme.magenta, bg, fg, RampContrast);
-        palette.rampEnd = readable(theme.yellow, bg, fg, RampContrast);
+        palette.rampStart = readable(theme.cyan, bg, fg, least);
+        palette.rampMiddle = readable(theme.magenta, bg, fg, least);
+        palette.rampEnd = readable(theme.yellow, bg, fg, least);
     }
     palette.edge = mix(bg, fg, 0.4);
     palette.edgeAlpha = theme.light ? EdgeAlphaLight : EdgeAlphaDark;
+    palette.glowAlpha = theme.light ? GlowAlphaLight : GlowAlphaDark;
     palette.pulse =
             theme.light ? mix(theme.cyan, fg, 0.35) : mix(theme.cyan, theme.brightForeground, 0.6);
     palette.star = theme.light ? mix(bg, fg, 0.3) : theme.brightForeground;
@@ -261,7 +263,7 @@ QList<Label> placeLabels(const QList<LabelCandidate> &nodes, double zoom, double
         if (labels.size() >= LabelMost)
             break;
         const LabelCandidate &n = nodes.at(i);
-        const double x = n.x + LabelGap;
+        const double x = n.x + n.radius + LabelGap;
         const double y = n.y;
         const double w = measure ? measure(n.name) : monospaceWidth(n.name);
         const Box box{ x, y - LabelHalfHeight, x + w, y + LabelHalfHeight };

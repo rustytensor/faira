@@ -48,6 +48,7 @@ struct FAIRAGRAPH_EXPORT GraphPalette
     GraphRgb labelDim;
     GraphRgb selection;
     double edgeAlpha = 0.26;
+    double glowAlpha = 0.18;
 
     friend bool operator==(const GraphPalette &, const GraphPalette &) = default;
 };
@@ -83,20 +84,29 @@ inline constexpr double ViewShare = 0.5;
 // enough that the tree shows at the opening view, faint enough to stay under the nodes. Light
 // themes need more ink for the same effect.
 inline constexpr double EdgeAlphaDark = 0.26;
-inline constexpr double EdgeAlphaLight = 0.36;
+inline constexpr double EdgeAlphaLight = 0.42;
 inline constexpr double EdgeWidth = 0.8;
+
+// The soft glow under each pulse: faint on a dark sky, fainter on a light one, where the pulse's
+// dark colour would otherwise leave a grey stain round the dot.
+inline constexpr double GlowAlphaDark = 0.18;
+inline constexpr double GlowAlphaLight = 0.10;
 
 // The ring round the selected node: this many pixels wide, starting this far outside the node.
 inline constexpr double SelectionWidth = 2;
 inline constexpr double SelectionGap = 2.5;
 
-// Ramp stops are at least this contrast against the background (WCAG), small labels at least
-// LabelDimContrast, so both can be told from the sky.
+// Ramp stops are at least this contrast against the background (WCAG), more on a light sky
+// where pale themes would otherwise wash out; small labels at least LabelDimContrast. So all of
+// them can be told from the sky.
 inline constexpr double RampContrast = 3.0;
+inline constexpr double RampContrastLight = 3.5;
 inline constexpr double LabelDimContrast = 4.5;
 // Theme colours whose channels all lie within this of each other are taken as one colour: the
-// ramp is then made from lightness instead.
+// ramp is then made from lightness instead, its darkest stop the foreground mixed this far into
+// the background, so the largest nodes are not solid ink.
 inline constexpr int MonochromeSpread = 30;
+inline constexpr double MonochromeStart = 0.15;
 
 // Group 0 is the folder walked; groups 1..25 colour the top-level folders, in turn.
 inline constexpr int GroupCount = 26;
@@ -151,9 +161,11 @@ GraphRgb FAIRAGRAPH_EXPORT readable(const GraphRgb &colour, const GraphRgb &back
 // The graph's palette for a theme. The ramp is cyan, magenta and yellow, each pushed toward the
 // foreground until it reaches RampContrast; when the three are one colour (within
 // MonochromeSpread in every channel, as in a black and white theme), it is greys instead: the
-// foreground mixed 0, 25 and 50 % into the background, each pushed to RampContrast the same way,
-// so the folders still differ in lightness. Edges of the folder walked are
-// mix(background, foreground, 0.4) at EdgeAlphaDark or EdgeAlphaLight. Stars are the bright
+// foreground mixed 15, 25 and 50 % into the background, each pushed to the contrast the same way,
+// so the folders still differ in lightness. The contrast is RampContrast on a dark sky,
+// RampContrastLight on a light one. Edges of the folder walked are
+// mix(background, foreground, 0.4) at EdgeAlphaDark or EdgeAlphaLight; pulse glows at
+// GlowAlphaDark or GlowAlphaLight. Stars are the bright
 // foreground on a dark sky, mix(background, foreground, 0.3) on a light one, so they stay behind
 // the nodes. Large labels are the bright foreground, small ones mix(background, foreground, 0.55)
 // pushed to LabelDimContrast. The selection ring is the accent, the pulses a mix of cyan with the
@@ -192,7 +204,11 @@ QList<NodeBatch> FAIRAGRAPH_EXPORT batchNodes(const QList<Projected> &points,
 // Labels, shown only when zoomed in.
 inline constexpr double LabelZoom = 1.6;
 inline constexpr int LabelMost = 36;
-inline constexpr double LabelGap = 6; // px right of the node
+inline constexpr double LabelGap = 6; // px between a node's edge and its label
+// Behind each label, an outline this many pixels wide in the background colour at this opacity,
+// so edges running under the name do not cross its letters.
+inline constexpr double LabelHaloWidth = 2;
+inline constexpr double LabelHaloAlpha = 0.6;
 // The labels' monospace size at the window's base font size; the view hands in its own size.
 inline constexpr int LabelFontPx = 12;
 inline constexpr double LabelHalfHeight = 7;
@@ -205,6 +221,7 @@ struct LabelCandidate
     double y = 0;
     double p = 1; // perspective factor
     int size = 0; // 1..255
+    double radius = 0; // as drawn, in pixels
     QString name;
     bool shown = true; // false while "Watch it grow" has not reached it
 };
@@ -260,7 +277,9 @@ double FAIRAGRAPH_EXPORT labelAlpha(double zoom);
 double FAIRAGRAPH_EXPORT monospaceWidth(const QString &text, int pixelSize = LabelFontPx);
 // The labels of a w x h view: none below zoom 1.6; else the nodes on the view, in front (p > 0.9),
 // shown and at least labelMinSize, biggest first, at most 36, a box never overlapping one placed
-// before, and none for avoid.node or under avoid.box. Nodes larger than LabelBrightSize get the
+// before, and none for avoid.node or under avoid.box. A label starts LabelGap right of its node's
+// drawn edge (its centre plus its radius), so no node covers its own label at any zoom. Nodes
+// larger than LabelBrightSize get the
 // palette's labelBright, the others its labelDim. `measure` gives a text's width (monospaceWidth
 // when not given).
 QList<Label>

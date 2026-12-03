@@ -166,6 +166,7 @@ QVariantMap Appearance::graph() const
         { QStringLiteral("rampEnd"), palette.rampEnd.name() },
         { QStringLiteral("edge"), palette.edge.name() },
         { QStringLiteral("edgeAlpha"), palette.edgeAlpha },
+        { QStringLiteral("glowAlpha"), palette.glowAlpha },
         { QStringLiteral("pulse"), palette.pulse.name() },
         { QStringLiteral("star"), palette.star.name() },
         { QStringLiteral("labelBright"), palette.labelBright.name() },

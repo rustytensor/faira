@@ -66,6 +66,8 @@ class GraphCanvas : public QQuickItem
     Q_PROPERTY(QColor selection READ selection WRITE setSelection NOTIFY paletteChanged)
     // How strongly the edges are drawn, 0..1.
     Q_PROPERTY(double edgeAlpha READ edgeAlpha WRITE setEdgeAlpha NOTIFY paletteChanged)
+    // How strongly the glow under each pulse is drawn, 0..1.
+    Q_PROPERTY(double glowAlpha READ glowAlpha WRITE setGlowAlpha NOTIFY paletteChanged)
     // The labels' monospace font: its family and its size in pixels.
     Q_PROPERTY(QString labelFamily READ labelFamily WRITE setLabelFamily NOTIFY labelFontChanged)
     Q_PROPERTY(
@@ -117,6 +119,8 @@ public:
     void setSelection(const QColor &colour) { setColour(m_selection, colour); }
     double edgeAlpha() const { return m_edgeAlpha; }
     void setEdgeAlpha(double alpha);
+    double glowAlpha() const { return m_glowAlpha; }
+    void setGlowAlpha(double alpha);
     QString labelFamily() const { return m_labelFont.family(); }
     void setLabelFamily(const QString &family);
     int labelPixelSize() const { return m_labelFont.pixelSize(); }
@@ -209,6 +213,7 @@ private:
     QColor m_labelDimColor;
     QColor m_selection;
     double m_edgeAlpha = Faira::GraphLook::EdgeAlphaDark;
+    double m_glowAlpha = Faira::GraphLook::GlowAlphaDark;
     QFont m_labelFont;
     QHash<QString, std::shared_ptr<QTextLayout>> m_layouts;
 };

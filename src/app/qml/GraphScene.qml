@@ -44,6 +44,7 @@ Item {
         labelDimColor: Theme.graphLabelDim
         selection: Theme.graphSelection
         edgeAlpha: Theme.graphEdgeAlpha
+        glowAlpha: Theme.graphGlowAlpha
         labelFamily: Theme.monoFamily
         labelPixelSize: Theme.fontSmall
         onHovered: node => scene.browser.hoverGraphNode(node)

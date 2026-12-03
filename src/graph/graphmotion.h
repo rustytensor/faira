@@ -106,8 +106,8 @@ public:
     static constexpr double ProgressPerMs = 0.06; // progress += v * dt * 0.06
     static constexpr double SlowestSpeed = 0.004;
     static constexpr double FastestSpeed = 0.010;
+    // The glow's opacity is the palette's glowAlpha (GraphLook::GlowAlphaDark or GlowAlphaLight).
     static constexpr double GlowRadius = 4.5;
-    static constexpr double GlowAlpha = 0.18;
     static constexpr double DotRadius = 1.6;
     static constexpr double DotAlpha = 0.95;
 

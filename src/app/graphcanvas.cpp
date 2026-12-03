@@ -4,12 +4,21 @@
 #include "graphcanvas.h"
 
 #include <QFontMetricsF>
+#include <QGlyphRun>
 #include <QHoverEvent>
+#include <QImage>
 #include <QLineF>
 #include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPainterPathStroker>
 #include <QQuickWindow>
+#include <QRawFont>
 #include <QSGGeometryNode>
+#include <QSGImageNode>
+#include <QSGOpacityNode>
 #include <QSGTextNode>
+#include <QSGTexture>
 #include <QSGVertexColorMaterial>
 #include <QTextLayout>
 #include <QWheelEvent>
@@ -34,14 +43,70 @@ Faira::GraphRgb rgbOf(const QColor &colour)
     return { colour.red(), colour.green(), colour.blue() };
 }
 
-// The scene graph's nodes of the canvas: the triangles, then the bright and the dim labels.
+// The scene graph's nodes of the canvas: the triangles, the labels' halos, then the bright and
+// the dim labels. The halos' textures are kept per name for as long as the font, the sky's colour
+// and the screen's pixel ratio stay the same (haloKey).
 class CanvasNode : public QSGNode
 {
 public:
+    // A name's halo: its texture and where its top left lies from the text layout's position.
+    struct Halo
+    {
+        QSGTexture *texture = nullptr;
+        QPointF offset;
+    };
+
+    ~CanvasNode() override { clearHalos(); }
+    void clearHalos()
+    {
+        for (const Halo &halo : std::as_const(haloTextures))
+            delete halo.texture;
+        haloTextures.clear();
+    }
+
     QSGGeometryNode *shapes = nullptr;
+    QSGOpacityNode *halos = nullptr;
     QSGTextNode *bright = nullptr;
     QSGTextNode *dim = nullptr;
+    QString haloKey;
+    QHash<QString, Halo> haloTextures;
 };
+
+// A label's halo: the outline of its glyphs, LabelHaloWidth wide all round, filled in `colour`
+// (opaque; the halos' node gives the opacity), drawn at `ratio` pixels per point. `at` is set to
+// where the image's top left goes relative to the text layout's position. Null for no glyphs.
+QImage haloImage(const QTextLayout &layout, const QColor &colour, qreal ratio, QPointF *at)
+{
+    QPainterPath glyphs;
+    for (const QGlyphRun &run : layout.glyphRuns()) {
+        const QRawFont font = run.rawFont();
+        const QList<quint32> indexes = run.glyphIndexes();
+        const QList<QPointF> positions = run.positions();
+        for (qsizetype i = 0; i < indexes.size() && i < positions.size(); ++i)
+            glyphs.addPath(font.pathForGlyph(indexes.at(i)).translated(positions.at(i)));
+    }
+    if (glyphs.isEmpty())
+        return { };
+    QPainterPathStroker stroker;
+    stroker.setWidth(2 * Faira::GraphLook::LabelHaloWidth);
+    stroker.setJoinStyle(Qt::RoundJoin);
+    stroker.setCapStyle(Qt::RoundCap);
+    const QPainterPath outline = stroker.createStroke(glyphs);
+    const QRectF bounds =
+            outline.boundingRect().united(glyphs.boundingRect()).adjusted(-1, -1, 1, 1);
+    QImage image((bounds.size() * ratio).toSize() + QSize(1, 1),
+                 QImage::Format_ARGB32_Premultiplied);
+    image.setDevicePixelRatio(ratio);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.translate(-bounds.topLeft());
+    painter.fillPath(outline, colour);
+    painter.fillPath(glyphs, colour);
+    painter.end();
+    *at = bounds.topLeft();
+    return image;
+}
 
 } // namespace
 
@@ -75,6 +140,15 @@ void GraphCanvas::setEdgeAlpha(double alpha)
     paletteSet();
 }
 
+void GraphCanvas::setGlowAlpha(double alpha)
+{
+    alpha = std::clamp(alpha, 0.0, 1.0);
+    if (alpha == m_glowAlpha)
+        return;
+    m_glowAlpha = alpha;
+    paletteSet();
+}
+
 void GraphCanvas::paletteSet()
 {
     m_frame.setPalette(palette());
@@ -97,6 +171,7 @@ Faira::GraphPalette GraphCanvas::palette() const
     palette.labelDim = rgbOf(m_labelDimColor);
     palette.selection = rgbOf(m_selection);
     palette.edgeAlpha = m_edgeAlpha;
+    palette.glowAlpha = m_glowAlpha;
     return palette;
 }
 
@@ -431,6 +506,8 @@ QSGNode *GraphCanvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
         root->shapes->setMaterial(new QSGVertexColorMaterial);
         root->shapes->setFlag(QSGNode::OwnsMaterial);
         root->appendChildNode(root->shapes);
+        root->halos = new QSGOpacityNode;
+        root->appendChildNode(root->halos);
         root->bright = window()->createTextNode();
         root->dim = window()->createTextNode();
         root->appendChildNode(root->bright);
@@ -455,18 +532,51 @@ QSGNode *GraphCanvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 
     root->bright->clear();
     root->dim->clear();
+    while (QSGNode *halo = root->halos->firstChild()) {
+        root->halos->removeChildNode(halo);
+        delete halo;
+    }
     const QList<Faira::GraphLook::Label> &labels = m_frame.labels();
     const double alpha = labels.isEmpty() ? 0.0 : labels.first().alpha;
     const Faira::GraphPalette &colours = m_frame.palette();
     root->bright->setColor(colourOf(colours.labelBright, alpha));
     root->dim->setColor(colourOf(colours.labelDim, alpha));
+    // The halos fade in with the labels.
+    root->halos->setOpacity(Faira::GraphLook::LabelHaloAlpha * alpha);
+
+    const QColor sky = colourOf(colours.background);
+    const qreal ratio = window()->effectiveDevicePixelRatio();
+    const QString haloKey =
+            QStringLiteral("%1|%2|%3").arg(m_labelFont.toString(), sky.name()).arg(ratio);
+    if (haloKey != root->haloKey || root->haloTextures.size() > 400) {
+        root->clearHalos();
+        root->haloKey = haloKey;
+    }
+
     const QFontMetricsF metrics(m_labelFont);
     for (const Faira::GraphLook::Label &label : labels) {
         auto found = m_layouts.constFind(label.text);
         if (found == m_layouts.cend())
             continue;
+        const QPointF at(label.x, label.y - metrics.height() / 2);
         QSGTextNode *node = label.bright ? root->bright : root->dim;
-        node->addTextLayout(QPointF(label.x, label.y - metrics.height() / 2), found->get());
+        node->addTextLayout(at, found->get());
+
+        // A name drawn again reuses its halo: the outline is worked out once.
+        CanvasNode::Halo halo = root->haloTextures.value(label.text);
+        if (!halo.texture) {
+            const QImage image = haloImage(*found->get(), sky, ratio, &halo.offset);
+            if (image.isNull())
+                continue;
+            halo.texture = window()->createTextureFromImage(image);
+            root->haloTextures.insert(label.text, halo);
+        }
+        auto *image = window()->createImageNode();
+        image->setTexture(halo.texture);
+        image->setOwnsTexture(false);
+        image->setFiltering(QSGTexture::Linear);
+        image->setRect(QRectF(at + halo.offset, QSizeF(halo.texture->textureSize()) / ratio));
+        root->halos->appendChildNode(image);
     }
     return root;
 }

@@ -523,7 +523,8 @@ void ThemeTests::reportJson()
     const QJsonObject graph = object.value(u"graph"_s).toObject();
     QCOMPARE(graph.keys(),
              (QStringList{ u"band_alpha"_s, u"edge"_s, u"edge_alpha"_s, u"edge_width"_s,
-                           u"label_bright"_s, u"label_dim"_s, u"ramp"_s, u"selection"_s,
+                           u"glow_alpha"_s, u"label_bright"_s, u"label_dim"_s, u"label_halo"_s,
+                           u"label_halo_alpha"_s, u"label_halo_width"_s, u"ramp"_s, u"selection"_s,
                            u"selection_width"_s, u"star"_s, u"view_share"_s }));
     const Faira::GraphPalette palette = builtin.graphPalette();
     QCOMPARE(graph.value(u"ramp"_s).toArray(),
@@ -535,6 +536,10 @@ void ThemeTests::reportJson()
     QCOMPARE(graph.value(u"edge_width"_s).toDouble(), 0.8);
     QCOMPARE(graph.value(u"label_bright"_s).toString(), u"#c0caf5"_s);
     QCOMPARE(graph.value(u"label_dim"_s).toString(), palette.labelDim.name());
+    QCOMPARE(graph.value(u"label_halo"_s).toString(), u"#1a1b26"_s);
+    QCOMPARE(graph.value(u"label_halo_alpha"_s).toDouble(), 0.6);
+    QCOMPARE(graph.value(u"label_halo_width"_s).toDouble(), 2.0);
+    QCOMPARE(graph.value(u"glow_alpha"_s).toDouble(), 0.18);
     QCOMPARE(graph.value(u"star"_s).toString(), u"#c0caf5"_s);
     QCOMPARE(graph.value(u"selection"_s).toString(), u"#7aa2f7"_s);
     QCOMPARE(graph.value(u"selection_width"_s).toDouble(), 2.0);
@@ -547,7 +552,8 @@ void ThemeTests::reportJson()
     QCOMPARE(object.value(u"path"_s).toString(), home.omarchyColours());
     QCOMPARE(object.value(u"colors"_s).toObject().value(u"background"_s).toString(), u"#eff1f5"_s);
     // A light theme: stronger edges, faint stars.
-    QCOMPARE(object.value(u"graph"_s).toObject().value(u"edge_alpha"_s).toDouble(), 0.36);
+    QCOMPARE(object.value(u"graph"_s).toObject().value(u"edge_alpha"_s).toDouble(), 0.42);
+    QCOMPARE(object.value(u"graph"_s).toObject().value(u"glow_alpha"_s).toDouble(), 0.10);
     QCOMPARE(object.value(u"graph"_s).toObject().value(u"star"_s).toString(),
              omarchy.graphPalette().star.name());
 }

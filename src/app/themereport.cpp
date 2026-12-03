@@ -55,6 +55,11 @@ QByteArray ThemeReport::json(const Appearance &appearance)
     graph.insert(QLatin1String("edge_width"), EdgeWidth);
     graph.insert(QLatin1String("label_bright"), palette.labelBright.name());
     graph.insert(QLatin1String("label_dim"), palette.labelDim.name());
+    // The labels' outline is the sky's own colour.
+    graph.insert(QLatin1String("label_halo"), palette.background.name());
+    graph.insert(QLatin1String("label_halo_alpha"), LabelHaloAlpha);
+    graph.insert(QLatin1String("label_halo_width"), LabelHaloWidth);
+    graph.insert(QLatin1String("glow_alpha"), palette.glowAlpha);
     graph.insert(QLatin1String("star"), palette.star.name());
     graph.insert(QLatin1String("selection"), palette.selection.name());
     graph.insert(QLatin1String("selection_width"), SelectionWidth);

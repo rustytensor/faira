@@ -4,6 +4,29 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.8.1] - 2026-12-03
+
+### Fixed
+
+- A label in the graph starts just right of its node's edge, whatever the node's size; the larger
+  nodes of 0.8.0 covered the first letter of their own name.
+- Labels have a soft outline in the background colour (2 px, 60 %), so edges behind a name no
+  longer run through its letters.
+
+### Changed
+
+- On light themes the graph's ramp colours read at 3.5 : 1 instead of 3 : 1 and edges are drawn
+  at 42 % instead of 36 %, so the palest themes (Rose Pine) gain a little weight; dark themes
+  keep 3 : 1 and 26 %.
+- On light themes the soft glow under each pulse is drawn at 10 % instead of 18 %, so it no longer
+  leaves a grey stain round the dot; dark themes keep 18 %.
+- The grey ramp of black and white themes starts at the text colour mixed 15 % into the
+  background instead of the text colour itself, so the largest nodes in Omarchy's White are dark
+  grey, not solid black.
+- `--print-theme` and `--watch-theme` also report the label outline (`label_halo`,
+  `label_halo_alpha`, `label_halo_width`) and the opacity of the glow round a pulse
+  (`glow_alpha`).
+
 ## [0.8.0] - 2026-12-02
 
 ### Added

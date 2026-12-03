@@ -58,7 +58,7 @@ class Appearance : public QObject
     Q_PROPERTY(QString iconTheme READ iconTheme NOTIFY changed)
     // The 3D graph's colours (GraphLook::paletteFor() of the colours and mode) by name:
     // background, rampStart, rampMiddle, rampEnd, edge, pulse, star, labelBright, labelDim and
-    // selection as "#rrggbb", and edgeAlpha as a number.
+    // selection as "#rrggbb", and edgeAlpha and glowAlpha as numbers.
     Q_PROPERTY(QVariantMap graph READ graph NOTIFY changed)
 
 public:

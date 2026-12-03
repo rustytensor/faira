@@ -136,8 +136,10 @@ QtObject {
     // Edges of the folder walked, and how strongly all edges are drawn.
     readonly property color graphEdge: graphColours.edge
     readonly property real graphEdgeAlpha: graphColours.edgeAlpha
-    // Pulses along the edges, a flashing node's glow.
+    // Pulses along the edges, a flashing node's glow, and how strongly the glow under a pulse
+    // is drawn.
     readonly property color graphPulse: graphColours.pulse
+    readonly property real graphGlowAlpha: graphColours.glowAlpha
     // Stars and shooting stars.
     readonly property color graphStar: graphColours.star
     readonly property color graphLabel: graphColours.labelBright

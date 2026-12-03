@@ -310,9 +310,10 @@ void LookUiTests::sizesAndGraphFollowTheTheme()
     QTRY_COMPARE_WITH_TIMEOUT(colourOf(theme, "graphBackground"),
                               QString::fromLatin1(builtinLightBackground), 2000);
     // Catppuccin Latte's yellow (#df8e1d) is too faint on its background, so the ramp's end is
-    // that yellow darkened toward the text colour just enough to read at 3 : 1.
+    // that yellow darkened toward the text colour just enough to read at 3.5 : 1, the floor on a
+    // light sky.
     QCOMPARE(colourOf(theme, "yellow"), u"#df8e1d"_s);
-    QCOMPARE(colourOf(theme, "graphRampEnd"), u"#ba7e30"_s);
+    QCOMPARE(colourOf(theme, "graphRampEnd"), u"#a7763a"_s);
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }
 

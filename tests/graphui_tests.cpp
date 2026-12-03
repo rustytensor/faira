@@ -33,6 +33,7 @@
 #include <QtPlugin>
 
 #include <algorithm>
+#include <optional>
 #include <cmath>
 
 Q_IMPORT_PLUGIN(FairaTestGlPlugin)
@@ -167,6 +168,7 @@ private slots:
     void graphGrowsOverTime();
     void graphDrawsFast();
     void graphStaysInsideItsPane();
+    void labelsClearTheirNode();
 };
 
 void GraphUiTests::init()
@@ -258,6 +260,7 @@ void GraphUiTests::graphRendersSomething()
     QCOMPARE(canvas->labelDimColor(), themed("graphLabelDim"));
     QCOMPARE(canvas->selection(), themed("graphSelection"));
     QCOMPARE(canvas->edgeAlpha(), theme->property("graphEdgeAlpha").toDouble());
+    QCOMPARE(canvas->glowAlpha(), theme->property("graphGlowAlpha").toDouble());
     QCOMPARE(canvas->labelPixelSize(), theme->property("fontSmall").toInt());
     // The theme's graph roles are the graph library's palette for the theme, as Appearance gives
     // it: the window draws what --print-theme reports.
@@ -540,6 +543,67 @@ void GraphUiTests::graphDrawsFast()
 // Marc 2026-11-14: "The 3D graph view in Faira goes outside of its window". Zoomed in, the graph's nodes, glows and
 // labels land far past its pane; none of it may be drawn over the sidebar, the header or anything else. The window
 // outside the graph's pane is grabbed at zoom 1 and again at the largest zoom: not one pixel there may change.
+void GraphUiTests::labelsClearTheirNode()
+{
+    // A large folder (120 files) and eight small ones (6 files each, so none of them is the one
+    // node at the galaxy's rim): zoomed in, the large one and a small one are labelled, and each
+    // label starts LabelGap right of its node's drawn edge, so the node never covers it.
+    UiHarness ui;
+    const QString root = ui.root();
+    for (int file = 0; file < 120; ++file)
+        QVERIFY(ui.makeFile(u"large/f%1.txt"_s.arg(file)));
+    for (int folder = 0; folder < 8; ++folder) {
+        for (int file = 0; file < 6; ++file)
+            QVERIFY(ui.makeFile(u"small%1/f%2.txt"_s.arg(folder).arg(file)));
+    }
+    QVERIFY(ui.start({ root }));
+    QTRY_VERIFY(ui.view(u"list"_s));
+    ui.press(Qt::Key_4, Qt::ControlModifier);
+    QTRY_VERIFY(ui.view(u"graph"_s));
+    QTRY_COMPARE(ui.browser().graph()->count(), 1 + 1 + 120 + 8 + 48);
+    QTRY_VERIFY(canvasOf(ui));
+    GraphCanvas *canvas = canvasOf(ui);
+    // Six notches of the wheel: zoom about 2.9, where folders of 80 and more are labelled.
+    for (int notch = 0; notch < 6; ++notch) {
+        const QPointF middle =
+                canvas->mapToScene(QPointF(canvas->width() / 2, canvas->height() / 2));
+        QWheelEvent wheel(middle, ui.window()->mapToGlobal(middle), QPoint(), QPoint(0, 120),
+                          Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QGuiApplication::sendEvent(ui.window(), &wheel);
+    }
+    QTRY_VERIFY(canvas->zoom() > 2.7);
+
+    // The graph turns slowly, so wait for a frame with both in front and labelled.
+    const auto labelled = [canvas](bool large) -> std::optional<Faira::GraphLook::Label> {
+        for (const Faira::GraphLook::Label &label : canvas->frame().labels()) {
+            if (large ? label.text == u"large" : label.text.startsWith(u"small"))
+                return label;
+        }
+        return std::nullopt;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(labelled(true) && labelled(false), 30000);
+    const Faira::GraphFrame &frame = canvas->frame();
+    const Faira::GraphLook::Label large = *labelled(true);
+    const Faira::GraphLook::Label small = *labelled(false);
+    // Large and small by the files below them (sizes 1..255); how large each is drawn also
+    // depends on how near it is.
+    const QList<int> sizes = ui.browser().graph()->sizes();
+    QVERIFY2(sizes.at(large.node) > sizes.at(small.node) + 100,
+             qPrintable(u"sizes %1 and %2"_s.arg(sizes.at(large.node)).arg(sizes.at(small.node))));
+    for (const Faira::GraphLook::Label &label : { large, small }) {
+        const QPointF centre = frame.pointOf(label.node);
+        const double edge = centre.x() + frame.radiusOf(label.node);
+        QVERIFY2(qAbs(label.x - (edge + Faira::GraphLook::LabelGap)) < 1e-9,
+                 qPrintable(u"%1 starts at %2, its node's edge is at %3"_s.arg(label.text)
+                                    .arg(label.x)
+                                    .arg(edge)));
+        // No part of the node's disc reaches the label's box.
+        const Faira::GraphLook::Box box = Faira::GraphLook::labelBox(label, 1);
+        QVERIFY(box.left - edge >= Faira::GraphLook::LabelGap - 1e-9);
+    }
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
+}
+
 void GraphUiTests::graphStaysInsideItsPane()
 {
     UiHarness ui;

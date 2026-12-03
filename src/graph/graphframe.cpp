@@ -289,7 +289,7 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
             const double t = std::clamp(pulse.t, 0.0, 1.0);
             const double x = pa.x + (pb.x - pa.x) * t;
             const double y = pa.y + (pb.y - pa.y) * t;
-            disc(x, y, GraphPulses::GlowRadius, m_palette.pulse, GraphPulses::GlowAlpha);
+            disc(x, y, GraphPulses::GlowRadius, m_palette.pulse, m_palette.glowAlpha);
             disc(x, y, GraphPulses::DotRadius, m_palette.pulse, GraphPulses::DotAlpha);
             ++m_drawnPulses;
         }
@@ -311,7 +311,7 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
         for (int i = 0; i < n; ++i) {
             const Projected &p = m_projected.at(i);
             candidates.append({ p.x, p.y, p.p, i < m_sizes.size() ? m_sizes.at(i) : 1,
-                                i < m_names.size() ? m_names.at(i) : QString(),
+                                m_radii[size_t(i)], i < m_names.size() ? m_names.at(i) : QString(),
                                 m_shown[size_t(i)] != 0 });
         }
         LabelsAvoid avoid;

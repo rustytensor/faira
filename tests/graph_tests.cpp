@@ -409,7 +409,7 @@ void GraphTests::graphPaletteFollowsTheRamp()
     QVERIFY(groupColour(light, 1) != groupColour(palette, 1));
     QCOMPARE(groupColour(light, 25), palette.rampEnd);
     QCOMPARE(EdgeAlphaDark, 0.26);
-    QCOMPARE(EdgeAlphaLight, 0.36);
+    QCOMPARE(EdgeAlphaLight, 0.42);
     QCOMPARE(EdgeWidth, 0.8);
     QCOMPARE(SelectionWidth, 2.0);
 
@@ -558,6 +558,7 @@ void GraphTests::graphPaletteFromTheme()
     QCOMPARE(p.rampEnd, dark.yellow);
     QCOMPARE(p.edge, mix(dark.background, dark.foreground, 0.4));
     QCOMPARE(p.edgeAlpha, EdgeAlphaDark);
+    QCOMPARE(p.glowAlpha, GlowAlphaDark);
     QCOMPARE(p.star, dark.brightForeground);
     QCOMPARE(p.labelBright, dark.brightForeground);
     QVERIFY(contrast(p.labelDim, dark.background) >= LabelDimContrast);
@@ -565,8 +566,8 @@ void GraphTests::graphPaletteFromTheme()
     QCOMPARE(p.selection, dark.accent);
     QCOMPARE(p.pulse, mix(dark.cyan, dark.brightForeground, 0.6));
 
-    // A light theme (Catppuccin Latte): magenta and yellow are pushed to 3 : 1, cyan is kept;
-    // stars are a faint dust, edges stronger.
+    // A light theme (Catppuccin Latte): its stops must reach 3.5 : 1, a little more than on a
+    // dark sky, so all three are pushed; stars are a faint dust, edges stronger.
     GraphTheme light;
     light.background = paper;
     light.foreground = ink;
@@ -577,19 +578,21 @@ void GraphTests::graphPaletteFromTheme()
     light.yellow = rgb(0xdf8e1d);
     light.light = true;
     p = paletteFor(light);
-    QCOMPARE(p.rampStart, light.cyan);
-    QCOMPARE(p.rampMiddle, pushed);
-    QVERIFY(p.rampEnd != light.yellow);
+    QCOMPARE(p.rampStart, readable(light.cyan, paper, ink, RampContrastLight));
+    QCOMPARE(p.rampMiddle, readable(light.magenta, paper, ink, RampContrastLight));
+    QCOMPARE(p.rampEnd, readable(light.yellow, paper, ink, RampContrastLight));
+    QVERIFY(p.rampStart != light.cyan); // 3.3 : 1 on its own
     for (const GraphRgb &stop : { p.rampStart, p.rampMiddle, p.rampEnd })
-        QVERIFY2(contrast(stop, paper) >= RampContrast, qPrintable(stop.name()));
+        QVERIFY2(contrast(stop, paper) >= RampContrastLight, qPrintable(stop.name()));
     QCOMPARE(p.edgeAlpha, EdgeAlphaLight);
+    QCOMPARE(p.glowAlpha, GlowAlphaLight);
     QCOMPARE(p.star, mix(paper, ink, 0.3));
     QVERIFY(contrast(p.labelDim, paper) >= LabelDimContrast);
     QVERIFY(p.labelDim != p.labelBright);
     QCOMPARE(p.selection, light.accent);
 
     // Three greys within 30 of each other (as in Omarchy's white): the ramp is made from
-    // lightness, the text colour mixed 0, 25 and 50 % into the background.
+    // lightness, the text colour mixed 15, 25 and 50 % into the background, each made readable.
     GraphTheme grey = light;
     grey.background = rgb(0xffffff);
     grey.foreground = rgb(0x222222);
@@ -597,19 +600,23 @@ void GraphTests::graphPaletteFromTheme()
     grey.magenta = rgb(0x8a8a8a);
     grey.yellow = rgb(0x6c6c6c); // 30 below magenta
     p = paletteFor(grey);
-    QCOMPARE(p.rampStart, grey.foreground);
+    QCOMPARE(p.rampStart, mix(grey.foreground, grey.background, MonochromeStart));
     QCOMPARE(p.rampMiddle, mix(grey.foreground, grey.background, 0.25));
-    QCOMPARE(p.rampEnd, mix(grey.foreground, grey.background, 0.5));
+    QVERIFY(contrast(mix(grey.foreground, grey.background, 0.5), grey.background)
+            < RampContrastLight);
+    QCOMPARE(p.rampEnd,
+             readable(mix(grey.foreground, grey.background, 0.5), grey.background, grey.foreground,
+                      RampContrastLight));
     // A grey too faint to read is pushed toward the text colour, as the coloured stops are.
     grey.foreground = rgb(0x777777);
     p = paletteFor(grey);
-    QCOMPARE(p.rampStart, readable(grey.foreground, grey.background, grey.foreground, 3.0));
-    QCOMPARE(p.rampEnd,
-             readable(mix(grey.foreground, grey.background, 0.5), grey.background, grey.foreground,
-                      3.0));
-    QVERIFY(contrast(p.rampEnd, grey.background) >= RampContrast);
-    // 31 apart in one channel: coloured again.
+    QCOMPARE(p.rampStart,
+             readable(mix(grey.foreground, grey.background, MonochromeStart), grey.background,
+                      grey.foreground, RampContrastLight));
+    QVERIFY(contrast(p.rampEnd, grey.background) >= RampContrastLight);
+    // 31 apart in one channel: coloured again (on a dark sky's 3 : 1, which this magenta reaches).
     grey.foreground = rgb(0x222222);
+    grey.light = false;
     grey.magenta = rgb(0x8b8a8a);
     p = paletteFor(grey);
     QCOMPARE(p.rampMiddle, grey.magenta);
@@ -796,12 +803,15 @@ void GraphTests::graphMovesAndZooms()
 void GraphTests::graphPulsesGlow()
 {
     QCOMPARE(GraphPulses::GlowRadius, 4.5);
-    QCOMPARE(GraphPulses::GlowAlpha, 0.18);
+    QCOMPARE(GraphLook::GlowAlphaDark, 0.18);
+    QCOMPARE(GraphLook::GlowAlphaLight, 0.10);
     QCOMPARE(GraphPulses::DotRadius, 1.6);
     QCOMPARE(GraphPulses::DotAlpha, 0.95);
-    // Pulses are drawn in the palette's pulse colour: the bright dot at DotAlpha, premultiplied.
+    // Pulses are drawn in the palette's pulse colour, premultiplied: the bright dot at DotAlpha,
+    // the glow under it at the palette's glowAlpha (here a light theme's).
     {
-        const GraphPalette palette = tokyoNight();
+        GraphPalette palette = tokyoNight();
+        palette.glowAlpha = GraphLook::GlowAlphaLight;
         GraphPulses running;
         running.setEdges({ { 1, 0 } });
         GraphFlash lit;
@@ -825,6 +835,10 @@ void GraphTests::graphPulsesGlow()
         QVERIFY(std::any_of(
                 drawn.vertices().cbegin(), drawn.vertices().cend(),
                 [&inPulse](const GraphVertex &v) { return inPulse(v, GraphPulses::DotAlpha); }));
+        QVERIFY(std::any_of(drawn.vertices().cbegin(), drawn.vertices().cend(),
+                            [&inPulse](const GraphVertex &v) {
+                                return inPulse(v, GraphLook::GlowAlphaLight);
+                            }));
     }
 
     // One edge: one pulse; it arrives after ceil(1 / (v * 16 * 0.06)) frames and flashes its end.
@@ -967,15 +981,16 @@ void GraphTests::graphLabelsWhenZoomedIn()
     QVERIFY(near(labelAlpha(2.0), 0.6 * 0.85, 1e-9));
     QCOMPARE(labelAlpha(3), 0.85);
 
-    // 40 big nodes in a column 20 px apart: at most 36, biggest first.
+    // 40 big nodes in a column 20 px apart, each drawn 4 px in radius: at most 36, biggest first,
+    // each label LabelGap right of its node's edge.
     QList<LabelCandidate> nodes;
     for (int k = 0; k < 40; ++k)
-        nodes.append({ 100, 20.0 + k * 20, 1.0, 200 + k, u"n%1"_s.arg(k) });
+        nodes.append({ 100, 20.0 + k * 20, 1.0, 200 + k, 4, u"n%1"_s.arg(k) });
     QCOMPARE(placeLabels(nodes, 1.59, 1000, 1000, palette).size(), 0);
     QList<Label> labels = placeLabels(nodes, 3, 1000, 1000, palette);
     QCOMPARE(labels.size(), 36);
     QCOMPARE(labels.first().text, u"n39"_s);
-    QCOMPARE(labels.first().x, 106.0);
+    QCOMPARE(labels.first().x, 110.0);
     QCOMPARE(labels.first().y, nodes[39].y);
     QCOMPARE(labels.last().text, u"n4"_s);
     QCOMPARE(labels.first().colour, palette.labelBright);
@@ -983,14 +998,14 @@ void GraphTests::graphLabelsWhenZoomedIn()
 
     // Overlaps, colours and the rules for what is labelled.
     const QList<LabelCandidate> mixed{
-        { 100, 100, 1.0, 255, u"big"_s }, // labelled, bright
-        { 104, 105, 1.0, 250, u"under"_s }, // its box overlaps big's: left out
-        { 100, 200, 1.0, 171, u"bright"_s }, // size > 170: bright
-        { 100, 300, 1.0, 170, u"dim"_s }, // 170: dim
-        { 100, 400, 0.9, 255, u"behind"_s }, // too far back
-        { -5, 500, 1.0, 255, u"off"_s }, // off the view
-        { 100, 600, 1.0, 39, u"small"_s }, // below 40 even zoomed in all the way
-        { 100, 700, 1.0, 255, u"hidden"_s, false },
+        { 100, 100, 1.0, 255, 0, u"big"_s }, // labelled, bright
+        { 104, 105, 1.0, 250, 0, u"under"_s }, // its box overlaps big's: left out
+        { 100, 200, 1.0, 171, 0, u"bright"_s }, // size > 170: bright
+        { 100, 300, 1.0, 170, 0, u"dim"_s }, // 170: dim
+        { 100, 400, 0.9, 255, 0, u"behind"_s }, // too far back
+        { -5, 500, 1.0, 255, 0, u"off"_s }, // off the view
+        { 100, 600, 1.0, 39, 0, u"small"_s }, // below 40 even zoomed in all the way
+        { 100, 700, 1.0, 255, 0, u"hidden"_s, false },
     };
     labels = placeLabels(mixed, 7, 1000, 1000, palette);
     QStringList texts;
@@ -1200,7 +1215,7 @@ void GraphTests::graphLabelNotUnderTooltip()
         QCOMPARE(tip.left,
                  std::max(0.0,
                           std::min(view.width - view.tooltipWidth,
-                                   hovered.x - LabelGap + TooltipGap)));
+                                   frame.pointOf(hovered.node).x() + TooltipGap)));
         for (const Label &l : all) {
             if (l.node != hovered.node && labelBox(l, monospaceWidth(l.text)).overlaps(tip))
                 ++wouldHaveOverlapped;

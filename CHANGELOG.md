@@ -4,6 +4,23 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.6.1] - 2026-12-02
+
+### Fixed
+
+- The icon themes are walked for the folders the environment named when an icon was asked for.
+  The walk read the environment again on its own thread, so a change made meanwhile could leave
+  an index of one set of folders filed under another.
+- The window tests no longer depend on the machine they run on: each has its own home folder,
+  system data folders with only the MIME database, and the hicolor icon theme, so no installed
+  icon theme, application or thumbnailer, and no Qt platform theme, changes what they see. The
+  custom icon test failed when the desktop named an icon theme with a folder icon.
+
+### Changed
+
+- The default application and custom icon tests say, when a check fails, what the window showed:
+  the open menu's rows, the icon's state, the chooser's rows, the rename field and `icons.json`.
+
 ## [0.6.0] - 2026-12-02
 
 ### Added

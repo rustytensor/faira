@@ -16,33 +16,7 @@
 
 namespace {
 
-QMutex themeLock;
-QString themeInUse;
-
 constexpr int defaultWanted = 64;
-
-QString homeDir()
-{
-    const QString home = qEnvironmentVariable("HOME");
-    return home.isEmpty() ? QDir::homePath() : home;
-}
-
-QStringList dataDirs()
-{
-    QStringList dirs;
-    QString home = qEnvironmentVariable("XDG_DATA_HOME");
-    dirs.append(QDir::isAbsolutePath(home) ? home : homeDir() + QStringLiteral("/.local/share"));
-    QStringList system;
-    for (const QString &dir :
-         qEnvironmentVariable("XDG_DATA_DIRS").split(u':', Qt::SkipEmptyParts)) {
-        if (QDir::isAbsolutePath(dir))
-            system.append(dir);
-    }
-    if (system.isEmpty())
-        system = { QStringLiteral("/usr/local/share"), QStringLiteral("/usr/share") };
-    dirs.append(system);
-    return dirs;
-}
 
 // The themes an icon is looked for in, best first: the theme in use, the themes it inherits
 // (its index.theme's Inherits=, followed in turn), then hicolor.
@@ -108,60 +82,78 @@ int rankOf(int themeRank, const QString &relative)
 
 } // namespace
 
-void IconIndex::setThemeName(const QString &name)
+IconPlaces IconPlaces::now(const QString &theme)
 {
-    QMutexLocker locker(&themeLock);
-    themeInUse = name;
+    IconPlaces places;
+    const QString home = qEnvironmentVariable("HOME");
+    places.home = home.isEmpty() ? QDir::homePath() : home;
+    const QString dataHome = qEnvironmentVariable("XDG_DATA_HOME");
+    places.dataDirs.append(QDir::isAbsolutePath(dataHome)
+                                   ? dataHome
+                                   : places.home + QStringLiteral("/.local/share"));
+    QStringList system;
+    for (const QString &dir :
+         qEnvironmentVariable("XDG_DATA_DIRS").split(u':', Qt::SkipEmptyParts)) {
+        if (QDir::isAbsolutePath(dir))
+            system.append(dir);
+    }
+    if (system.isEmpty())
+        system = { QStringLiteral("/usr/local/share"), QStringLiteral("/usr/share") };
+    places.dataDirs.append(system);
+    places.theme = theme;
+    return places;
 }
 
 namespace {
 
-// Built again only when the folders it walks are named differently (another environment) or
-// the theme in use changed. Kept at namespace scope, so they outlive anything that waits for a
-// build at exit.
+// One index is kept, built again only for other places. Kept at namespace scope, so they
+// outlive anything that waits for a build at exit.
 QMutex indexLock;
 std::shared_ptr<const IconIndex> builtIndex;
-QString builtFor;
-
-QString indexKey()
-{
-    QString key = homeDir() + u'\n' + dataDirs().join(u':');
-    QMutexLocker theme(&themeLock);
-    return key + u'\n' + themeInUse;
-}
+IconPlaces builtFor;
+IconPlaces placesSet;
 
 } // namespace
 
+void IconIndex::setPlaces(const IconPlaces &places)
+{
+    QMutexLocker locker(&indexLock);
+    placesSet = places;
+}
+
 std::shared_ptr<const IconIndex> IconIndex::get()
 {
-    const QString key = indexKey();
+    IconPlaces places;
+    {
+        QMutexLocker locker(&indexLock);
+        places = placesSet;
+    }
+    return get(places);
+}
+
+std::shared_ptr<const IconIndex> IconIndex::get(const IconPlaces &places)
+{
     QMutexLocker locker(&indexLock);
-    if (!builtIndex || key != builtFor) {
-        builtIndex = std::shared_ptr<const IconIndex>(new IconIndex());
-        builtFor = key;
+    if (!builtIndex || places != builtFor) {
+        builtIndex = std::shared_ptr<const IconIndex>(new IconIndex(places));
+        builtFor = places;
     }
     return builtIndex;
 }
 
-std::shared_ptr<const IconIndex> IconIndex::ifBuilt()
+std::shared_ptr<const IconIndex> IconIndex::ifBuilt(const IconPlaces &places)
 {
-    const QString key = indexKey();
     QMutexLocker locker(&indexLock);
-    return builtIndex && key == builtFor ? builtIndex : nullptr;
+    return builtIndex && places == builtFor ? builtIndex : nullptr;
 }
 
-IconIndex::IconIndex()
+IconIndex::IconIndex(const IconPlaces &places)
 {
-    QString wantedTheme;
-    {
-        QMutexLocker locker(&themeLock);
-        wantedTheme = themeInUse;
-    }
     const QStringList kinds = { QStringLiteral("*.png"), QStringLiteral("*.svg"),
                                 QStringLiteral("*.svgz"), QStringLiteral("*.xpm") };
-    QStringList iconDirs{ homeDir() + QStringLiteral("/.icons") };
+    QStringList iconDirs{ places.home + QStringLiteral("/.icons") };
     QStringList pixmapDirs;
-    for (const QString &dir : dataDirs()) {
+    for (const QString &dir : places.dataDirs) {
         iconDirs.append(dir + QStringLiteral("/icons"));
         pixmapDirs.append(dir + QStringLiteral("/pixmaps"));
     }
@@ -180,7 +172,7 @@ IconIndex::IconIndex()
         m_files.insert(name, file);
     };
 
-    m_chain = chainOf(wantedTheme, iconDirs);
+    m_chain = chainOf(places.theme, iconDirs);
     for (const QString &base : std::as_const(iconDirs)) {
         const QDir dir(base);
         const QStringList themes = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);

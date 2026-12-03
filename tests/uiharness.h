@@ -68,6 +68,9 @@ public:
     // What makes the window's thumbnails; they go to "<scratch>/cache/thumbnails". The window's
     // config folder (XDG_CONFIG_HOME: pinned folders, user-dirs.dirs, mimeapps.list) is
     // "<scratch>/config", and its data folder (XDG_DATA_HOME: trash, custom icons) "<scratch>/data".
+    // HOME is "<scratch>/home", the system data folders (XDG_DATA_DIRS) are "<scratch>/system"
+    // with only the system's MIME database in it, and the icon theme is hicolor: no installed
+    // icon theme, application or thumbnailer reaches a test.
     Faira::Thumbnailer &thumbnailer() const;
 
     // The item with this objectName in the window, or null.

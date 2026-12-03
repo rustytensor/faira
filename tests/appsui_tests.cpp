@@ -102,11 +102,33 @@ QString currentRow(UiHarness &ui, int index)
     return { };
 }
 
-void click(UiHarness &ui, QQuickItem *item)
+// Clicks the row `label` of an open menu level; false when the level has no such row.
+bool clickRow(UiHarness &ui, int index, const QString &label)
 {
-    QVERIFY(item);
+    QQuickItem *item = menuRow(ui, index, label);
+    if (!item)
+        return false;
     QTest::mouseClick(ui.window(), Qt::LeftButton, Qt::NoModifier,
                       item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+    return true;
+}
+
+// What the open menu shows, for failure messages: each level's rows, the current one in
+// brackets.
+QString menuState(UiHarness &ui)
+{
+    QStringList levels;
+    for (int i = 0; level(ui, i); ++i) {
+        QStringList rows;
+        for (QQuickItem *item : menuItems(ui, i)) {
+            if (item->property("separator").toBool())
+                continue;
+            const QString label = item->property("label").toString();
+            rows.append(item->property("current").toBool() ? u'[' + label + u']' : label);
+        }
+        levels.append(u"menu level %1: %2"_s.arg(i).arg(rows.join(u", "_s)));
+    }
+    return levels.isEmpty() ? u"no menu open"_s : levels.join(u"; "_s);
 }
 
 // Down through an open menu until `label` is the current row; true when it is.
@@ -130,10 +152,41 @@ QByteArray readFile(const QString &path)
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray("(none)");
 }
 
+// A marker file an application script writes, for failure messages: its content or "(none)".
+QString markerState(const QDir &scratch, const QString &name)
+{
+    return name + u": "_s + QString::fromUtf8(readFile(scratch.filePath(name)));
+}
+
+QString warningsState(UiHarness &ui)
+{
+    return u"QML warnings: "_s + ui.qmlWarnings().join(u'\n');
+}
+
 // The FileIcon of a view's row.
 QQuickItem *iconOf(QQuickItem *view, int row)
 {
     return firstNamed(UiHarness::delegateAt(view, row), u"fileIcon"_s);
+}
+
+// What a FileIcon shows, for failure messages: its properties and its custom image's state.
+QString iconState(QQuickItem *icon)
+{
+    if (!icon)
+        return u"no icon item"_s;
+    QString custom = u"none"_s;
+    if (QQuickItem *image = firstNamed(icon, u"customIcon"_s)) {
+        static const QStringList statuses{ u"Null"_s, u"Ready"_s, u"Loading"_s, u"Error"_s };
+        custom = (image->isVisible() ? u"shown "_s : u"hidden "_s)
+                + statuses.value(image->property("status").toInt(), u"?"_s);
+    }
+    return u"category=%1 drawn=%2 showsCustom=%3 showsTheme=%4 customSource=\"%5\" "
+           u"themeSource=\"%6\" customIcon=%7"_s.arg(
+                   icon->property("category").toString(), icon->property("drawn").toString(),
+                   icon->property("showsCustom").toString(),
+                   icon->property("showsTheme").toString(),
+                   icon->property("customSource").toString(),
+                   icon->property("themeSource").toString(), custom);
 }
 
 QString chooserFirstRow(UiHarness &ui)
@@ -142,12 +195,48 @@ QString chooserFirstRow(UiHarness &ui)
     return rows.isEmpty() ? QString() : rows.first().toMap().value(u"label"_s).toString();
 }
 
+// What the icon chooser holds, for failure messages: its query, whether it is still loading,
+// and its first rows.
+QString chooserState(UiHarness &ui)
+{
+    Chooser *chooser = ui.browser().chooser();
+    const QVariantList rows = chooser->rows();
+    QStringList first;
+    for (qsizetype i = 0; i < std::min<qsizetype>(rows.size(), 5); ++i)
+        first.append(rows.at(i).toMap().value(u"label"_s).toString());
+    return u"chooser query \"%1\", loading %2, %3 rows: %4"_s.arg(
+            chooser->query(), chooser->loading() ? u"yes"_s : u"no"_s, QString::number(rows.size()),
+            first.join(u", "_s));
+}
+
+QString iconsJsonFile(UiHarness &ui)
+{
+    return QDir(ui.scratch()).filePath(u"data/faira/icons.json"_s);
+}
+
 QJsonObject iconsJson(UiHarness &ui)
 {
-    QFile file(QDir(ui.scratch()).filePath(u"data/faira/icons.json"_s));
+    QFile file(iconsJsonFile(ui));
     if (!file.open(QIODevice::ReadOnly))
         return { };
     return QJsonDocument::fromJson(file.readAll()).object();
+}
+
+// The custom icons file as it is on disk, for failure messages.
+QString iconsJsonState(UiHarness &ui)
+{
+    return u"icons.json: "_s + QString::fromUtf8(readFile(iconsJsonFile(ui)));
+}
+
+// The rename field, for failure messages: whether a rename is on, of what, and the field.
+QString renameState(UiHarness &ui)
+{
+    FileOps *ops = ui.browser().ops();
+    QQuickItem *field = shownNamed(ui, u"renameField"_s);
+    return u"editing %1 \"%2\", rename field %3"_s.arg(
+            ops->editing() ? u"yes"_s : u"no"_s, ops->editingPath(),
+            !field ? u"not shown"_s
+                   : (field->hasActiveFocus() ? u"focused"_s : u"shown without focus"_s));
 }
 
 } // namespace
@@ -166,8 +255,8 @@ void AppsUiTests::defaultAppsUseMimeapps()
     UiHarness ui;
     const QDir scratch(ui.scratch());
     const QByteArray oldDirs = qgetenv("XDG_DATA_DIRS");
-    qputenv("XDG_DATA_DIRS",
-            (scratch.filePath(u"share"_s) + u":/usr/local/share:/usr/share"_s).toUtf8());
+    // The two applications below come first, before the harness's own system data folder.
+    qputenv("XDG_DATA_DIRS", QFile::encodeName(scratch.filePath(u"share"_s)) + ':' + oldDirs);
     const auto restore = qScopeGuard([&oldDirs] {
         if (oldDirs.isNull())
             qunsetenv("XDG_DATA_DIRS");
@@ -200,31 +289,29 @@ void AppsUiTests::defaultAppsUseMimeapps()
                       "image/png=viewer.desktop;\n"));
 
     QVERIFY(ui.makeFile(u"a.txt"_s, 5));
-    QVERIFY(ui.start({ ui.root() }));
+    QVERIFY2(ui.start({ ui.root() }), qPrintable(warningsState(ui)));
     QQuickItem *view = ui.view(u"list"_s);
-    QVERIFY(view);
+    QVERIFY2(view, "the list view is not shown");
     QTRY_COMPARE(UiHarness::shownNames(view), (QStringList{ u"a.txt"_s }));
     QTRY_COMPARE(UiHarness::currentName(view), u"a.txt"_s);
 
     // Open With on a.txt lists both applications.
     ui.press(Qt::Key_Menu);
-    QTRY_VERIFY(level(ui, 0));
-    click(ui, menuRow(ui, 0, u"Open With"_s));
-    QTRY_VERIFY(level(ui, 1));
+    QTRY_VERIFY2(level(ui, 0), qPrintable(menuState(ui)));
+    QVERIFY2(clickRow(ui, 0, u"Open With"_s), qPrintable(menuState(ui)));
+    QTRY_VERIFY2(level(ui, 1), qPrintable(menuState(ui)));
     const QStringList apps = menuRows(ui, 1);
-    QVERIFY2(apps.contains(u"App A"_s) && apps.contains(u"App B"_s),
-             qPrintable(apps.join(u", "_s)));
-    QVERIFY(apps.contains(u"Always Use for This Type"_s));
-    QVERIFY(apps.contains(u"Other Application"_s));
+    QVERIFY2(apps.contains(u"App A"_s) && apps.contains(u"App B"_s), qPrintable(menuState(ui)));
+    QVERIFY2(apps.contains(u"Always Use for This Type"_s), qPrintable(menuState(ui)));
+    QVERIFY2(apps.contains(u"Other Application"_s), qPrintable(menuState(ui)));
 
     // Always Use for This Type > App B.
-    click(ui, menuRow(ui, 1, u"Always Use for This Type"_s));
-    QTRY_VERIFY(level(ui, 2));
+    QVERIFY2(clickRow(ui, 1, u"Always Use for This Type"_s), qPrintable(menuState(ui)));
+    QTRY_VERIFY2(level(ui, 2), qPrintable(menuState(ui)));
     const QStringList always = menuRows(ui, 2);
-    QVERIFY2(always.contains(u"App A"_s) && always.contains(u"App B"_s),
-             qPrintable(always.join(u", "_s)));
-    click(ui, menuRow(ui, 2, u"App B"_s));
-    QTRY_VERIFY(!level(ui, 0));
+    QVERIFY2(always.contains(u"App A"_s) && always.contains(u"App B"_s), qPrintable(menuState(ui)));
+    QVERIFY2(clickRow(ui, 2, u"App B"_s), qPrintable(menuState(ui)));
+    QTRY_VERIFY2(!level(ui, 0), qPrintable(menuState(ui)));
 
     // Written under [Default Applications] in $XDG_CONFIG_HOME/mimeapps.list; every other line
     // as it was.
@@ -236,45 +323,50 @@ void AppsUiTests::defaultAppsUseMimeapps()
                             "\n"
                             "[Added Associations]\n"
                             "image/png=viewer.desktop;\n"));
-    QVERIFY(!QFile::exists(scratch.filePath(u"marker-a"_s)));
-    QVERIFY(!QFile::exists(scratch.filePath(u"marker-b"_s)));
+    QVERIFY2(!QFile::exists(scratch.filePath(u"marker-a"_s)),
+             qPrintable(markerState(scratch, u"marker-a"_s)));
+    QVERIFY2(!QFile::exists(scratch.filePath(u"marker-b"_s)),
+             qPrintable(markerState(scratch, u"marker-b"_s)));
 
     // The default comes first in Open With now.
     ui.press(Qt::Key_Menu);
-    QTRY_VERIFY(level(ui, 0));
-    click(ui, menuRow(ui, 0, u"Open With"_s));
-    QTRY_VERIFY(level(ui, 1));
-    QCOMPARE(menuRows(ui, 1).value(0), u"App B"_s);
+    QTRY_VERIFY2(level(ui, 0), qPrintable(menuState(ui)));
+    QVERIFY2(clickRow(ui, 0, u"Open With"_s), qPrintable(menuState(ui)));
+    QTRY_VERIFY2(level(ui, 1), qPrintable(menuState(ui)));
+    QVERIFY2(menuRows(ui, 1).value(0) == u"App B"_s, qPrintable(menuState(ui)));
     ui.press(Qt::Key_Escape);
     ui.press(Qt::Key_Escape);
-    QTRY_VERIFY(!level(ui, 0));
+    QTRY_VERIFY2(!level(ui, 0), qPrintable(menuState(ui)));
 
     // Return on a.txt runs B with the file's path.
     ui.press(Qt::Key_Return);
     QTRY_COMPARE_WITH_TIMEOUT(readFile(scratch.filePath(u"marker-b"_s)),
                               (ui.root() + u"/a.txt"_s).toUtf8(), 10000);
-    QVERIFY(!QFile::exists(scratch.filePath(u"marker-a"_s)));
+    QVERIFY2(!QFile::exists(scratch.filePath(u"marker-a"_s)),
+             qPrintable(markerState(scratch, u"marker-a"_s)));
 
     // A name a shell would break apart: a quote, a variable, a command separator and spaces.
     // Open With > App B gives B exactly that path as its one argument, and nothing in the name
     // is ever run or turned into other files.
     const QString awkward = u"it's $HOME; a b.txt"_s;
     const QString awkwardPath = ui.root() + u'/' + awkward;
-    QVERIFY(QFile::remove(scratch.filePath(u"marker-b"_s)));
+    QVERIFY2(QFile::remove(scratch.filePath(u"marker-b"_s)),
+             qPrintable(markerState(scratch, u"marker-b"_s)));
     QVERIFY(ui.makeFile(awkward, 5));
     QTRY_COMPARE(UiHarness::shownNames(view), (QStringList{ u"a.txt"_s, awkward }));
     ui.press(Qt::Key_Down);
     QTRY_COMPARE(UiHarness::currentName(view), awkward);
     ui.press(Qt::Key_Menu);
-    QTRY_VERIFY(level(ui, 0));
-    click(ui, menuRow(ui, 0, u"Open With"_s));
-    QTRY_VERIFY(level(ui, 1));
-    click(ui, menuRow(ui, 1, u"App B"_s));
-    QTRY_VERIFY(!level(ui, 0));
+    QTRY_VERIFY2(level(ui, 0), qPrintable(menuState(ui)));
+    QVERIFY2(clickRow(ui, 0, u"Open With"_s), qPrintable(menuState(ui)));
+    QTRY_VERIFY2(level(ui, 1), qPrintable(menuState(ui)));
+    QVERIFY2(clickRow(ui, 1, u"App B"_s), qPrintable(menuState(ui)));
+    QTRY_VERIFY2(!level(ui, 0), qPrintable(menuState(ui)));
     QTRY_COMPARE_WITH_TIMEOUT(readFile(scratch.filePath(u"marker-b"_s)), awkwardPath.toUtf8(),
                               10000);
     QTRY_COMPARE(readFile(scratch.filePath(u"marker-b.count"_s)), QByteArray("1"));
-    QVERIFY(!QFile::exists(scratch.filePath(u"marker-a"_s)));
+    QVERIFY2(!QFile::exists(scratch.filePath(u"marker-a"_s)),
+             qPrintable(markerState(scratch, u"marker-a"_s)));
 
     // No file named "a" or "b.txt" anywhere in the test's folders, nor where applications are
     // started (the home folder) or in the folder the test runs in.
@@ -295,7 +387,7 @@ void AppsUiTests::defaultAppsUseMimeapps()
     }
     QVERIFY2(stray.isEmpty(), qPrintable(stray.join(u", "_s)));
 
-    QCOMPARE(ui.qmlWarnings(), QStringList());
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(warningsState(ui)));
 }
 
 void AppsUiTests::customIconsStick()
@@ -315,31 +407,33 @@ void AppsUiTests::customIconsStick()
     QVERIFY(ui.makeFile(u"x.txt"_s));
     const QString folder = ui.root() + u"/D"_s;
 
-    QVERIFY(ui.start({ ui.root() }));
+    QVERIFY2(ui.start({ ui.root() }), qPrintable(warningsState(ui)));
     ui.press(Qt::Key_1, Qt::ControlModifier);
     QQuickItem *grid = nullptr;
     QTRY_VERIFY((grid = ui.view(u"grid"_s)));
     QTRY_COMPARE(UiHarness::shownNames(grid), (QStringList{ u"D"_s, u"x.txt"_s }));
     QTRY_COMPARE(UiHarness::currentName(grid), u"D"_s);
     QTRY_VERIFY(iconOf(grid, 0));
-    QCOMPARE(iconOf(grid, 0)->property("category").toString(), u"folder"_s);
-    QVERIFY(iconOf(grid, 0)->property("drawn").toBool());
+    QVERIFY2(iconOf(grid, 0)->property("category").toString() == u"folder"_s,
+             qPrintable(iconState(iconOf(grid, 0))));
+    QVERIFY2(iconOf(grid, 0)->property("drawn").toBool(), qPrintable(iconState(iconOf(grid, 0))));
 
     // Change Icon on D, from the context menu: the chooser, narrowed by typing, Return.
     ui.press(Qt::Key_Menu);
-    QTRY_VERIFY(level(ui, 0));
-    QVERIFY(stepTo(ui, 0, u"Change Icon"_s));
+    QTRY_VERIFY2(level(ui, 0), qPrintable(menuState(ui)));
+    QVERIFY2(stepTo(ui, 0, u"Change Icon"_s), qPrintable(menuState(ui)));
     ui.press(Qt::Key_Return);
-    QTRY_VERIFY(ui.view(u"chooser"_s));
-    QTRY_VERIFY(!ui.browser().chooser()->loading());
+    QTRY_VERIFY2(ui.view(u"chooser"_s), qPrintable(menuState(ui)));
+    QTRY_VERIFY2(!ui.browser().chooser()->loading(), qPrintable(chooserState(ui)));
     ui.type(u"folder-mu"_s);
-    QCOMPARE(ui.browser().chooser()->query(), u"folder-mu"_s);
-    QTRY_COMPARE(chooserFirstRow(ui), u"folder-music"_s);
-    QTRY_VERIFY(UiHarness::delegateAt(ui.view(u"chooserList"_s), 0));
-    QCOMPARE(UiHarness::delegateAt(ui.view(u"chooserList"_s), 0)->property("label").toString(),
-             u"folder-music"_s);
+    QVERIFY2(ui.browser().chooser()->query() == u"folder-mu"_s, qPrintable(chooserState(ui)));
+    QTRY_VERIFY2(chooserFirstRow(ui) == u"folder-music"_s, qPrintable(chooserState(ui)));
+    QTRY_VERIFY2(UiHarness::delegateAt(ui.view(u"chooserList"_s), 0), qPrintable(chooserState(ui)));
+    QVERIFY2(UiHarness::delegateAt(ui.view(u"chooserList"_s), 0)->property("label").toString()
+                     == u"folder-music"_s,
+             qPrintable(chooserState(ui)));
     ui.press(Qt::Key_Return);
-    QTRY_VERIFY(!ui.view(u"chooser"_s));
+    QTRY_VERIFY2(!ui.view(u"chooser"_s), qPrintable(chooserState(ui)));
 
     // Its tile uses folder-music.
     const auto showsMusic = [](QQuickItem *view, int row) {
@@ -352,45 +446,50 @@ void AppsUiTests::customIconsStick()
                 && image && image->isVisible()
                 && image->property("status").toInt() == 1 /* Image.Ready */;
     };
-    QTRY_VERIFY(showsMusic(grid, 0));
-    QCOMPARE(iconsJson(ui).value(folder).toString(), u"folder-music"_s);
-    QCOMPARE(iconOf(grid, 1)->property("customSource").toString(), QString());
+    QTRY_VERIFY2(showsMusic(grid, 0), qPrintable(iconState(iconOf(grid, 0))));
+    QVERIFY2(iconsJson(ui).value(folder).toString() == u"folder-music"_s,
+             qPrintable(iconsJsonState(ui)));
+    QVERIFY2(iconOf(grid, 1)->property("customSource").toString().isEmpty(),
+             qPrintable(iconState(iconOf(grid, 1))));
 
     // Still after a new window.
-    QVERIFY(ui.start({ ui.root() }));
+    QVERIFY2(ui.start({ ui.root() }), qPrintable(warningsState(ui)));
     if (!ui.view(u"grid"_s))
         ui.press(Qt::Key_1, Qt::ControlModifier);
     QTRY_VERIFY((grid = ui.view(u"grid"_s)));
     QTRY_COMPARE(UiHarness::shownNames(grid), (QStringList{ u"D"_s, u"x.txt"_s }));
-    QTRY_VERIFY(showsMusic(grid, 0));
+    QTRY_VERIFY2(showsMusic(grid, 0), qPrintable(iconState(iconOf(grid, 0))));
 
     // Renaming D in Faira keeps the icon.
     QTRY_COMPARE(UiHarness::currentName(grid), u"D"_s);
     ui.press(Qt::Key_F2);
-    QTRY_VERIFY(ui.browser().ops()->editing());
-    QCOMPARE(ui.browser().ops()->editingPath(), folder);
-    QTRY_VERIFY(shownNamed(ui, u"renameField"_s));
-    QTRY_VERIFY(shownNamed(ui, u"renameField"_s)->hasActiveFocus());
+    QTRY_VERIFY2(ui.browser().ops()->editing(), qPrintable(renameState(ui)));
+    QVERIFY2(ui.browser().ops()->editingPath() == folder, qPrintable(renameState(ui)));
+    QTRY_VERIFY2(shownNamed(ui, u"renameField"_s), qPrintable(renameState(ui)));
+    QTRY_VERIFY2(shownNamed(ui, u"renameField"_s)->hasActiveFocus(), qPrintable(renameState(ui)));
     ui.type(u"Music"_s);
     ui.press(Qt::Key_Return);
     QTRY_COMPARE(UiHarness::shownNames(grid), (QStringList{ u"Music"_s, u"x.txt"_s }));
-    QTRY_VERIFY(showsMusic(grid, 0));
-    QCOMPARE(iconsJson(ui).value(ui.root() + u"/Music"_s).toString(), u"folder-music"_s);
-    QVERIFY(!iconsJson(ui).contains(folder));
+    QTRY_VERIFY2(showsMusic(grid, 0), qPrintable(iconState(iconOf(grid, 0))));
+    QVERIFY2(iconsJson(ui).value(ui.root() + u"/Music"_s).toString() == u"folder-music"_s,
+             qPrintable(iconsJsonState(ui)));
+    QVERIFY2(!iconsJson(ui).contains(folder), qPrintable(iconsJsonState(ui)));
 
     // Reset Icon, from the File menu: the default folder icon again.
     QTRY_COMPARE(UiHarness::currentName(grid), u"Music"_s);
     ui.press(Qt::Key_F10);
-    QTRY_VERIFY(level(ui, 0));
-    QVERIFY(stepTo(ui, 0, u"Reset Icon"_s));
+    QTRY_VERIFY2(level(ui, 0), qPrintable(menuState(ui)));
+    QVERIFY2(stepTo(ui, 0, u"Reset Icon"_s), qPrintable(menuState(ui)));
     ui.press(Qt::Key_Return);
-    QTRY_VERIFY(!level(ui, 0));
-    QTRY_COMPARE(iconOf(grid, 0)->property("customSource").toString(), QString());
-    QVERIFY(iconOf(grid, 0)->property("drawn").toBool());
-    QCOMPARE(iconOf(grid, 0)->property("category").toString(), u"folder"_s);
-    QVERIFY(iconsJson(ui).isEmpty());
+    QTRY_VERIFY2(!level(ui, 0), qPrintable(menuState(ui)));
+    QTRY_VERIFY2(iconOf(grid, 0)->property("customSource").toString().isEmpty(),
+                 qPrintable(iconState(iconOf(grid, 0))));
+    QVERIFY2(iconOf(grid, 0)->property("drawn").toBool(), qPrintable(iconState(iconOf(grid, 0))));
+    QVERIFY2(iconOf(grid, 0)->property("category").toString() == u"folder"_s,
+             qPrintable(iconState(iconOf(grid, 0))));
+    QVERIFY2(iconsJson(ui).isEmpty(), qPrintable(iconsJsonState(ui)));
 
-    QCOMPARE(ui.qmlWarnings(), QStringList());
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(warningsState(ui)));
 }
 
 QTEST_MAIN(AppsUiTests)

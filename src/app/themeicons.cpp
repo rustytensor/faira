@@ -72,7 +72,8 @@ void ThemeIcons::checkEnvironment()
     if (now == m_environment)
         return;
     m_environment = now;
-    IconIndex::setThemeName(themeInUse());
+    m_places = IconPlaces::now(themeInUse());
+    IconIndex::setPlaces(m_places);
     const QString home = qEnvironmentVariable("HOME");
     m_home = QDir::cleanPath(home.isEmpty() ? QDir::homePath() : home);
     m_special = FileIconNames::specialFolders();
@@ -86,12 +87,12 @@ std::shared_ptr<const IconIndex> ThemeIcons::index(bool wait)
 {
     if (wait) {
         waitForWalk();
-        return IconIndex::get();
+        return IconIndex::get(m_places);
     }
-    if (auto built = IconIndex::ifBuilt())
+    if (auto built = IconIndex::ifBuilt(m_places))
         return built;
     if (!m_walk) {
-        m_walk = QThread::create([] { IconIndex::get(); });
+        m_walk = QThread::create([places = m_places] { IconIndex::get(places); });
         connect(m_walk, &QThread::finished, this, [this] {
             if (!m_walk)
                 return;

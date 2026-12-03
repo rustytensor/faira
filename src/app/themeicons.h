@@ -3,13 +3,14 @@
 
 #pragma once
 
+#include "iconprovider.h"
+
 #include <QHash>
 #include <QObject>
 #include <QString>
 
 #include <memory>
 
-class IconIndex;
 class QThread;
 
 // The icon theme's icons for files and for the sidebar's places, found in the installed themes
@@ -17,7 +18,8 @@ class QThread;
 // file's icon is its MIME type's (cached by type, so a folder of thousands of files asks once
 // for each kind), a folder's is its XDG user folder's, the home folder's or "folder", and a
 // .desktop file shows its own Icon=. The themes are walked off the UI thread: until that is
-// done the answers are empty and ready() follows. One for the program, used from the UI thread.
+// done the answers are empty and ready() follows. The walk is handed the environment as it was
+// when the icon was asked for. One for the program, used from the UI thread.
 class ThemeIcons : public QObject
 {
     Q_OBJECT
@@ -56,6 +58,7 @@ private:
     void waitForWalk();
 
     QString m_environment;
+    IconPlaces m_places;
     QString m_home;
     QHash<QString, QString> m_special;
     QHash<QString, QString> m_byType;

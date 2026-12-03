@@ -27,7 +27,7 @@ AppWindow::AppWindow(const QString &settingsFile)
     m_engine->addImageProvider(ThumbnailProvider::id(), new ThumbnailProvider(m_thumbnailer));
     m_engine->addImageProvider(IconProvider::id(), new IconProvider());
     m_engine->addImageProvider(GlyphProvider::id(), new GlyphProvider());
-    IconIndex::setThemeName(ThemeIcons::themeInUse());
+    IconIndex::setPlaces(IconPlaces::now(ThemeIcons::themeInUse()));
 }
 
 AppWindow::~AppWindow()

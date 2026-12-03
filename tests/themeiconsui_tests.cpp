@@ -17,8 +17,10 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QImage>
+#include <QMimeDatabase>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
@@ -164,6 +166,8 @@ class ThemeIconsUiTests : public QObject
 
 private slots:
     void cleanup() { QIcon::setThemeName(QString()); }
+    void harnessHidesInstalledThemes();
+    void walkKeepsTheEnvironmentItWasAskedIn();
     void fileIconsFromTheTheme();
     void iconThemeChosenWithoutGnome();
     void uiRowsShowThemeIcons();
@@ -210,6 +214,53 @@ void ThemeIconsUiTests::fileIconsFromTheTheme()
     QTRY_VERIFY_WITH_TIMEOUT(thumbnail->property("shown").toBool(), 10000);
     QTRY_VERIFY(!iconOf(grid, u"photo.png"_s)->isVisible());
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
+}
+
+// A UI test sees only its own icon themes: every folder themes are looked for in is in its
+// scratch folder, and the theme is hicolor whatever the desktop names. File types are still known.
+void ThemeIconsUiTests::harnessHidesInstalledThemes()
+{
+    QIcon::setThemeName(u"Adwaita"_s);
+    UiHarness ui;
+    QCOMPARE(QIcon::themeName(), u"hicolor"_s);
+    QCOMPARE(ThemeIcons::themeInUse(), u"hicolor"_s);
+    const QStringList folders = FileIconNames::iconFolders();
+    for (const QString &folder : folders)
+        QVERIFY2(folder.startsWith(ui.scratch() + u'/'), qPrintable(folders.join(u", "_s)));
+    QCOMPARE(QMimeDatabase().mimeTypeForFile(u"notes.txt"_s, QMimeDatabase::MatchExtension).name(),
+             u"text/plain"_s);
+}
+
+// The themes are walked off the UI thread for the environment as it was when the icon was asked
+// for: the walk never reads the environment itself, which the UI thread may change meanwhile.
+void ThemeIconsUiTests::walkKeepsTheEnvironmentItWasAskedIn()
+{
+    UiHarness ui;
+    QVERIFY(writeTheme(ui.scratch() + u"/data"_s));
+    QVERIFY(writeFixture(ui.root()));
+    QIcon::setThemeName(u"FairaTest"_s);
+    ThemeIcons &icons = ThemeIcons::instance();
+    const QString notes = ui.root() + u"/notes.txt"_s;
+
+    // No walk is running yet: an answer that waits finishes any walk and builds its own index,
+    // here for a data folder without the theme.
+    {
+        EnvFor elsewhere("XDG_DATA_HOME", ui.scratch() + u"/before"_s);
+        QCOMPARE(icons.fileFor(notes, false, true), QString());
+    }
+
+    // Asked without waiting: no answer yet, and a walk starts. The environment then names another
+    // data folder, without the theme, until the walk is done.
+    QSignalSpy ready(&icons, &ThemeIcons::ready);
+    QCOMPARE(icons.fileFor(notes, false), QString());
+    {
+        EnvFor elsewhere("XDG_DATA_HOME", ui.scratch() + u"/elsewhere"_s);
+        QVERIFY(ready.wait(10000));
+    }
+
+    // Back in the environment the icon was asked in: the walk built that environment's index, so
+    // the answer comes at once.
+    QCOMPARE(nameOf(icons.fileFor(notes, false)), u"text-plain.svg"_s);
 }
 
 void ThemeIconsUiTests::iconThemeChosenWithoutGnome()

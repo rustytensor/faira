@@ -173,10 +173,12 @@ void Browser::changeIcon(const QString &path)
                                        tr("Type an icon's name, or the path of an image file"), { },
                                        true, extra, chosen);
 
-    // The icon themes are walked off the UI thread; the names come back here.
+    // The icon themes are walked off the UI thread, in the places the environment names now; the
+    // names come back here.
     QPointer<Chooser> chooser = m_chooser.get();
-    QThread *thread = QThread::create([chooser, ticket] {
-        const QStringList names = IconIndex::get()->names();
+    const IconPlaces places = IconPlaces::now(ThemeIcons::themeInUse());
+    QThread *thread = QThread::create([chooser, ticket, places] {
+        const QStringList names = IconIndex::get(places)->names();
         QList<Chooser::Item> items;
         items.reserve(names.size());
         for (const QString &name : names)

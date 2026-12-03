@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QIcon>
 #include <QMutex>
 #include <QQmlError>
 #include <QQuickItem>
@@ -58,6 +59,24 @@ QQuickItem *findItem(QQuickItem *parent, const QString &name)
     return nullptr;
 }
 
+// The system's MIME database folder ("<data dir>/mime"), from the system data folders the
+// environment named when the first harness was made, or empty when there is none.
+QString systemMimeFolder()
+{
+    static const QString folder = [] {
+        QStringList dirs = qEnvironmentVariable("XDG_DATA_DIRS").split(u':', Qt::SkipEmptyParts);
+        if (dirs.isEmpty())
+            dirs = { QStringLiteral("/usr/local/share"), QStringLiteral("/usr/share") };
+        for (const QString &dir : std::as_const(dirs)) {
+            const QString mime = dir + QStringLiteral("/mime");
+            if (QFileInfo::exists(mime + QStringLiteral("/mime.cache")))
+                return mime;
+        }
+        return QString();
+    }();
+    return folder;
+}
+
 bool visibleOnScreen(const QQuickItem *item)
 {
     for (const QQuickItem *at = item; at; at = at->parentItem()) {
@@ -97,6 +116,21 @@ UiHarness::UiHarness()
     qputenv("XDG_STATE_HOME", m_scratch.filePath(QStringLiteral("state")).toUtf8());
     // Custom icons, the trash and the user's applications live in this test's own data folder.
     qputenv("XDG_DATA_HOME", m_scratch.filePath(QStringLiteral("data")).toUtf8());
+    // The home folder is this test's own too, so no icon theme in the user's ~/.icons reaches a
+    // test.
+    QDir(m_scratch.path()).mkpath(QStringLiteral("home"));
+    qputenv("HOME", QFile::encodeName(m_scratch.filePath(QStringLiteral("home"))));
+    // The system data folders are this test's own "<scratch>/system", which holds only a link to
+    // the system's MIME database: file types are known, and no installed icon theme, application
+    // or thumbnailer changes what a test sees.
+    const QString system = m_scratch.filePath(QStringLiteral("system"));
+    QDir().mkpath(system);
+    if (const QString mime = systemMimeFolder(); !mime.isEmpty())
+        QFile::link(mime, system + QStringLiteral("/mime"));
+    qputenv("XDG_DATA_DIRS", QFile::encodeName(system));
+    // The icon theme is hicolor, whatever the desktop's Qt platform theme names when the tests
+    // run with it.
+    QIcon::setThemeName(QStringLiteral("hicolor"));
     // The window's corners follow Hyprland's rounding when it runs; the tests keep the default
     // radius, whatever desktop runs them.
     qunsetenv("HYPRLAND_INSTANCE_SIGNATURE");

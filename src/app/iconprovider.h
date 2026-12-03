@@ -11,18 +11,37 @@
 
 #include <memory>
 
+// Where icons are looked for: the home folder, the data folders ($XDG_DATA_HOME, then each
+// $XDG_DATA_DIRS) and the theme in use. Read from the environment on the UI thread and handed to
+// the threads that walk the themes, which never read the environment themselves: the UI thread
+// may change it while they run.
+struct IconPlaces
+{
+    QString home;
+    QStringList dataDirs;
+    QString theme;
+
+    // The places as the environment names them now, with `theme` as the theme in use. Call it
+    // from the UI thread.
+    static IconPlaces now(const QString &theme);
+
+    bool operator==(const IconPlaces &other) const = default;
+};
+
 // The icons of the installed icon themes (freedesktop Icon Theme specification), found by
-// walking the icons folders ($HOME/.icons, $XDG_DATA_HOME/icons, each $XDG_DATA_DIRS/icons, and
-// the pixmaps folders) once, on first use, from any thread. A name found in several themes is
-// taken from the theme in use, the themes it inherits, hicolor, else any; a scalable image before the largest one.
+// walking the icons folders of some IconPlaces (home/.icons, each data folder's icons, and the
+// pixmaps folders) once, from any thread. A name found in several themes is taken from the theme
+// in use, the themes it inherits, hicolor, else any; a scalable image before the largest one.
 class IconIndex
 {
 public:
-    // The index, built on the first call (which waits for it).
+    // The index of `places`, built when it is not yet (the call waits for it). One index is
+    // kept: asking for other places builds theirs in its place.
+    static std::shared_ptr<const IconIndex> get(const IconPlaces &places);
+    // The index of the places set last with setPlaces(), built when it is not yet.
     static std::shared_ptr<const IconIndex> get();
-    // The index when it is built for the environment and theme as they are now, else null
-    // (never waits).
-    static std::shared_ptr<const IconIndex> ifBuilt();
+    // The index of `places` when it is built, else null (never waits).
+    static std::shared_ptr<const IconIndex> ifBuilt(const IconPlaces &places);
 
     // Every icon name, sorted.
     QStringList names() const { return m_names; }
@@ -37,11 +56,12 @@ public:
     // The theme in use, the themes it inherits, then hicolor.
     QStringList themeChain() const { return m_chain; }
 
-    // The theme in use, as the program found it when it started (set from the UI thread).
-    static void setThemeName(const QString &name);
+    // The places get() without arguments uses, as the UI thread found them last (set from the
+    // UI thread).
+    static void setPlaces(const IconPlaces &places);
 
 private:
-    IconIndex();
+    explicit IconIndex(const IconPlaces &places);
 
     QStringList m_names;
     QHash<QString, QString> m_files;

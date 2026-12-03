@@ -153,6 +153,8 @@ QtObject {
     readonly property color graphSelection: graphColours.selection
     // "galaxy" or "grid", as the theme's graph_style says.
     readonly property string graphStyle: graphColours.style
+    // "dots", "trails" or "off", as graph_pulses says.
+    readonly property string graphPulses: graphColours.pulses
     // The tooltip and the button that floats over the graph.
     readonly property color graphPanel: lighterBackground
 

@@ -110,6 +110,14 @@ public:
     static constexpr double GlowRadius = 4.5;
     static constexpr double DotRadius = 1.6;
     static constexpr double DotAlpha = 0.95;
+    // A trail's tail is TrailShare of its edge on screen, held to TrailShortest..TrailLongest px,
+    // its head a little brighter than a dot; its line and the soft glow along it, in px.
+    static constexpr double TrailShare = 0.2;
+    static constexpr double TrailShortest = 12;
+    static constexpr double TrailLongest = 120;
+    static constexpr double TrailHeadAlpha = 1.0;
+    static constexpr double TrailWidth = 2.0;
+    static constexpr double TrailGlowWidth = 6.0;
 
     struct Pulse
     {

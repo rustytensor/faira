@@ -103,6 +103,7 @@ other apps ignore them, and without them the graph looks as above:
 | Key | Meaning |
 | --- | --- |
 | `graph_style` | `"galaxy"` (the default: a starry sky) or `"grid"`; any other value is galaxy |
+| `graph_pulses` | `"dots"` (the default), `"trails"` or `"off"`; any other value is dots |
 | `graph_background` | the graph's background, in place of `background` |
 | `graph_ramp_start`, `graph_ramp_middle`, `graph_ramp_end` | the stops of the folder colour ramp |
 | `graph_edge` | the edges from the open folder to its top-level items, and the grid's floor lines |
@@ -154,6 +155,17 @@ that is not a regular file are not looks, and at most 100 are read. The choice i
 `~/.config/faira/faira.conf` (`[graph]`, `look=neon-grid`) and holds in every tab and window;
 while the chosen file is missing the graph takes the desktop theme's look. The labels and
 floor stay readable under a look exactly as under a theme.
+
+`graph_pulses` sets how the pulses that travel along the edges look: `dots` is a soft glow under
+a bright dot; `trails` is a light trail with a bright head and a tail along the edge behind it,
+about a fifth of the edge (12 to 120 px on screen), fading to nothing on a soft glow in
+`graph_glow`; `off` stops the pulses, while nodes still flash when they appear. They start as
+often and travel as fast in all three. The built-in Neon Grid look uses trails, Galaxy dots.
+
+`faira --print-graph-sample <position>` prints the graph of a small fixed sample tree in the
+current look as one JSON object (each node, each edge's path in 3D and on screen, and a pulse at
+`<position>`, 0 to 1, of every edge with its tail and alphas); `--graph-sample-zoom <factor>`
+multiplies the zoom. It needs no display and is meant for checking the graph's shapes.
 
 Everything follows changes as they happen, without a restart: an edit, an Omarchy theme switch, a
 theme of your own made or removed, Omarchy installed later, and a graph look chosen, edited, added

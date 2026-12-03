@@ -51,6 +51,7 @@ QByteArray ThemeReport::json(const Appearance &appearance)
     graph.insert(QLatin1String("look"), appearance.graphLook());
     graph.insert(QLatin1String("looks"), QJsonArray::fromStringList(appearance.graphLookIds()));
     graph.insert(QLatin1String("style"), Faira::graphStyleName(palette.style));
+    graph.insert(QLatin1String("pulses"), Faira::graphPulsesName(palette.pulses));
     graph.insert(QLatin1String("stars"), palette.stars());
     graph.insert(QLatin1String("grid"), palette.grid());
     graph.insert(QLatin1String("background"), palette.background.name());

@@ -14,7 +14,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
-#include <QSettings>
 
 #include <cmath>
 #include <optional>
@@ -182,6 +181,7 @@ Faira::GraphPalette Appearance::graphPalette() const
     theme.graphGlow = given("graph_glow");
     theme.graphLabel = given("graph_label");
     theme.style = Faira::graphStyleNamed(m_graphStyle);
+    theme.pulses = Faira::graphPulsesNamed(m_graphPulses);
     return Faira::GraphLook::paletteFor(theme);
 }
 
@@ -202,6 +202,7 @@ QVariantMap Appearance::graph() const
         { QStringLiteral("labelDim"), palette.labelDim.name() },
         { QStringLiteral("selection"), palette.selection.name() },
         { QStringLiteral("style"), Faira::graphStyleName(palette.style) },
+        { QStringLiteral("pulses"), Faira::graphPulsesName(palette.pulses) },
         { QStringLiteral("trunkInEdge"), palette.trunkInEdge },
         { QStringLiteral("floor"), palette.floor.name() },
     };
@@ -281,6 +282,7 @@ void Appearance::reload()
     QHash<QString, QString> colours;
     QHash<QString, QString> themeGraphColours;
     QString themeGraphStyle;
+    QString themeGraphPulses;
     if (path.isEmpty()) {
         for (const QString &key : Palette::keys())
             colours.insert(key, Palette::builtin(mode, key));
@@ -294,20 +296,25 @@ void Appearance::reload()
                 themeGraphColours.insert(key, value);
         }
         themeGraphStyle = file.graphStyle;
+        themeGraphPulses = file.graphPulses;
     }
 
     // The graph look: the theme's own keys, or the chosen look's in their place.
     const QList<GraphLooks::Look> looks = GraphLooks::available(m_looksFolder);
-    const QString wanted = QSettings(m_settingsFile, QSettings::IniFormat)
-                                   .value(GraphLooks::settingsKey())
-                                   .toString();
+    // Read from the file itself, not through QSettings: its cache in this process is read again
+    // only when the file's size or time changes, so a choice rewritten quickly with a name of the
+    // same length could be missed.
+    const QString wanted = ThemeColors::value(readSome(m_settingsFile), QStringLiteral("graph"),
+                                              QStringLiteral("look"));
     const GraphLooks::Look look = GraphLooks::chosen(looks, wanted);
     QHash<QString, QString> graphColours = themeGraphColours;
     QString graphStyle = themeGraphStyle;
+    QString graphPulses = themeGraphPulses;
     if (look.id != GraphLooks::ThemeId) {
         GraphLooks::Keys keys = GraphLooks::keysOf(look);
         graphColours = std::move(keys.colours);
         graphStyle = std::move(keys.style);
+        graphPulses = std::move(keys.pulses);
     }
 
     double base = baseSizeIn(m_userShell);
@@ -326,7 +333,7 @@ void Appearance::reload()
     watchAgain();
     if (sameLook && looks == m_looks && source == m_source && path == m_path && mode == m_mode
         && colours == m_colours && graphColours == m_graphColours && graphStyle == m_graphStyle
-        && base == m_baseSize && icons == m_iconTheme)
+        && graphPulses == m_graphPulses && base == m_baseSize && icons == m_iconTheme)
         return;
     const bool iconsChanged = icons != m_iconTheme;
     m_source = source;
@@ -335,6 +342,7 @@ void Appearance::reload()
     m_colours = colours;
     m_graphColours = graphColours;
     m_graphStyle = graphStyle;
+    m_graphPulses = graphPulses;
     m_looks = looks;
     m_baseSize = base;
     m_iconTheme = icons;

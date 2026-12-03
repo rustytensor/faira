@@ -9,6 +9,7 @@
 
 #include "appearance.h"
 #include "graphlooks.h"
+#include "graphsample.h"
 #include "hyprlandrounding.h"
 #include "palette.h"
 #include "themecolors.h"
@@ -135,6 +136,9 @@ private slots:
     void graphLookNames();
     void graphLooksChosen();
     void graphLooksLive();
+
+    void graphPulsesKey();
+    void graphSampleHook();
 };
 
 void ThemeTests::initTestCase()
@@ -540,36 +544,39 @@ void ThemeTests::reportJson()
 
     // The 3D graph's look: the palette the graph library makes of these colours, and its numbers.
     const QJsonObject graph = object.value(u"graph"_s).toObject();
-    QCOMPARE(graph.keys(), (QStringList{ u"background"_s,
-                                         u"band_alpha"_s,
-                                         u"edge"_s,
-                                         u"edge_alpha"_s,
-                                         u"edge_width"_s,
-                                         u"floor_alpha"_s,
-                                         u"floor_near"_s,
-                                         u"glow"_s,
-                                         u"glow_alpha"_s,
-                                         u"grid"_s,
-                                         u"label_bright"_s,
-                                         u"label_dim"_s,
-                                         u"label_halo"_s,
-                                         u"label_halo_alpha"_s,
-                                         u"label_halo_width"_s,
-                                         u"look"_s,
-                                         u"looks"_s,
-                                         u"ramp"_s,
-                                         u"selection"_s,
-                                         u"selection_width"_s,
-                                         u"star"_s,
-                                         u"stars"_s,
-                                         u"style"_s,
-                                         u"view_share"_s }));
+    QCOMPARE(graph.keys(),
+             (QStringList{ u"background"_s,
+                           u"band_alpha"_s,
+                           u"edge"_s,
+                           u"edge_alpha"_s,
+                           u"edge_width"_s,
+                           u"floor_alpha"_s,
+                           u"floor_near"_s,
+                           u"glow"_s,
+                           u"glow_alpha"_s,
+                           u"grid"_s,
+                           u"label_bright"_s,
+                           u"label_dim"_s,
+                           u"label_halo"_s,
+                           u"label_halo_alpha"_s,
+                           u"label_halo_width"_s,
+                           u"look"_s,
+                           u"looks"_s,
+                           u"pulses"_s,
+                           u"ramp"_s,
+                           u"selection"_s,
+                           u"selection_width"_s,
+                           u"star"_s,
+                           u"stars"_s,
+                           u"style"_s,
+                           u"view_share"_s }));
     // No graph keys in the theme: the galaxy, on the theme's background.
     QCOMPARE(graph.value(u"style"_s).toString(), u"galaxy"_s);
     QCOMPARE(graph.value(u"stars"_s).toBool(), true);
     QCOMPARE(graph.value(u"grid"_s).toBool(), false);
     QCOMPARE(graph.value(u"background"_s).toString(), u"#1a1b26"_s);
     QCOMPARE(graph.value(u"floor_alpha"_s).toDouble(), 0.0); // no floor in the galaxy
+    QCOMPARE(graph.value(u"pulses"_s).toString(), u"dots"_s);
     // No look chosen: the desktop theme's, and the three built-in looks offered.
     QCOMPARE(graph.value(u"look"_s).toString(), u"theme"_s);
     QCOMPARE(graph.value(u"looks"_s).toArray(),
@@ -907,6 +914,100 @@ void ThemeTests::graphLooksLive()
     QVERIFY(writeFile(home.omarchyColours(), latte));
     QTRY_COMPARE_WITH_TIMEOUT(appearance.graphPalette().background.name(), u"#eff1f5"_s, liveMs);
     QCOMPARE(appearance.graphLook(), u"deep-sea"_s);
+}
+
+void ThemeTests::graphPulsesKey()
+{
+    // graph_pulses is read like graph_style, in any form a value takes.
+    QCOMPARE(ThemeColors::parse("graph_pulses = \"trails\"\n").graphPulses, u"trails"_s);
+    QCOMPARE(ThemeColors::parse("graph_pulses = 'off' # still\n").graphPulses, u"off"_s);
+    QCOMPARE(ThemeColors::parse("graph_pulses=trails\n").graphPulses, u"trails"_s);
+    QCOMPARE(ThemeColors::parse("[graph]\ngraph_pulses = \"off\"\n").graphPulses, QString());
+    QCOMPARE(GraphLooks::parse("graph_pulses = \"off\"\n").pulses, u"off"_s);
+
+    Home home;
+    QVERIFY(writeFile(home.omarchyColours(), tokyo + "graph_pulses = \"trails\"\n"));
+    {
+        Appearance appearance;
+        QCOMPARE(appearance.graphPalette().pulses, Faira::GraphPulseStyle::Trails);
+        QCOMPARE(appearance.graph().value(u"pulses"_s).toString(), u"trails"_s);
+        const QJsonObject graph = QJsonDocument::fromJson(ThemeReport::json(appearance))
+                                          .object()
+                                          .value(u"graph"_s)
+                                          .toObject();
+        QCOMPARE(graph.value(u"pulses"_s).toString(), u"trails"_s);
+    }
+    // Galaxy ignores the theme's key; Neon Grid has trails whatever the theme says; a look's own
+    // key counts, and a look without it has dots.
+    const auto pulsesWith = [&home](const QByteArray &look) {
+        if (!home.choose(look))
+            return QString();
+        Appearance appearance;
+        return Faira::graphPulsesName(appearance.graphPalette().pulses);
+    };
+    QCOMPARE(pulsesWith("galaxy"), u"dots"_s);
+    QVERIFY(writeFile(home.omarchyColours(), latte + "graph_pulses = \"off\"\n"));
+    QCOMPARE(pulsesWith("neon-grid"), u"trails"_s);
+    QVERIFY(writeFile(home.look(u"quiet"_s), "graph_pulses = \"off\"\n"));
+    QVERIFY(writeFile(home.look(u"plain"_s), "graph_style = \"grid\"\n"));
+    QCOMPARE(pulsesWith("quiet"), u"off"_s);
+    QCOMPARE(pulsesWith("plain"), u"dots"_s);
+    QCOMPARE(pulsesWith("theme"), u"off"_s);
+
+    // Followed live, in the theme and in the chosen look.
+    QVERIFY(home.choose("quiet"));
+    Appearance appearance;
+    QCOMPARE(appearance.graphPalette().pulses, Faira::GraphPulseStyle::Off);
+    QVERIFY(writeFile(home.look(u"quiet"_s), "graph_pulses = \"trails\"\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphPalette().pulses, Faira::GraphPulseStyle::Trails,
+                              liveMs);
+}
+
+void ThemeTests::graphSampleHook()
+{
+    // The command line's numbers: a position from 0 to 1, a zoom above 0, nothing else.
+    QCOMPARE(GraphSample::positionFrom(u"0"_s), 0.0);
+    QCOMPARE(GraphSample::positionFrom(u"1"_s), 1.0);
+    QCOMPARE(GraphSample::positionFrom(u"0.25"_s), 0.25);
+    for (const QString &bad :
+         { u"-0.1"_s, u"1.5"_s, u"abc"_s, QString(), u"nan"_s, u"0.5x"_s, u" 0.5"_s, u"inf"_s })
+        QVERIFY2(!GraphSample::positionFrom(bad), qPrintable(bad));
+    QCOMPARE(GraphSample::zoomFrom(u"12"_s), 12.0);
+    for (const QString &bad : { u"0"_s, u"-1"_s, u"x"_s, u"nan"_s, QString() })
+        QVERIFY2(!GraphSample::zoomFrom(bad), qPrintable(bad));
+
+    // The sample tree: 11 nodes and 10 paths from parent to child, on screen in the 1200 x 800
+    // view; trails have tails, dots none, and with pulses off there is no pulse.
+    Faira::GraphPalette palette;
+    for (const auto style : { Faira::GraphPulseStyle::Dots, Faira::GraphPulseStyle::Trails,
+                              Faira::GraphPulseStyle::Off }) {
+        palette.pulses = style;
+        const QJsonObject sample =
+                QJsonDocument::fromJson(GraphSample::json(palette, u"theme"_s, 0.5, 1)).object();
+        QCOMPARE(sample.value(u"pulses"_s).toString(), Faira::graphPulsesName(style));
+        QCOMPARE(sample.value(u"edges"_s).toString(), u"straight"_s);
+        QCOMPARE(sample.value(u"view"_s).toArray(), (QJsonArray{ 1200, 800 }));
+        const QJsonArray nodes = sample.value(u"nodes"_s).toArray();
+        QCOMPARE(nodes.size(), 11);
+        QStringList paths;
+        for (const QJsonValue &node : nodes)
+            paths.append(node.toObject().value(u"path"_s).toString());
+        QCOMPARE(paths.first(), QString());
+        QVERIFY(paths.contains(u"docs/old/2019.txt"_s));
+        const QJsonArray edges = sample.value(u"paths"_s).toArray();
+        QCOMPARE(edges.size(), 10);
+        for (const QJsonValue &value : edges) {
+            const QJsonObject edge = value.toObject();
+            QCOMPARE(edge.value(u"points"_s).toArray().size(), 2);
+            const QJsonValue pulse = edge.value(u"pulse"_s);
+            if (style == Faira::GraphPulseStyle::Off) {
+                QVERIFY(pulse.isNull());
+                continue;
+            }
+            const QJsonArray tail = pulse.toObject().value(u"tail"_s).toArray();
+            QCOMPARE(tail.isEmpty(), style == Faira::GraphPulseStyle::Dots);
+        }
+    }
 }
 
 QTEST_MAIN(ThemeTests)

@@ -44,6 +44,10 @@ const Circle &circle(int n)
     return table[std::clamp(n, FewestSlices, MostSlices)];
 }
 
+// How far apart the points of a trail's tail are when drawn, in px: close enough for its fade to
+// look smooth.
+constexpr double TrailDrawStep = 6;
+
 int slicesFor(double radius)
 {
     return std::clamp(int(radius * 1.6) + FewestSlices, FewestSlices, MostSlices);
@@ -191,6 +195,96 @@ void GraphFrame::litDisc(double x, double y, double r, const GraphRgb &colour, d
     const double core = r * GridCoreShare;
     disc(x, y, core + Feather, mix(colour, m_palette.background, GridCoreDim), alpha);
     ring(x, y, core, r, colour, alpha);
+}
+
+double GraphFrame::trailLength(double screenLength)
+{
+    return std::clamp(GraphPulses::TrailShare * screenLength, GraphPulses::TrailShortest,
+                      GraphPulses::TrailLongest);
+}
+
+double GraphFrame::lengthOf(const QList<QPointF> &path)
+{
+    double length = 0;
+    for (qsizetype i = 1; i < path.size(); ++i)
+        length += std::hypot(path.at(i).x() - path.at(i - 1).x(),
+                             path.at(i).y() - path.at(i - 1).y());
+    return length;
+}
+
+QPointF GraphFrame::pointAlong(const QList<QPointF> &path, double arc)
+{
+    if (path.isEmpty())
+        return { };
+    if (arc <= 0)
+        return path.constFirst();
+    double walked = 0;
+    for (qsizetype i = 1; i < path.size(); ++i) {
+        const QPointF &a = path.at(i - 1);
+        const QPointF &b = path.at(i);
+        const double piece = std::hypot(b.x() - a.x(), b.y() - a.y());
+        if (piece > 0 && walked + piece >= arc) {
+            const double f = (arc - walked) / piece;
+            return a + (b - a) * f;
+        }
+        walked += piece;
+    }
+    return path.constLast();
+}
+
+GraphFrame::PulseShape GraphFrame::pulseShape(GraphPulseStyle style, const QList<QPointF> &path,
+                                              double headArc, double step)
+{
+    PulseShape shape;
+    if (style == GraphPulseStyle::Off || path.isEmpty())
+        return shape;
+    const double length = lengthOf(path);
+    const double arc = std::clamp(headArc, 0.0, length);
+    shape.head = pointAlong(path, arc);
+    if (style == GraphPulseStyle::Dots) {
+        shape.alpha = GraphPulses::DotAlpha;
+        return shape;
+    }
+    shape.alpha = GraphPulses::TrailHeadAlpha;
+    // The tail fades as the square of the way to its end, so the light gathers near the head;
+    // on the first stretch of an edge it is cut at the edge's start.
+    const double full = trailLength(length);
+    const double drawn = std::min(full, arc);
+    const auto alphaAt = [&shape, full](double d) {
+        const double left = std::max(0.0, 1.0 - d / full);
+        return shape.alpha * left * left;
+    };
+    const int pieces = std::max(1, int(std::ceil(drawn / std::max(step, 0.01))));
+    shape.tail.reserve(pieces + 1);
+    shape.tail.append({ 0.0, shape.head, shape.alpha });
+    if (drawn <= 0)
+        return shape;
+    for (int k = 1; k <= pieces; ++k) {
+        const double d = drawn * k / pieces;
+        shape.tail.append({ d, pointAlong(path, arc - d), alphaAt(d) });
+    }
+    return shape;
+}
+
+void GraphFrame::pulse(const PulseShape &shape)
+{
+    if (shape.alpha <= 0)
+        return;
+    const GraphRgb &colour = m_palette.pulse;
+    for (qsizetype i = 1; i < shape.tail.size(); ++i) {
+        const PulseShape::TailPoint &a = shape.tail.at(i - 1);
+        const PulseShape::TailPoint &b = shape.tail.at(i);
+        line(a.at.x(), a.at.y(), b.at.x(), b.at.y(), GraphPulses::TrailGlowWidth, colour,
+             m_palette.glowAlpha * a.alpha, m_palette.glowAlpha * b.alpha);
+    }
+    for (qsizetype i = 1; i < shape.tail.size(); ++i) {
+        const PulseShape::TailPoint &a = shape.tail.at(i - 1);
+        const PulseShape::TailPoint &b = shape.tail.at(i);
+        line(a.at.x(), a.at.y(), b.at.x(), b.at.y(), GraphPulses::TrailWidth, colour, a.alpha,
+             b.alpha);
+    }
+    disc(shape.head.x(), shape.head.y(), GraphPulses::GlowRadius, colour, m_palette.glowAlpha);
+    disc(shape.head.x(), shape.head.y(), GraphPulses::DotRadius, colour, shape.alpha);
 }
 
 void GraphFrame::floor(const View &view, const GraphLook::Frame &frame)
@@ -363,20 +457,27 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
              0.7);
     }
 
-    // The pulses: a soft glow under a bright dot, part of the way along their edge.
-    if (pulses) {
-        for (const GraphPulses::Pulse &pulse : pulses->pulses()) {
-            const int a = pulses->from(pulse);
-            const int b = pulses->to(pulse);
+    // The pulses, part of the way along their edge: dots, or trails with their tail behind
+    // them; none when the palette turns them off. The head is where the share of the edge's
+    // length in 3D it has travelled lands on screen.
+    if (pulses && m_palette.pulses != GraphPulseStyle::Off) {
+        for (const GraphPulses::Pulse &p : pulses->pulses()) {
+            const int a = pulses->from(p);
+            const int b = pulses->to(p);
             if (a < 0 || b < 0 || a >= n || b >= n || !m_shown[size_t(a)] || !m_shown[size_t(b)])
                 continue;
             const Projected &pa = m_projected.at(a);
             const Projected &pb = m_projected.at(b);
-            const double t = std::clamp(pulse.t, 0.0, 1.0);
-            const double x = pa.x + (pb.x - pa.x) * t;
-            const double y = pa.y + (pb.y - pa.y) * t;
-            disc(x, y, GraphPulses::GlowRadius, m_palette.pulse, m_palette.glowAlpha);
-            disc(x, y, GraphPulses::DotRadius, m_palette.pulse, GraphPulses::DotAlpha);
+            const double t = std::clamp(p.t, 0.0, 1.0);
+            const GraphPoint &from = m_points.at(a);
+            const GraphPoint &to = m_points.at(b);
+            const Projected head =
+                    project({ from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t,
+                              from.z + (to.z - from.z) * t },
+                            view.rotY, view.rotX, frame);
+            const QList<QPointF> path{ { pa.x, pa.y }, { pb.x, pb.y } };
+            const double arc = std::hypot(head.x - pa.x, head.y - pa.y);
+            pulse(pulseShape(m_palette.pulses, path, arc, TrailDrawStep));
             ++m_drawnPulses;
         }
     }

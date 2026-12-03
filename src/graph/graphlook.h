@@ -39,6 +39,16 @@ GraphStyle FAIRAGRAPH_EXPORT graphStyleNamed(const QString &name);
 // "galaxy" or "grid".
 QString FAIRAGRAPH_EXPORT graphStyleName(GraphStyle style);
 
+// How the pulses along the edges are drawn. Dots: a soft glow under a bright dot. Trails: a bright
+// head with a tail along the edge behind it that fades to nothing, on a soft glow. Off: no pulses.
+enum class GraphPulseStyle { Dots, Trails, Off };
+
+// The pulse style a theme's graph_pulses names: Trails for "trails", Off for "off", Dots for
+// anything else.
+GraphPulseStyle FAIRAGRAPH_EXPORT graphPulsesNamed(const QString &name);
+// "dots", "trails" or "off".
+QString FAIRAGRAPH_EXPORT graphPulsesName(GraphPulseStyle style);
+
 // The graph's colours, all taken from the window's theme so the graph follows a theme switch: the
 // sky behind it, the three stops of the ramp the top-level folders and their branches are coloured
 // along, the edges of the folder walked and how strongly edges are drawn, the pulses (also
@@ -63,6 +73,7 @@ struct FAIRAGRAPH_EXPORT GraphPalette
     double edgeAlpha = 0.26;
     double glowAlpha = 0.18;
     GraphStyle style = GraphStyle::Galaxy;
+    GraphPulseStyle pulses = GraphPulseStyle::Dots;
     // Whether the edges from the folder walked to its top-level items are drawn in edge instead
     // of their branch's colour: true when the theme gives graph_edge.
     bool trunkInEdge = false;
@@ -93,8 +104,8 @@ struct FAIRAGRAPH_EXPORT GraphTheme
     bool light = false;
 
     // The theme's own graph keys (graph_background, graph_ramp_start, graph_ramp_middle,
-    // graph_ramp_end, graph_edge, graph_glow, graph_label and graph_style), each unset when the
-    // theme does not give it.
+    // graph_ramp_end, graph_edge, graph_glow, graph_label, graph_style and graph_pulses), each
+    // unset when the theme does not give it.
     std::optional<GraphRgb> graphBackground;
     std::optional<GraphRgb> graphRampStart;
     std::optional<GraphRgb> graphRampMiddle;
@@ -103,6 +114,7 @@ struct FAIRAGRAPH_EXPORT GraphTheme
     std::optional<GraphRgb> graphGlow;
     std::optional<GraphRgb> graphLabel;
     GraphStyle style = GraphStyle::Galaxy;
+    GraphPulseStyle pulses = GraphPulseStyle::Dots;
 };
 
 // How the graph looks, as plain functions, so the view only draws what they say: a starry sky, the

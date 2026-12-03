@@ -206,4 +206,30 @@ int GraphTree::indexOf(const QString &path) const
     return -1;
 }
 
+GraphTree GraphTree::fromNodes(const QList<GraphNode> &nodes)
+{
+    GraphTree tree;
+    tree.m_nodes = nodes;
+    for (GraphNode &node : tree.m_nodes) {
+        node.children.clear();
+        node.filesBelow = 0;
+        node.depth = 0;
+    }
+    for (int i = 1; i < tree.m_nodes.size(); ++i) {
+        GraphNode &node = tree.m_nodes[i];
+        if (node.parent < 0 || node.parent >= i)
+            node.parent = 0;
+        node.depth = tree.m_nodes.at(node.parent).depth + 1;
+        tree.m_nodes[node.parent].children.append(i);
+        if (node.isDir) {
+            ++tree.m_folderCount;
+            continue;
+        }
+        ++tree.m_fileCount;
+        for (int up = node.parent; up >= 0; up = tree.m_nodes.at(up).parent)
+            ++tree.m_nodes[up].filesBelow;
+    }
+    return tree;
+}
+
 } // namespace Faira

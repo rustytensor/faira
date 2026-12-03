@@ -51,6 +51,20 @@ CommandLine CommandLine::parse(const QStringList &arguments)
                     "Like --print-theme, then print one more line each time any of it "
                     "changes, until stopped."));
     parser.addOption(watchThemeOption);
+    const QCommandLineOption sampleOption(
+            QStringLiteral("print-graph-sample"),
+            QCoreApplication::translate(
+                    "CommandLine",
+                    "Print the 3D graph of a fixed sample tree in the current look, with a pulse "
+                    "at <position> (0 to 1) of every edge, as one JSON object, then exit."),
+            QCoreApplication::translate("CommandLine", "position"));
+    parser.addOption(sampleOption);
+    const QCommandLineOption sampleZoomOption(
+            QStringLiteral("graph-sample-zoom"),
+            QCoreApplication::translate(
+                    "CommandLine", "With --print-graph-sample: multiply the zoom by <factor>."),
+            QCoreApplication::translate("CommandLine", "factor"));
+    parser.addOption(sampleZoomOption);
     // The desktop file passes folders or URLs to open. One window shows them, a tab for each.
     parser.addPositionalArgument(QStringLiteral("locations"),
                                  QCoreApplication::translate("CommandLine", "Folders to open."),
@@ -63,6 +77,10 @@ CommandLine CommandLine::parse(const QStringList &arguments)
     line.checkUi = parser.isSet(checkUiOption) || line.timeStart || !line.screenshot.isEmpty();
     line.printTheme = parser.isSet(printThemeOption);
     line.watchTheme = parser.isSet(watchThemeOption);
+    line.graphSample = parser.isSet(sampleOption);
+    line.samplePosition = parser.value(sampleOption);
+    line.sampleZoom = parser.value(sampleZoomOption);
+    line.sampleZoomGiven = parser.isSet(sampleZoomOption);
     line.locations = parser.positionalArguments();
     return line;
 }
@@ -72,6 +90,8 @@ bool CommandLine::wantsNoDisplay(int argc, const char *const *argv)
     for (int i = 1; i < argc; ++i) {
         const char *arg = argv[i];
         if (std::strcmp(arg, "--print-theme") == 0 || std::strcmp(arg, "--watch-theme") == 0
+            || std::strcmp(arg, "--print-graph-sample") == 0
+            || std::strncmp(arg, "--print-graph-sample=", 21) == 0
             || std::strcmp(arg, "--screenshot") == 0 || std::strncmp(arg, "--screenshot=", 13) == 0)
             return true;
     }

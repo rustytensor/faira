@@ -61,6 +61,7 @@ private slots:
     void graphNodesDrawInBands();
     void graphMovesAndZooms();
     void graphPulsesGlow();
+    void graphPulseStyles();
     void graphSkyHasStarsAndMeteors();
     void graphLabelsWhenZoomedIn();
     void graphGrowsOverTime();
@@ -1085,6 +1086,102 @@ void GraphTests::graphMovesAndZooms()
             idle.wheel(0);
     }
     QCOMPARE(idle.rotY(), 0.6);
+}
+
+void GraphTests::graphPulseStyles()
+{
+    // The key's values: trails and off as written, dots for anything else.
+    QCOMPARE(graphPulsesNamed(u"trails"_s), GraphPulseStyle::Trails);
+    QCOMPARE(graphPulsesNamed(u"off"_s), GraphPulseStyle::Off);
+    QCOMPARE(graphPulsesNamed(u"dots"_s), GraphPulseStyle::Dots);
+    for (const QString &other : { u"Trails"_s, u"OFF"_s, u"none"_s, QString() })
+        QCOMPARE(graphPulsesNamed(other), GraphPulseStyle::Dots);
+    QCOMPARE(graphPulsesName(GraphPulseStyle::Trails), u"trails"_s);
+    QCOMPARE(graphPulsesName(GraphPulseStyle::Off), u"off"_s);
+    QCOMPARE(graphPulsesName(GraphPulseStyle::Dots), u"dots"_s);
+    GraphTheme theme;
+    theme.pulses = GraphPulseStyle::Trails;
+    QCOMPARE(GraphLook::paletteFor(theme).pulses, GraphPulseStyle::Trails);
+    QCOMPARE(GraphLook::paletteFor(GraphTheme()).pulses, GraphPulseStyle::Dots);
+
+    // A trail is a fifth of its edge, held to 12..120 px.
+    QCOMPARE(GraphFrame::trailLength(300), 60.0);
+    QCOMPARE(GraphFrame::trailLength(20), 12.0);
+    QCOMPARE(GraphFrame::trailLength(2000), 120.0);
+
+    // A dot has a head and no tail; with pulses off there is nothing.
+    const QList<QPointF> path{ { 0, 0 }, { 300, 0 } };
+    const GraphFrame::PulseShape dot = GraphFrame::pulseShape(GraphPulseStyle::Dots, path, 150, 2);
+    QCOMPARE(dot.head, QPointF(150, 0));
+    QCOMPARE(dot.alpha, GraphPulses::DotAlpha);
+    QVERIFY(dot.tail.isEmpty());
+    const GraphFrame::PulseShape none = GraphFrame::pulseShape(GraphPulseStyle::Off, path, 150, 2);
+    QCOMPARE(none.alpha, 0.0);
+    QVERIFY(none.tail.isEmpty());
+
+    // trails: the head at least as bright as a dot, the tail behind it on the edge, 60 px long,
+    // its points at most 2 px apart, its alpha falling to 0 at the end.
+    const GraphFrame::PulseShape trail =
+            GraphFrame::pulseShape(GraphPulseStyle::Trails, path, 150, 2);
+    QCOMPARE(trail.head, QPointF(150, 0));
+    QVERIFY(trail.alpha >= GraphPulses::DotAlpha);
+    QCOMPARE(trail.tail.first().distance, 0.0);
+    QCOMPARE(trail.tail.first().alpha, trail.alpha);
+    QCOMPARE(trail.tail.last().distance, 60.0);
+    QVERIFY(qFuzzyIsNull(trail.tail.last().alpha));
+    for (qsizetype i = 1; i < trail.tail.size(); ++i) {
+        const auto &a = trail.tail.at(i - 1);
+        const auto &b = trail.tail.at(i);
+        QVERIFY(b.distance > a.distance && b.distance - a.distance <= 2 + 1e-9);
+        QVERIFY(b.alpha <= a.alpha);
+        QVERIFY(qFuzzyCompare(b.at.x() + 1, 150 - b.distance + 1));
+        QCOMPARE(b.at.y(), 0.0);
+    }
+
+    // Near the edge's start the tail is cut there, never drawn past it; it follows a bent path.
+    const GraphFrame::PulseShape early =
+            GraphFrame::pulseShape(GraphPulseStyle::Trails, path, 20, 2);
+    QCOMPARE(early.tail.last().distance, 20.0);
+    QCOMPARE(early.tail.last().at, QPointF(0, 0));
+    QCOMPARE(GraphFrame::pulseShape(GraphPulseStyle::Trails, path, 0, 2).tail.size(), 1);
+    const QList<QPointF> bent{ { 0, 0 }, { 0, 100 }, { 200, 100 } };
+    const GraphFrame::PulseShape corner =
+            GraphFrame::pulseShape(GraphPulseStyle::Trails, bent, 110, 2);
+    QCOMPARE(corner.head, QPointF(10, 100));
+    QCOMPARE(corner.tail.last().distance, 60.0);
+    QCOMPARE(corner.tail.last().at, QPointF(0, 50));
+
+    // In a frame: trails draw more than dots, pulses off draw none of them.
+    GraphPalette palette = tokyoNight();
+    GraphPulses running;
+    running.setEdges({ { 1, 0 } });
+    for (int k = 0; k < 20; ++k)
+        running.step(16);
+    QCOMPARE(running.pulses().size(), 1);
+    GraphFrame::View view;
+    view.width = 800;
+    view.height = 600;
+    const auto drawnWith = [&](GraphPulseStyle style, int *pulsesDrawn) {
+        palette.pulses = style;
+        GraphFrame frame;
+        frame.setPalette(palette);
+        frame.setGraph({ { 0, 0, 0 }, { 0.8, 0, 0 } }, { 255, 100 }, { 0, 1 },
+                       { u"root"_s, u"a"_s }, { { 1, 0 } });
+        frame.prepare(view, nullptr, &running, nullptr, nullptr);
+        *pulsesDrawn = frame.drawnPulses();
+        return frame.vertices().size();
+    };
+    int dots = 0;
+    int trails = 0;
+    int off = 0;
+    const size_t withDots = drawnWith(GraphPulseStyle::Dots, &dots);
+    const size_t withTrails = drawnWith(GraphPulseStyle::Trails, &trails);
+    const size_t withOff = drawnWith(GraphPulseStyle::Off, &off);
+    QCOMPARE(dots, 1);
+    QCOMPARE(trails, 1);
+    QCOMPARE(off, 0);
+    QVERIFY(withTrails > withDots);
+    QVERIFY(withOff < withDots);
 }
 
 void GraphTests::graphPulsesGlow()

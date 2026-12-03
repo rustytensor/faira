@@ -28,6 +28,28 @@ QString graphStyleName(GraphStyle style)
     return style == GraphStyle::Grid ? QStringLiteral("grid") : QStringLiteral("galaxy");
 }
 
+GraphPulseStyle graphPulsesNamed(const QString &name)
+{
+    if (name == QLatin1String("trails"))
+        return GraphPulseStyle::Trails;
+    if (name == QLatin1String("off"))
+        return GraphPulseStyle::Off;
+    return GraphPulseStyle::Dots;
+}
+
+QString graphPulsesName(GraphPulseStyle style)
+{
+    switch (style) {
+    case GraphPulseStyle::Trails:
+        return QStringLiteral("trails");
+    case GraphPulseStyle::Off:
+        return QStringLiteral("off");
+    case GraphPulseStyle::Dots:
+        break;
+    }
+    return QStringLiteral("dots");
+}
+
 double GraphPalette::floorAlpha() const
 {
     return grid() ? GraphLook::GridFloorAlpha : 0.0;
@@ -159,6 +181,7 @@ GraphPalette paletteFor(const GraphTheme &theme)
     GraphPalette palette;
     palette.background = bg;
     palette.style = theme.style;
+    palette.pulses = theme.pulses;
     const double least = light ? RampContrastLight : RampContrast;
     if (oneColour(theme.cyan, theme.magenta, theme.yellow, MonochromeSpread)) {
         palette.rampStart = readable(mix(fg, bg, MonochromeStart), bg, fg, least);

@@ -4,6 +4,16 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.13.0] - 2026-12-03
+
+### Added
+
+- Pulse styles for the 3D graph, set with `graph_pulses` in a theme or a graph look: `dots`
+  (the default, as before), `trails` (light trails: a bright head with a tail along the edge
+  that fades to nothing, on a soft glow) and `off` (no pulses, and no work spent on them). The
+  built-in Neon Grid look uses trails. `--print-theme` reports `pulses`, and
+  `--print-graph-sample` prints the graph of a fixed sample tree with its pulses as JSON.
+
 ## [0.12.0] - 2026-12-03
 
 ### Added

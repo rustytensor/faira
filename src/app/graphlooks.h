@@ -10,8 +10,9 @@
 #include <QStringView>
 
 // The 3D graph's looks, chosen in Faira whatever the desktop theme is. A look is a set of the
-// graph keys of colors.toml (graph_style and the colours of Appearance::graphKeys()); a key it
-// leaves out is worked out from the theme's colours, as for a theme without graph keys.
+// graph keys of colors.toml (graph_style, graph_pulses and the colours of
+// Appearance::graphKeys()); a key it leaves out is worked out from the theme's colours, as for a
+// theme without graph keys.
 //
 // The looks offered, in this order:
 //   theme       the desktop theme's own graph keys (the default)
@@ -45,11 +46,12 @@ struct Look
 };
 
 // The graph keys a look gives, as Appearance keeps them: colours as "#rrggbb" by key, and
-// graph_style as written (empty when the look gives none).
+// graph_style and graph_pulses as written (empty when the look gives none).
 struct Keys
 {
     QHash<QString, QString> colours;
     QString style;
+    QString pulses;
 };
 
 // $XDG_CONFIG_HOME, or ~/.config when it is unset or not an absolute path.

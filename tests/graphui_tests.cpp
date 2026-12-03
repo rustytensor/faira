@@ -171,11 +171,13 @@ private slots:
     void graphRendersSomething();
     void graphSaysWhenItCannotDraw();
     void graphGrowsOverTime();
+    void graphDrawsFast_data();
     void graphDrawsFast();
     void graphStaysInsideItsPane();
     void labelsClearTheirNode();
     void graphGridStyle();
     void graphLookChosen();
+    void graphPulseStyles();
 };
 
 void GraphUiTests::init()
@@ -423,11 +425,30 @@ void GraphUiTests::graphGrowsOverTime()
     QVERIFY2(warningsSeen.isEmpty(), qPrintable(warningsSeen.join(u'\n')));
 }
 
+void GraphUiTests::graphDrawsFast_data()
+{
+    QTest::addColumn<QByteArray>("pulses");
+    QTest::newRow("dots") << QByteArray("dots");
+    QTest::newRow("trails") << QByteArray("trails");
+}
+
 void GraphUiTests::graphDrawsFast()
 {
-    // 2,600 nodes: the folder, 100 folders below it and 2,499 files in them (2,599 edges).
+    // 2,600 nodes: the folder, 100 folders below it and 2,499 files in them (2,599 edges), with
+    // the pulses as dots and as trails (a look of one line, chosen).
+    QFETCH(QByteArray, pulses);
     UiHarness ui;
     const QString root = ui.root();
+    const QString config = ui.scratch() + u"/config/faira"_s;
+    QVERIFY(QDir().mkpath(config + u"/graph-looks"_s));
+    {
+        QFile look(config + u"/graph-looks/pulses.toml"_s);
+        QVERIFY(look.open(QIODevice::WriteOnly));
+        look.write("graph_pulses = \"" + pulses + "\"\n");
+        QFile conf(config + u"/faira.conf"_s);
+        QVERIFY(conf.open(QIODevice::WriteOnly));
+        conf.write("[graph]\nlook=pulses\n");
+    }
     int made = 0;
     for (int folder = 0; folder < 100; ++folder) {
         const QString dir = u"d%1"_s.arg(folder, 3, 10, QLatin1Char('0'));
@@ -451,6 +472,7 @@ void GraphUiTests::graphDrawsFast()
         QGuiApplication::sendEvent(ui.window(), &wheel);
     }
     QTRY_VERIFY(canvas->zoom() > 2.3);
+    QCOMPARE(canvas->graphPulses(), QString::fromLatin1(pulses));
     QTRY_COMPARE(canvas->frame().drawnPulses(), 90);
 
     QElapsedTimer clock;
@@ -760,6 +782,58 @@ void GraphUiTests::graphGridStyle()
     QCOMPARE(canvas->frame().drawnGridLines(), 0);
     QCOMPARE(canvas->trunkInEdge(), false);
     QCOMPARE(canvas->edgeAlpha(), Faira::GraphLook::EdgeAlphaDark);
+
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
+    QMutexLocker locker(&messagesLock);
+    QVERIFY2(warningsSeen.isEmpty(), qPrintable(warningsSeen.join(u'\n')));
+}
+
+void GraphUiTests::graphPulseStyles()
+{
+    // The theme asks for trails: the canvas draws them; then off and dots, live.
+    UiHarness ui;
+    QVERIFY(makeFixture(ui));
+    const QString themeFile = ui.scratch() + u"/config/faira/colors.toml"_s;
+    QVERIFY(QDir().mkpath(QFileInfo(themeFile).absolutePath()));
+    const auto writeTheme = [&themeFile](const QByteArray &pulses) {
+        QFile file(themeFile);
+        return file.open(QIODevice::WriteOnly | QIODevice::Truncate)
+                && file.write("background = \"#0b0e14\"\nforeground = \"#bfbdb6\"\n"
+                              "graph_pulses = \""
+                              + pulses + "\"\n")
+                > 0;
+    };
+    QVERIFY(writeTheme("trails"));
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_VERIFY(ui.view(u"list"_s));
+    ui.press(Qt::Key_4, Qt::ControlModifier);
+    QTRY_VERIFY(canvasOf(ui));
+    GraphCanvas *canvas = canvasOf(ui);
+    QTRY_COMPARE(canvas->graphPulses(), u"trails"_s);
+    QCOMPARE(canvas->palette().pulses, Faira::GraphPulseStyle::Trails);
+    QTRY_VERIFY(canvas->frame().drawnPulses() > 0);
+    QTest::qWait(400);
+    const QImage trails = grabGraph(ui);
+    if (const QString shots = qEnvironmentVariable("FAIRA_SHOTS"); !shots.isEmpty())
+        trails.save(QDir(shots).filePath(u"graph-trails.png"_s));
+
+    // Off: the pulses are dropped and none start again however long the graph runs; the nodes
+    // and edges are still drawn.
+    QVERIFY(writeTheme("off"));
+    QTRY_COMPARE(canvas->graphPulses(), u"off"_s);
+    QCOMPARE(canvas->pulseCount(), 0);
+    const int revision = canvas->revision();
+    QTRY_VERIFY(canvas->revision() > revision + 10);
+    QCOMPARE(canvas->pulseCount(), 0);
+    QCOMPARE(canvas->frame().drawnPulses(), 0);
+    QVERIFY(canvas->frame().drawnNodes() > 0);
+    QVERIFY(canvas->frame().drawnEdges() > 0);
+
+    // Dots again: pulses start once more.
+    QVERIFY(writeTheme("dots"));
+    QTRY_COMPARE(canvas->graphPulses(), u"dots"_s);
+    QTRY_VERIFY(canvas->pulseCount() > 0);
+    QTRY_VERIFY(canvas->frame().drawnPulses() > 0);
 
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
     QMutexLocker locker(&messagesLock);

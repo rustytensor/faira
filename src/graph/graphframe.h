@@ -128,10 +128,40 @@ public:
     void litDisc(double x, double y, double r, const GraphRgb &colour, double alpha);
     void clear();
 
+    // A pulse as drawn: its head on screen and how bright it is, and for a trail its tail, from
+    // the head (distance 0) back along the edge's path to the tail's end, each point with its
+    // distance from the head along the path in px and its alpha.
+    struct PulseShape
+    {
+        struct TailPoint
+        {
+            double distance = 0;
+            QPointF at;
+            double alpha = 0;
+        };
+        QPointF head;
+        double alpha = 0;
+        QList<TailPoint> tail;
+    };
+    // The shape of a pulse whose head is headArc px along path (the edge's path on screen, from
+    // where the pulse starts to where it goes), its tail sampled at most step px apart. A trail's
+    // alpha falls from the head's to 0 at trailLength() behind it; near the start of the edge the
+    // tail is cut there. Off gives no head (alpha 0).
+    static PulseShape pulseShape(GraphPulseStyle style, const QList<QPointF> &path, double headArc,
+                                 double step);
+    // How long a trail is on an edge whose path on screen is screenLength px long.
+    static double trailLength(double screenLength);
+    // The point arc px along a path on screen (its ends beyond it), and the path's length.
+    static QPointF pointAlong(const QList<QPointF> &path, double arc);
+    static double lengthOf(const QList<QPointF> &path);
+
 private:
     // The grid style's floor: lines on a plane under the tree, turned and seen in perspective
     // like it, in the palette's floor colour, fading out with distance.
     void floor(const View &view, const GraphLook::Frame &frame);
+    // A pulse in the palette's pulse colour: dots as a glow under a dot, trails as a fading line
+    // on a glow with the dot at its head.
+    void pulse(const PulseShape &shape);
     quint32 vertex(double x, double y, const GraphRgb &colour, double alpha);
     void triangle(quint32 a, quint32 b, quint32 c);
 

@@ -31,6 +31,7 @@ qt_add_library(faira-ui SHARED
     preview.h preview.cpp
     appearance.h appearance.cpp
     graphlooks.h graphlooks.cpp
+    graphsample.h graphsample.cpp
     hyprlandrounding.h hyprlandrounding.cpp
     palette.h palette.cpp
     themecolors.h themecolors.cpp

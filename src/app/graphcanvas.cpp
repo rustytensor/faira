@@ -158,6 +158,18 @@ void GraphCanvas::setGraphStyle(const QString &name)
     paletteSet();
 }
 
+void GraphCanvas::setGraphPulses(const QString &name)
+{
+    const Faira::GraphPulseStyle style = Faira::graphPulsesNamed(name);
+    if (style == m_pulseStyle)
+        return;
+    m_pulseStyle = style;
+    // Turned off, the pulses travelling are dropped; turned on again, new ones start.
+    if (style == Faira::GraphPulseStyle::Off)
+        m_pulses.clear();
+    paletteSet();
+}
+
 void GraphCanvas::setTrunkInEdge(bool inEdge)
 {
     if (inEdge == m_trunkInEdge)
@@ -191,6 +203,7 @@ Faira::GraphPalette GraphCanvas::palette() const
     palette.edgeAlpha = m_edgeAlpha;
     palette.glowAlpha = m_glowAlpha;
     palette.style = m_style;
+    palette.pulses = m_pulseStyle;
     palette.trunkInEdge = m_trunkInEdge;
     return palette;
 }
@@ -317,7 +330,9 @@ void GraphCanvas::advance(double ms)
     m_time += dt;
     m_motion.step(dt);
     m_flash.fade(dt);
-    m_pulses.step(dt, &m_flash);
+    // With pulses off nothing about them is worked out at all.
+    if (m_pulseStyle != Faira::GraphPulseStyle::Off)
+        m_pulses.step(dt, &m_flash);
     m_sky.step(dt);
     if (m_growth.running()) {
         const QString before = m_growth.caption();
@@ -357,7 +372,9 @@ void GraphCanvas::prepare()
     view.tooltipWidth = m_tooltipSize.width();
     view.tooltipHeight = m_tooltipSize.height();
     view.tooltipClearsLabels = m_hover >= 0 && m_hover == m_tooltipNode;
-    m_frame.prepare(view, &m_flash, &m_pulses, &m_sky, m_growth.running() ? &m_growth : nullptr,
+    const bool pulsing = m_pulseStyle != Faira::GraphPulseStyle::Off;
+    m_frame.prepare(view, &m_flash, pulsing ? &m_pulses : nullptr, &m_sky,
+                    m_growth.running() ? &m_growth : nullptr,
                     [this](const QString &text) { return measure(text); });
     for (const Faira::GraphLook::Label &label : m_frame.labels())
         layoutFor(label.text);

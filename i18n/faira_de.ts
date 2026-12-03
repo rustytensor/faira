@@ -990,6 +990,22 @@
         <translation>Wie --print-theme, gibt dann bei jeder Änderung eine weitere Zeile aus, bis es beendet wird.</translation>
     </message>
     <message>
+        <source>Print the 3D graph of a fixed sample tree in the current look, with a pulse at &lt;position&gt; (0 to 1) of every edge, as one JSON object, then exit.</source>
+        <translation>Gibt den 3D-Graphen eines festen Beispielbaums im aktuellen Aussehen als ein JSON-Objekt aus, mit einem Impuls bei &lt;position&gt; (0 bis 1) jeder Kante, und beendet sich dann.</translation>
+    </message>
+    <message>
+        <source>position</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>With --print-graph-sample: multiply the zoom by &lt;factor&gt;.</source>
+        <translation>Mit --print-graph-sample: den Zoom mit &lt;factor&gt; multiplizieren.</translation>
+    </message>
+    <message>
+        <source>factor</source>
+        <translation>Faktor</translation>
+    </message>
+    <message>
         <source>Folders to open.</source>
         <translation>Zu öffnende Ordner.</translation>
     </message>

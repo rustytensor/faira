@@ -27,8 +27,9 @@ struct File
     // The colour keys the file gives as "#rrggbb" (lower case), from its top level only. Any key
     // may be here; only Palette::Keys are used.
     QHash<QString, QString> colours;
-    // The top-level graph_style value as written (quotes taken off), or empty.
+    // The top-level graph_style and graph_pulses values as written (quotes taken off), or empty.
     QString graphStyle;
+    QString graphPulses;
 };
 
 // Reads a colors.toml. A value is "#rrggbb", '#rrggbb' or a bare #rrggbb, each with an optional

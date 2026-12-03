@@ -72,6 +72,8 @@ class GraphCanvas : public QQuickItem
     // "galaxy" (a starry sky) or "grid" (a floor grid, glowing edges, lit discs); any other
     // value is galaxy.
     Q_PROPERTY(QString graphStyle READ graphStyle WRITE setGraphStyle NOTIFY paletteChanged)
+    // "dots", "trails" or "off": how pulses are drawn; off also stops their timer work.
+    Q_PROPERTY(QString graphPulses READ graphPulses WRITE setGraphPulses NOTIFY paletteChanged)
     // Whether the edges from the folder shown to its top-level items are drawn in edge.
     Q_PROPERTY(bool trunkInEdge READ trunkInEdge WRITE setTrunkInEdge NOTIFY paletteChanged)
     // The labels' monospace font: its family and its size in pixels.
@@ -130,6 +132,10 @@ public:
     double glowAlpha() const { return m_glowAlpha; }
     void setGlowAlpha(double alpha);
     QString graphStyle() const { return Faira::graphStyleName(m_style); }
+    QString graphPulses() const { return Faira::graphPulsesName(m_pulseStyle); }
+    void setGraphPulses(const QString &name);
+    // The pulses travelling now (none while they are off).
+    int pulseCount() const { return int(m_pulses.pulses().size()); }
     void setGraphStyle(const QString &name);
     bool trunkInEdge() const { return m_trunkInEdge; }
     void setTrunkInEdge(bool inEdge);
@@ -228,6 +234,7 @@ private:
     double m_edgeAlpha = Faira::GraphLook::EdgeAlphaDark;
     double m_glowAlpha = Faira::GraphLook::GlowAlphaDark;
     Faira::GraphStyle m_style = Faira::GraphStyle::Galaxy;
+    Faira::GraphPulseStyle m_pulseStyle = Faira::GraphPulseStyle::Dots;
     bool m_trunkInEdge = false;
     QFont m_labelFont;
     QHash<QString, std::shared_ptr<QTextLayout>> m_layouts;

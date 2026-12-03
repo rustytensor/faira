@@ -46,6 +46,10 @@ public:
     // becomes true, the walk ends early and stopped() is true.
     static GraphTree walk(const QString &root, bool showHidden,
                           const std::atomic<bool> *stop = nullptr);
+    // A tree made of the nodes given, not read from disk (a fixed sample): name, path, parent and
+    // isDir are taken as given, each parent coming before its nodes; depth, children (in the
+    // order given), filesBelow and the counts are worked out.
+    static GraphTree fromNodes(const QList<GraphNode> &nodes);
 
     bool isEmpty() const { return m_nodes.isEmpty(); }
     int size() const { return int(m_nodes.size()); }

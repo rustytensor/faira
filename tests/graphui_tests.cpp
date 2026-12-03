@@ -5,7 +5,8 @@
 // this test's own window system (glplatform.cpp), as a machine with no GPU has it. The keys move
 // through the graph and Return opens a folder in the list; the view draws a starry, coloured
 // frame with no warning and labels the node under the mouse; and where 3D cannot start, it says
-// so while every other view goes on working. Its colours follow the theme. Then "Watch it grow"
+// so while every other view goes on working. Its colours follow the theme, and a theme's
+// graph_style = "grid" draws a floor grid instead of stars, live. Then "Watch it grow"
 // from the key and the button, and a frame of 2,600 nodes made in time, with the window
 // never stalling.
 
@@ -19,6 +20,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
 #include <QMutex>
@@ -169,6 +171,7 @@ private slots:
     void graphDrawsFast();
     void graphStaysInsideItsPane();
     void labelsClearTheirNode();
+    void graphGridStyle();
 };
 
 void GraphUiTests::init()
@@ -668,6 +671,95 @@ void GraphUiTests::graphStaysInsideItsPane()
         frame.save(QDir(shots).filePath(u"graph-spill.png"_s));
     QCOMPARE(changed, 0);
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
+}
+
+void GraphUiTests::graphGridStyle()
+{
+    // The person's own colors.toml asks for the grid style, with an edge colour of its own.
+    UiHarness ui;
+    const QString root = ui.root();
+    const char *folders[] = { "src", "docs", "tests", "assets", "tools", "share" };
+    for (const char *folder : folders) {
+        for (int sub = 0; sub < 3; ++sub) {
+            for (int file = 0; file < 5 + 3 * sub; ++file)
+                QVERIFY(ui.makeFile(
+                        u"%1/part%2/f%3.txt"_s.arg(QLatin1String(folder)).arg(sub).arg(file)));
+        }
+    }
+    const QString themeFile = ui.scratch() + u"/config/faira/colors.toml"_s;
+    QVERIFY(QDir().mkpath(QFileInfo(themeFile).absolutePath()));
+    const auto writeTheme = [&themeFile](const QByteArray &extra) {
+        QFile file(themeFile);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            return false;
+        const QByteArray colours = "background = \"#0b0e14\"\nforeground = \"#bfbdb6\"\n"
+                                   "bright_foreground = \"#e6e1cf\"\naccent = \"#e6b450\"\n"
+                                   "cyan = \"#39bae6\"\nmagenta = \"#d2a6ff\"\n"
+                                   "yellow = \"#ffb454\"\n";
+        return file.write(colours + extra) > 0;
+    };
+    QVERIFY(writeTheme("graph_style = \"grid\"\ngraph_edge = \"#00e5ff\"\n"));
+    QVERIFY(ui.start({ root }));
+    QTRY_VERIFY(ui.view(u"list"_s));
+    ui.press(Qt::Key_4, Qt::ControlModifier);
+    QTRY_VERIFY(ui.view(u"graph"_s));
+    QTRY_VERIFY(ui.browser().graph()->count() > 100);
+    QTRY_VERIFY(canvasOf(ui));
+    GraphCanvas *canvas = canvasOf(ui);
+    QObject *theme = themeOf(ui);
+    QVERIFY(theme);
+
+    // The theme says grid, the canvas draws grid: a floor and no stars, edges at the grid's alpha
+    // in the theme's edge colour.
+    QCOMPARE(theme->property("graphStyle").toString(), u"grid"_s);
+    QCOMPARE(canvas->graphStyle(), u"grid"_s);
+    QCOMPARE(canvas->edge(), QColor(u"#00e5ff"_s));
+    // graph_edge given: the edges to the top-level folders are drawn in it.
+    QCOMPARE(canvas->trunkInEdge(), true);
+    QCOMPARE(canvas->floor(), theme->property("graphFloor").value<QColor>());
+    QCOMPARE(theme->property("graphTrunkInEdge").toBool(), true);
+    QCOMPARE(canvas->edgeAlpha(), Faira::GraphLook::GridEdgeAlpha);
+    QQmlEngine *engine = qmlEngine(ui.window());
+    QVERIFY(engine);
+    auto *appearance = engine->singletonInstance<Appearance *>("Faira", "Appearance");
+    QVERIFY(appearance);
+    QCOMPARE(canvas->palette(), appearance->graphPalette());
+    QTRY_VERIFY(canvas->frame().drawnGridLines() > 0);
+    QCOMPARE(canvas->frame().drawnStars(), 0);
+    QTest::qWait(400); // a few frames
+
+    const QImage frame = grabGraph(ui);
+    QVERIFY(!frame.isNull());
+    if (const QString shots = qEnvironmentVariable("FAIRA_SHOTS"); !shots.isEmpty())
+        frame.save(QDir(shots).filePath(u"graph-grid.png"_s));
+    const int colours = distinctColours(frame);
+    QVERIFY2(colours >= 8, qPrintable(QString::number(colours)));
+
+    // Zoomed in, the floor still fills the view under the tree.
+    for (int notch = 0; notch < 4; ++notch) {
+        const QPointF middle =
+                canvas->mapToScene(QPointF(canvas->width() / 2, canvas->height() / 2));
+        QWheelEvent wheel(middle, ui.window()->mapToGlobal(middle), QPoint(), QPoint(0, 120),
+                          Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QGuiApplication::sendEvent(ui.window(), &wheel);
+    }
+    QTRY_VERIFY(canvas->zoom() > 1.8);
+    QTest::qWait(600);
+    QVERIFY(canvas->frame().drawnGridLines() > 20);
+    if (const QString shots = qEnvironmentVariable("FAIRA_SHOTS"); !shots.isEmpty())
+        grabGraph(ui).save(QDir(shots).filePath(u"graph-grid-zoom.png"_s));
+
+    // Taking the key out brings the stars back, live.
+    QVERIFY(writeTheme(QByteArray()));
+    QTRY_COMPARE(canvas->graphStyle(), u"galaxy"_s);
+    QTRY_VERIFY(canvas->frame().drawnStars() > 0);
+    QCOMPARE(canvas->frame().drawnGridLines(), 0);
+    QCOMPARE(canvas->trunkInEdge(), false);
+    QCOMPARE(canvas->edgeAlpha(), Faira::GraphLook::EdgeAlphaDark);
+
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
+    QMutexLocker locker(&messagesLock);
+    QVERIFY2(warningsSeen.isEmpty(), qPrintable(warningsSeen.join(u'\n')));
 }
 
 int main(int argc, char **argv)

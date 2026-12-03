@@ -25,7 +25,7 @@
 
 class QTextLayout;
 
-// The graph view's drawing: a starry sky, the tree's edges, the nodes coloured by top-level folder
+// The graph view's drawing: a starry sky (or, in the grid style, a floor grid), the tree's edges, the nodes coloured by top-level folder
 // along a ramp of the theme's colours in three depth bands, pulses running along the edges, labels
 // when zoomed in, and "Watch it grow". Everything it shows is worked out in faira-graph
 // (GraphFrame and the classes it draws from); this item keeps the time, takes the mouse, and
@@ -64,10 +64,16 @@ class GraphCanvas : public QQuickItem
     Q_PROPERTY(QColor labelColor READ labelColor WRITE setLabelColor NOTIFY paletteChanged)
     Q_PROPERTY(QColor labelDimColor READ labelDimColor WRITE setLabelDimColor NOTIFY paletteChanged)
     Q_PROPERTY(QColor selection READ selection WRITE setSelection NOTIFY paletteChanged)
+    Q_PROPERTY(QColor floor READ floor WRITE setFloor NOTIFY paletteChanged)
     // How strongly the edges are drawn, 0..1.
     Q_PROPERTY(double edgeAlpha READ edgeAlpha WRITE setEdgeAlpha NOTIFY paletteChanged)
     // How strongly the glow under each pulse is drawn, 0..1.
     Q_PROPERTY(double glowAlpha READ glowAlpha WRITE setGlowAlpha NOTIFY paletteChanged)
+    // "galaxy" (a starry sky) or "grid" (a floor grid, glowing edges, lit discs); any other
+    // value is galaxy.
+    Q_PROPERTY(QString graphStyle READ graphStyle WRITE setGraphStyle NOTIFY paletteChanged)
+    // Whether the edges from the folder shown to its top-level items are drawn in edge.
+    Q_PROPERTY(bool trunkInEdge READ trunkInEdge WRITE setTrunkInEdge NOTIFY paletteChanged)
     // The labels' monospace font: its family and its size in pixels.
     Q_PROPERTY(QString labelFamily READ labelFamily WRITE setLabelFamily NOTIFY labelFontChanged)
     Q_PROPERTY(
@@ -117,10 +123,16 @@ public:
     void setLabelDimColor(const QColor &colour) { setColour(m_labelDimColor, colour); }
     QColor selection() const { return m_selection; }
     void setSelection(const QColor &colour) { setColour(m_selection, colour); }
+    QColor floor() const { return m_floor; }
+    void setFloor(const QColor &colour) { setColour(m_floor, colour); }
     double edgeAlpha() const { return m_edgeAlpha; }
     void setEdgeAlpha(double alpha);
     double glowAlpha() const { return m_glowAlpha; }
     void setGlowAlpha(double alpha);
+    QString graphStyle() const { return Faira::graphStyleName(m_style); }
+    void setGraphStyle(const QString &name);
+    bool trunkInEdge() const { return m_trunkInEdge; }
+    void setTrunkInEdge(bool inEdge);
     QString labelFamily() const { return m_labelFont.family(); }
     void setLabelFamily(const QString &family);
     int labelPixelSize() const { return m_labelFont.pixelSize(); }
@@ -212,8 +224,11 @@ private:
     QColor m_labelColor;
     QColor m_labelDimColor;
     QColor m_selection;
+    QColor m_floor;
     double m_edgeAlpha = Faira::GraphLook::EdgeAlphaDark;
     double m_glowAlpha = Faira::GraphLook::GlowAlphaDark;
+    Faira::GraphStyle m_style = Faira::GraphStyle::Galaxy;
+    bool m_trunkInEdge = false;
     QFont m_labelFont;
     QHash<QString, std::shared_ptr<QTextLayout>> m_layouts;
 };

@@ -47,6 +47,16 @@ QByteArray ThemeReport::json(const Appearance &appearance)
     using namespace Faira::GraphLook;
     const Faira::GraphPalette palette = appearance.graphPalette();
     QJsonObject graph;
+    graph.insert(QLatin1String("style"), Faira::graphStyleName(palette.style));
+    graph.insert(QLatin1String("stars"), palette.stars());
+    graph.insert(QLatin1String("grid"), palette.grid());
+    graph.insert(QLatin1String("background"), palette.background.name());
+    // Pulses and the flash of a node, in graph_glow when the theme gives it.
+    graph.insert(QLatin1String("glow"), palette.pulse.name());
+    // The grid's floor: how strongly its nearest lines are drawn (0 without a floor) and the
+    // colour they show over the background.
+    graph.insert(QLatin1String("floor_alpha"), palette.floorAlpha());
+    graph.insert(QLatin1String("floor_near"), palette.floorNear().name());
     graph.insert(QLatin1String("ramp"),
                  QJsonArray{ palette.rampStart.name(), palette.rampMiddle.name(),
                              palette.rampEnd.name() });

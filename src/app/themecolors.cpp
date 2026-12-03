@@ -105,6 +105,10 @@ File parse(const QByteArray &bytes)
                                                                           : Palette::Mode::Dark;
             return;
         }
+        if (key == u"graph_style") {
+            file.graphStyle = value;
+            return;
+        }
         if (isHexColour(value))
             file.colours.insert(key, value.toLower());
     });

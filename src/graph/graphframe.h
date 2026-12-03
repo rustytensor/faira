@@ -38,7 +38,7 @@ struct GraphVertex
 };
 
 // One frame of the graph as flat triangles, in the colours of its palette: the sky (three layers
-// of stars and the shooting stars), the tree's edges, the nodes (far band first, one batch per
+// of stars and the shooting stars; in the grid style a floor grid instead), the tree's edges, the nodes (far band first, one batch per
 // colour and band), a ring round the selected node, and the pulses (a soft glow
 // under a bright dot). Every shape is a fan or a strip with a one-pixel soft edge, so it is
 // smooth without multisampling. Also the labels to write and where each node landed, for the
@@ -101,6 +101,8 @@ public:
     int drawnEdges() const { return m_drawnEdges; }
     int drawnPulses() const { return m_drawnPulses; }
     int drawnStars() const { return m_drawnStars; }
+    // Pieces of the floor grid drawn in the last frame (grid style only).
+    int drawnGridLines() const { return m_drawnGrid; }
 
     // Whether a node was drawn in the last frame.
     bool drawn(int node) const
@@ -121,9 +123,15 @@ public:
     void ring(double x, double y, double inner, double outer, const GraphRgb &colour, double alpha);
     void line(double ax, double ay, double bx, double by, double width, const GraphRgb &colour,
               double alphaA, double alphaB);
+    // A node in the grid style: a rim in colour round a darker core, and a faint halo when it is
+    // large enough; a plain disc when it is too small for a rim.
+    void litDisc(double x, double y, double r, const GraphRgb &colour, double alpha);
     void clear();
 
 private:
+    // The grid style's floor: lines on a plane under the tree, turned and seen in perspective
+    // like it, in the palette's floor colour, fading out with distance.
+    void floor(const View &view, const GraphLook::Frame &frame);
     quint32 vertex(double x, double y, const GraphRgb &colour, double alpha);
     void triangle(quint32 a, quint32 b, quint32 c);
 
@@ -145,6 +153,7 @@ private:
     int m_drawnEdges = 0;
     int m_drawnPulses = 0;
     int m_drawnStars = 0;
+    int m_drawnGrid = 0;
 };
 
 } // namespace Faira

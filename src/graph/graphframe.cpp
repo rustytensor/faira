@@ -178,6 +178,74 @@ void GraphFrame::line(double ax, double ay, double bx, double by, double width,
     triangle(first + 1, first + 5, first + 4);
 }
 
+void GraphFrame::litDisc(double x, double y, double r, const GraphRgb &colour, double alpha)
+{
+    using namespace GraphLook;
+    // Too small for a rim to show: one disc of the bright colour.
+    if (r < GridRimFrom) {
+        disc(x, y, r, colour, alpha);
+        return;
+    }
+    if (r >= GridGlowFrom)
+        disc(x, y, r * GridGlowScale, colour, GridGlowAlpha * alpha);
+    const double core = r * GridCoreShare;
+    disc(x, y, core + Feather, mix(colour, m_palette.background, GridCoreDim), alpha);
+    ring(x, y, core, r, colour, alpha);
+}
+
+void GraphFrame::floor(const View &view, const GraphLook::Frame &frame)
+{
+    using namespace GraphLook;
+    // Lines along x and along z, each in pieces, at GridFloorAlpha where they are nearest and
+    // fading with depth (by their perspective factor) and toward the plane's round rim, so the
+    // square's corners never show. A piece reaching too close to the camera, where the
+    // perspective is held and no longer true, is left out; so is one wholly off the view.
+    const int half = int(std::lround(GridExtent / GridStep));
+    const double tilt = view.rotX + GridTilt;
+    const double nearestP = CameraDistance / (2 * NearestDepth);
+    const auto fadeAt = [](double u, double w, const Projected &at) {
+        const double rim = std::clamp((GridExtent - std::hypot(u, w)) / GridFloorRim, 0.0, 1.0);
+        const double depth = std::clamp(
+                (at.p - GridFloorGoneAt) / (GridFloorFullAt - GridFloorGoneAt), 0.0, 1.0);
+        return GridFloorAlpha * rim * depth;
+    };
+    const auto off = [&view](const Projected &a, const Projected &b) {
+        return (a.x < 0 && b.x < 0) || (a.y < 0 && b.y < 0)
+                || (a.x > view.width && b.x > view.width)
+                || (a.y > view.height && b.y > view.height);
+    };
+    const auto at = [](int axis, double along, double across) {
+        return axis == 0 ? GraphPoint{ along, GridFloorY, across }
+                         : GraphPoint{ across, GridFloorY, along };
+    };
+    for (int axis = 0; axis < 2; ++axis) {
+        for (int k = -half; k <= half; ++k) {
+            const double across = k * GridStep;
+            // Only the part of the line inside the plane's round rim.
+            const double reach =
+                    std::sqrt(std::max(0.0, GridExtent * GridExtent - across * across));
+            if (reach <= 0)
+                continue;
+            const double u0 = -reach;
+            Projected from = project(at(axis, u0, across), view.rotY, tilt, frame);
+            double fadeFrom = fadeAt(u0, across, from);
+            for (int piece = 1; piece <= GridPieces; ++piece) {
+                const double u1 = -reach + 2 * reach * piece / GridPieces;
+                const Projected to = project(at(axis, u1, across), view.rotY, tilt, frame);
+                const double fadeTo = fadeAt(u1, across, to);
+                if ((fadeFrom > 0 || fadeTo > 0) && from.p < nearestP && to.p < nearestP
+                    && !off(from, to)) {
+                    line(from.x, from.y, to.x, to.y, GridLineWidth, m_palette.floor, fadeFrom,
+                         fadeTo);
+                    ++m_drawnGrid;
+                }
+                from = to;
+                fadeFrom = fadeTo;
+            }
+        }
+    }
+}
+
 void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphPulses *pulses,
                          const GraphSky *sky, const GrowthReplay *growth,
                          const std::function<double(const QString &)> &measure)
@@ -185,12 +253,13 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
     using namespace GraphLook;
     clear();
     m_labels.clear();
-    m_drawn = m_drawnEdges = m_drawnPulses = m_drawnStars = 0;
+    m_drawn = m_drawnEdges = m_drawnPulses = m_drawnStars = m_drawnGrid = 0;
     const int n = int(m_points.size());
     const Frame frame = frameFor(view.width, view.height, view.zoom);
 
     // The sky: three layers, far first, each shifted by the turn and twinkling in its groups.
-    if (sky && sky->tile() > 1) {
+    // The grid style has none: its floor is drawn instead.
+    if (m_palette.stars() && sky && sky->tile() > 1) {
         for (int layer = 0; layer < GraphSky::LayerCount; ++layer) {
             const QList<GraphSky::Star> &stars = sky->stars(layer);
             const double base = GraphSky::layerAlpha(layer);
@@ -219,6 +288,9 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
         }
     }
 
+    if (m_palette.grid())
+        floor(view, frame);
+
     // Where every node lands, how large, and whether "Watch it grow" has reached it.
     m_projected.resize(n);
     m_radii.assign(size_t(n), 0.0);
@@ -234,19 +306,32 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
 
     // The tree's edges, thin and half see-through, under the nodes: each in the colour of the
     // branch it leads into (its node's group), so every top-level folder shows as an arm of its own
-    // colour; an edge of group 0 in the palette's edge colour.
-    for (const auto &edge : std::as_const(m_edges)) {
-        const int a = edge.first;
-        const int b = edge.second;
-        if (a < 0 || b < 0 || a >= n || b >= n || !m_shown[size_t(a)] || !m_shown[size_t(b)])
-            continue;
-        const Projected &pa = m_projected.at(a);
-        const Projected &pb = m_projected.at(b);
-        const int group = a < m_groups.size() ? m_groups.at(a) : 0; // a is the child
-        line(pa.x, pa.y, pb.x, pb.y, EdgeWidth,
-             group > 0 ? groupColour(m_palette, group) : m_palette.edge, m_palette.edgeAlpha,
-             m_palette.edgeAlpha);
-        ++m_drawnEdges;
+    // colour; an edge of group 0 in the palette's edge colour, and so are the edges from the
+    // folder walked (node 0) to its top-level items when the theme asks. In the grid style each edge is
+    // stronger and lies on a soft glow of its own colour; the glows go first, so no glow covers a
+    // line.
+    const bool grid = m_palette.grid();
+    for (int pass = grid ? 0 : 1; pass < 2; ++pass) {
+        for (const auto &edge : std::as_const(m_edges)) {
+            const int a = edge.first;
+            const int b = edge.second;
+            if (a < 0 || b < 0 || a >= n || b >= n || !m_shown[size_t(a)] || !m_shown[size_t(b)])
+                continue;
+            const Projected &pa = m_projected.at(a);
+            const Projected &pb = m_projected.at(b);
+            const int group = a < m_groups.size() ? m_groups.at(a) : 0; // a is the child
+            const bool trunk = m_palette.trunkInEdge && b == 0;
+            const GraphRgb colour =
+                    group > 0 && !trunk ? groupColour(m_palette, group) : m_palette.edge;
+            if (pass == 0) {
+                line(pa.x, pa.y, pb.x, pb.y, GridEdgeGlowWidth, colour, GridEdgeGlowAlpha,
+                     GridEdgeGlowAlpha);
+                continue;
+            }
+            line(pa.x, pa.y, pb.x, pb.y, EdgeWidth, colour, m_palette.edgeAlpha,
+                 m_palette.edgeAlpha);
+            ++m_drawnEdges;
+        }
     }
 
     // The nodes: far band first, one batch per colour in each band. A flash makes a node larger
@@ -259,12 +344,13 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
         for (int i : batch.nodes) {
             const double lit = flash ? flash->at(i) : 0.0;
             const Projected &p = m_projected.at(i);
-            if (lit > 0)
-                disc(p.x, p.y, m_radii[size_t(i)],
-                     mix(colour, m_palette.pulse, std::min(1.0, lit) * 0.5),
-                     std::min(1.0, alpha + lit * 0.6));
+            const GraphRgb shade =
+                    lit > 0 ? mix(colour, m_palette.pulse, std::min(1.0, lit) * 0.5) : colour;
+            const double strength = lit > 0 ? std::min(1.0, alpha + lit * 0.6) : alpha;
+            if (grid)
+                litDisc(p.x, p.y, m_radii[size_t(i)], shade, strength);
             else
-                disc(p.x, p.y, m_radii[size_t(i)], colour, alpha);
+                disc(p.x, p.y, m_radii[size_t(i)], shade, strength);
             ++m_drawn;
         }
     }

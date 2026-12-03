@@ -12,6 +12,7 @@
 #include <QHash>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -24,7 +25,8 @@
 //   $XDG_STATE_HOME/omarchy/current/theme/colors.toml the current Omarchy theme (source "omarchy")
 // and otherwise from the built-in palette (source "builtin"), dark or light as the desktop
 // prefers (the settings portal's color-scheme). A colour a file does not give comes from the
-// built-in palette of the file's mode.
+// built-in palette of the file's mode. The same file may style the 3D graph with its own keys
+// (GraphKeys and graph_style); without them the graph is made from the theme's colours.
 //
 // The radius is Hyprland's window rounding (HyprlandRounding). The text size follows Omarchy's
 // [font] base-size, from $XDG_CONFIG_HOME/omarchy/shell.toml or else the theme's shell.toml;
@@ -56,14 +58,18 @@ class Appearance : public QObject
     Q_PROPERTY(int fontNormal READ fontNormal NOTIFY changed)
     // The icon theme the Omarchy theme names, or empty.
     Q_PROPERTY(QString iconTheme READ iconTheme NOTIFY changed)
-    // The 3D graph's colours (GraphLook::paletteFor() of the colours and mode) by name:
-    // background, rampStart, rampMiddle, rampEnd, edge, pulse, star, labelBright, labelDim and
-    // selection as "#rrggbb", and edgeAlpha and glowAlpha as numbers.
+    // The 3D graph's colours (GraphLook::paletteFor() of the colours, the mode and the theme's
+    // graph keys) by name: background, rampStart, rampMiddle, rampEnd, edge, pulse, star,
+    // labelBright, labelDim, selection and floor as "#rrggbb", edgeAlpha and glowAlpha as numbers, and
+    // style as "galaxy" or "grid", and trunkInEdge (whether the edges to the top-level items are
+    // drawn in edge) as a bool.
     Q_PROPERTY(QVariantMap graph READ graph NOTIFY changed)
 
 public:
     // Omarchy's default text size, the one Faira's sizes are drawn for.
     static constexpr double DesignBaseSize = 12;
+    // The colour keys a colors.toml may give for the 3D graph alone.
+    static const QStringList &graphKeys();
 
     explicit Appearance(QObject *parent = nullptr);
 
@@ -125,6 +131,9 @@ private:
     QString m_path;
     Palette::Mode m_mode = Palette::Mode::Dark;
     QHash<QString, QString> m_colours;
+    // The graph keys the file gives, each "#rrggbb", and its graph_style as written.
+    QHash<QString, QString> m_graphColours;
+    QString m_graphStyle;
     double m_baseSize = DesignBaseSize;
     QString m_iconTheme;
 

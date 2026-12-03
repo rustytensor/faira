@@ -3,7 +3,8 @@
 
 // The theme Faira follows, without a window: reading colors.toml and shell.toml, the built-in
 // palette, which file wins, following edits, switches and files that come and go, Hyprland's
-// rounding through a stand-in hyprctl and event socket, and the JSON of --print-theme.
+// rounding through a stand-in hyprctl and event socket, and the JSON of --print-theme, with the
+// graph keys (graph_style and the graph's own colours) a theme may add.
 
 #include "appearance.h"
 #include "hyprlandrounding.h"
@@ -11,6 +12,7 @@
 #include "themecolors.h"
 #include "themereport.h"
 
+#include <QColor>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -116,6 +118,7 @@ private slots:
     void hyprlandUnusable();
 
     void reportJson();
+    void graphKeys();
 };
 
 void ThemeTests::initTestCase()
@@ -522,10 +525,34 @@ void ThemeTests::reportJson()
     // The 3D graph's look: the palette the graph library makes of these colours, and its numbers.
     const QJsonObject graph = object.value(u"graph"_s).toObject();
     QCOMPARE(graph.keys(),
-             (QStringList{ u"band_alpha"_s, u"edge"_s, u"edge_alpha"_s, u"edge_width"_s,
-                           u"glow_alpha"_s, u"label_bright"_s, u"label_dim"_s, u"label_halo"_s,
-                           u"label_halo_alpha"_s, u"label_halo_width"_s, u"ramp"_s, u"selection"_s,
-                           u"selection_width"_s, u"star"_s, u"view_share"_s }));
+             (QStringList{ u"background"_s,
+                           u"band_alpha"_s,
+                           u"edge"_s,
+                           u"edge_alpha"_s,
+                           u"edge_width"_s,
+                           u"floor_alpha"_s,
+                           u"floor_near"_s,
+                           u"glow"_s,
+                           u"glow_alpha"_s,
+                           u"grid"_s,
+                           u"label_bright"_s,
+                           u"label_dim"_s,
+                           u"label_halo"_s,
+                           u"label_halo_alpha"_s,
+                           u"label_halo_width"_s,
+                           u"ramp"_s,
+                           u"selection"_s,
+                           u"selection_width"_s,
+                           u"star"_s,
+                           u"stars"_s,
+                           u"style"_s,
+                           u"view_share"_s }));
+    // No graph keys in the theme: the galaxy, on the theme's background.
+    QCOMPARE(graph.value(u"style"_s).toString(), u"galaxy"_s);
+    QCOMPARE(graph.value(u"stars"_s).toBool(), true);
+    QCOMPARE(graph.value(u"grid"_s).toBool(), false);
+    QCOMPARE(graph.value(u"background"_s).toString(), u"#1a1b26"_s);
+    QCOMPARE(graph.value(u"floor_alpha"_s).toDouble(), 0.0); // no floor in the galaxy
     const Faira::GraphPalette palette = builtin.graphPalette();
     QCOMPARE(graph.value(u"ramp"_s).toArray(),
              (QJsonArray{ palette.rampStart.name(), palette.rampMiddle.name(),
@@ -540,6 +567,7 @@ void ThemeTests::reportJson()
     QCOMPARE(graph.value(u"label_halo_alpha"_s).toDouble(), 0.6);
     QCOMPARE(graph.value(u"label_halo_width"_s).toDouble(), 2.0);
     QCOMPARE(graph.value(u"glow_alpha"_s).toDouble(), 0.18);
+    QCOMPARE(graph.value(u"glow"_s).toString(), palette.pulse.name());
     QCOMPARE(graph.value(u"star"_s).toString(), u"#c0caf5"_s);
     QCOMPARE(graph.value(u"selection"_s).toString(), u"#7aa2f7"_s);
     QCOMPARE(graph.value(u"selection_width"_s).toDouble(), 2.0);
@@ -556,6 +584,92 @@ void ThemeTests::reportJson()
     QCOMPARE(object.value(u"graph"_s).toObject().value(u"glow_alpha"_s).toDouble(), 0.10);
     QCOMPARE(object.value(u"graph"_s).toObject().value(u"star"_s).toString(),
              omarchy.graphPalette().star.name());
+}
+
+void ThemeTests::graphKeys()
+{
+    // graph_style is read like any value, in any form; the graph's colours like any colour.
+    ThemeColors::File file = ThemeColors::parse("graph_style = \"grid\"\ngraph_edge = #00E5FF # x\n"
+                                                "graph_glow = '#ff9f1c'\n");
+    QCOMPARE(file.graphStyle, u"grid"_s);
+    QCOMPARE(file.colours.value(u"graph_edge"_s), u"#00e5ff"_s);
+    QCOMPARE(file.colours.value(u"graph_glow"_s), u"#ff9f1c"_s);
+    QCOMPARE(ThemeColors::parse("graph_style = grid # bare\n").graphStyle, u"grid"_s);
+    // Only the top level counts.
+    QCOMPARE(ThemeColors::parse("[graph]\ngraph_style = \"grid\"\n").graphStyle, QString());
+
+    Home home;
+    QVERIFY(writeFile(home.omarchyColours(),
+                      tokyo
+                              + "graph_style = \"grid\"\ngraph_background = \"#000814\"\n"
+                                "graph_edge = \"#00e5ff\"\ngraph_glow = \"#ff9f1c\"\n"
+                                "graph_label = \"#e6ffff\"\ngraph_ramp_start = \"#00e5ff\"\n"
+                                "graph_ramp_end = \"#101010\"\n"));
+    Appearance appearance;
+    Faira::GraphPalette palette = appearance.graphPalette();
+    QCOMPARE(palette.style, Faira::GraphStyle::Grid);
+    QCOMPARE(palette.background.name(), u"#000814"_s);
+    QCOMPARE(palette.edge.name(), u"#00e5ff"_s);
+    QCOMPARE(palette.pulse.name(), u"#ff9f1c"_s);
+    QCOMPARE(palette.labelBright.name(), u"#e6ffff"_s);
+    QCOMPARE(palette.rampStart.name(), u"#00e5ff"_s);
+    QVERIFY(Faira::GraphLook::contrast(palette.rampEnd, palette.background)
+            >= Faira::GraphLook::RampContrast);
+    // The window's own colours are the theme's: the graph keys are the graph's alone.
+    QCOMPARE(appearance.colour(u"background"_s), u"#1a1b26"_s);
+    QCOMPARE(appearance.graph().value(u"style"_s).toString(), u"grid"_s);
+    QCOMPARE(appearance.graph().value(u"trunkInEdge"_s).toBool(), true);
+
+    QJsonObject graph = QJsonDocument::fromJson(ThemeReport::json(appearance))
+                                .object()
+                                .value(u"graph"_s)
+                                .toObject();
+    QCOMPARE(graph.value(u"style"_s).toString(), u"grid"_s);
+    QCOMPARE(graph.value(u"stars"_s).toBool(), false);
+    QCOMPARE(graph.value(u"grid"_s).toBool(), true);
+    QCOMPARE(graph.value(u"edge_alpha"_s).toDouble(), Faira::GraphLook::GridEdgeAlpha);
+    QCOMPARE(graph.value(u"background"_s).toString(), u"#000814"_s);
+    QCOMPARE(graph.value(u"glow"_s).toString(), u"#ff9f1c"_s);
+    QCOMPARE(graph.value(u"label_bright"_s).toString(), u"#e6ffff"_s);
+    QCOMPARE(graph.value(u"label_halo"_s).toString(), u"#000814"_s);
+    // The floor: its near lines at 0.4, in a colour that stands out at 1.8 : 1.
+    QCOMPARE(graph.value(u"floor_alpha"_s).toDouble(), Faira::GraphLook::GridFloorAlpha);
+    QCOMPARE(graph.value(u"floor_near"_s).toString(), palette.floorNear().name());
+    QVERIFY(Faira::GraphLook::contrast(palette.floorNear(), palette.background)
+            >= Faira::GraphLook::GridFloorContrast);
+
+    // Taking graph_style away, live, is the galaxy again; an unknown style is too; invalid colours
+    // are ignored as if absent.
+    QSignalSpy changed(&appearance, &Appearance::changed);
+    QVERIFY(writeFile(home.omarchyColours(),
+                      tokyo
+                              + "graph_style = \"neon\"\ngraph_edge = \"rgba(0,255,255,1)\"\n"
+                                "graph_background = \"cyan\"\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphPalette().style, Faira::GraphStyle::Galaxy, liveMs);
+    QVERIFY(changed.count() >= 1);
+    palette = appearance.graphPalette();
+    QCOMPARE(palette.background.name(), u"#1a1b26"_s);
+    QCOMPARE(palette.edgeAlpha, Faira::GraphLook::EdgeAlphaDark);
+    QVERIFY(!palette.trunkInEdge); // the unreadable graph_edge is as if absent
+    const auto rgbOf = [](const QString &name) {
+        const QColor c(name);
+        return Faira::GraphRgb{ c.red(), c.green(), c.blue() };
+    };
+    QCOMPARE(palette.edge,
+             Faira::GraphLook::mix(palette.background, rgbOf(appearance.colour(u"foreground"_s)),
+                                   0.4));
+
+    // The person's own file may switch the grid on too, and a change to a graph key alone is
+    // told like any other.
+    QVERIFY(writeFile(home.userColours(), latte + "graph_style = \"grid\"\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.source(), u"user"_s, liveMs);
+    QCOMPARE(appearance.graphPalette().style, Faira::GraphStyle::Grid);
+    QCOMPARE(appearance.mode(), u"light"_s);
+    changed.clear();
+    QVERIFY(writeFile(home.userColours(),
+                      latte + "graph_style = \"grid\"\ngraph_glow = \"#123456\"\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(appearance.graphPalette().pulse.name(), u"#123456"_s, liveMs);
+    QVERIFY(changed.count() >= 1);
 }
 
 QTEST_MAIN(ThemeTests)

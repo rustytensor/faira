@@ -5,7 +5,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 
-// The graph: a starry sky, the tree's faint edges, the nodes coloured by top-level folder along a
+// The graph: a starry sky (or a floor grid, in the theme's grid style), the tree's faint edges, the nodes coloured by top-level folder along a
 // ramp of the theme's colours, pulses along the edges. Dragging turns it (and it keeps turning a
 // little after), the wheel zooms, names show when zoomed in, and when nothing has moved for a
 // while it turns slowly by itself. The node under the mouse, or else the one the keys are on, has
@@ -45,6 +45,9 @@ Item {
         selection: Theme.graphSelection
         edgeAlpha: Theme.graphEdgeAlpha
         glowAlpha: Theme.graphGlowAlpha
+        graphStyle: Theme.graphStyle
+        trunkInEdge: Theme.graphTrunkInEdge
+        floor: Theme.graphFloor
         labelFamily: Theme.monoFamily
         labelPixelSize: Theme.fontSmall
         onHovered: node => scene.browser.hoverGraphNode(node)

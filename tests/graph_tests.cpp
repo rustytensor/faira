@@ -5,7 +5,8 @@
 // a large tree, and a layout that is the same every time, keeps nodes apart and is made off the
 // UI thread. Then the graph's look as numbers: projection, the palette's ramp and how a frame uses
 // it, the galaxy layout, node sizes, motion, pulses, the sky, labels and "Watch it grow". Then the
-// twinkle exactly, and labels kept clear of the tooltip.
+// twinkle exactly, and labels kept clear of the tooltip. And a theme's own graph keys, and the grid
+// style they can switch on.
 
 #include "forcelayout.h"
 #include "graphbuilder.h"
@@ -33,6 +34,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <tuple>
 
 #include <unistd.h>
 
@@ -52,6 +54,9 @@ private slots:
     void graphPaletteFollowsTheRamp();
     void groupsSpreadOverTopLevelFolders();
     void graphPaletteFromTheme();
+    void graphThemeKeys();
+    void graphGridStyle();
+    void graphTrunkInEdge();
     void graphGalaxyLayoutIsExact();
     void graphNodesDrawInBands();
     void graphMovesAndZooms();
@@ -620,6 +625,283 @@ void GraphTests::graphPaletteFromTheme()
     grey.magenta = rgb(0x8b8a8a);
     p = paletteFor(grey);
     QCOMPARE(p.rampMiddle, grey.magenta);
+}
+
+void GraphTests::graphThemeKeys()
+{
+    using namespace GraphLook;
+    GraphTheme dark;
+    dark.background = rgb(0x1a1b26);
+    dark.foreground = rgb(0xa9b1d6);
+    dark.brightForeground = rgb(0xc0caf5);
+    dark.accent = rgb(0x7aa2f7);
+    dark.cyan = rgb(0x449dab);
+    dark.magenta = rgb(0xad8ee6);
+    dark.yellow = rgb(0xe0af68);
+    const GraphPalette plain = paletteFor(dark);
+    QCOMPARE(plain.style, GraphStyle::Galaxy);
+    QVERIFY(!plain.trunkInEdge);
+    QVERIFY(plain.stars() && !plain.grid());
+
+    // Colours given are used as given where they read.
+    GraphTheme keyed = dark;
+    keyed.graphBackground = rgb(0x000814);
+    keyed.graphEdge = rgb(0x00e5ff);
+    keyed.graphGlow = rgb(0xff9f1c);
+    keyed.graphLabel = rgb(0xe6ffff);
+    keyed.graphRampStart = rgb(0x00e5ff);
+    keyed.graphRampMiddle = rgb(0xff9f1c);
+    GraphPalette p = paletteFor(keyed);
+    QCOMPARE(p.background, rgb(0x000814));
+    QCOMPARE(p.edge, rgb(0x00e5ff));
+    QVERIFY(p.trunkInEdge);
+    QCOMPARE(p.pulse, rgb(0xff9f1c));
+    QCOMPARE(p.labelBright, rgb(0xe6ffff));
+    QCOMPARE(p.rampStart, rgb(0x00e5ff));
+    QCOMPARE(p.rampMiddle, rgb(0xff9f1c));
+    QCOMPARE(p.rampEnd, dark.yellow); // not given: the theme's
+    // The small labels come from the label colour, mixed into the sky and kept readable.
+    QCOMPARE(p.labelDim,
+             readable(mix(rgb(0x000814), rgb(0xe6ffff), 0.55), rgb(0x000814), rgb(0xe6ffff),
+                      LabelDimContrast));
+    QVERIFY(contrast(p.labelDim, p.background) >= LabelDimContrast);
+    // The rest is made against the graph's own background.
+    QCOMPARE(p.star, dark.brightForeground);
+    QCOMPARE(p.edgeAlpha, EdgeAlphaDark);
+    QCOMPARE(p.selection, dark.accent);
+
+    // A stop or label too dark for the sky is lifted to its floor, not dropped.
+    keyed.graphRampEnd = rgb(0x101010);
+    keyed.graphLabel = rgb(0x202020);
+    p = paletteFor(keyed);
+    QVERIFY(contrast(rgb(0x101010), p.background) < RampContrast);
+    QCOMPARE(p.rampEnd, readable(rgb(0x101010), p.background, dark.foreground, RampContrast));
+    QVERIFY(contrast(p.rampEnd, p.background) >= RampContrast);
+    QVERIFY(contrast(p.labelBright, p.background) >= LabelDimContrast);
+    QVERIFY(contrast(p.labelDim, p.background) >= LabelDimContrast);
+
+    // A light background of the graph's own in a dark theme: the light floors, and the theme's
+    // light text gives way to black so the stops and labels can be pushed to read.
+    GraphTheme paper = dark;
+    paper.graphBackground = rgb(0xf4f4f0);
+    p = paletteFor(paper);
+    QCOMPARE(p.edgeAlpha, EdgeAlphaLight);
+    for (const GraphRgb &stop : { p.rampStart, p.rampMiddle, p.rampEnd })
+        QVERIFY2(contrast(stop, p.background) >= RampContrastLight, qPrintable(stop.name()));
+    QVERIFY(contrast(p.labelBright, p.background) >= LabelDimContrast);
+    QVERIFY(contrast(p.labelDim, p.background) >= LabelDimContrast);
+
+    // A light theme with a dark graph: the dark floors.
+    GraphTheme latte;
+    latte.background = rgb(0xeff1f5);
+    latte.foreground = rgb(0x4c4f69);
+    latte.brightForeground = rgb(0x4c4f69);
+    latte.cyan = rgb(0x179299);
+    latte.magenta = rgb(0xea76cb);
+    latte.yellow = rgb(0xdf8e1d);
+    latte.light = true;
+    latte.graphBackground = rgb(0x0b0b10);
+    p = paletteFor(latte);
+    QCOMPARE(p.edgeAlpha, EdgeAlphaDark);
+    QCOMPARE(p.glowAlpha, GlowAlphaDark);
+    QVERIFY(contrast(p.labelBright, p.background) >= LabelDimContrast);
+    QVERIFY(contrast(p.labelDim, p.background) >= LabelDimContrast);
+}
+
+void GraphTests::graphGridStyle()
+{
+    using namespace GraphLook;
+    QCOMPARE(graphStyleNamed(u"grid"_s), GraphStyle::Grid);
+    QCOMPARE(graphStyleNamed(u"galaxy"_s), GraphStyle::Galaxy);
+    QCOMPARE(graphStyleNamed(u"neon"_s), GraphStyle::Galaxy);
+    QCOMPARE(graphStyleNamed(QString()), GraphStyle::Galaxy);
+    QCOMPARE(graphStyleName(GraphStyle::Grid), u"grid"_s);
+    QCOMPARE(graphStyleName(GraphStyle::Galaxy), u"galaxy"_s);
+
+    // The grid style: no stars, a floor, edges at GridEdgeAlpha on a dark theme and a light one.
+    GraphTheme theme;
+    theme.background = rgb(0x1a1b26);
+    theme.foreground = rgb(0xa9b1d6);
+    theme.brightForeground = rgb(0xc0caf5);
+    theme.cyan = rgb(0x449dab);
+    theme.magenta = rgb(0xad8ee6);
+    theme.yellow = rgb(0xe0af68);
+    theme.style = GraphStyle::Grid;
+    GraphPalette grid = paletteFor(theme);
+    QVERIFY(grid.grid() && !grid.stars());
+    QCOMPARE(grid.edgeAlpha, GridEdgeAlpha);
+    theme.light = true;
+    theme.background = rgb(0xeff1f5);
+    theme.foreground = rgb(0x4c4f69);
+    QCOMPARE(paletteFor(theme).edgeAlpha, GridEdgeAlpha);
+    theme.style = GraphStyle::Galaxy;
+    QCOMPARE(paletteFor(theme).edgeAlpha, EdgeAlphaLight);
+
+    // The floor: its near lines at GridFloorAlpha in the grid, none in the galaxy, and what they
+    // show stands out at GridFloorContrast on a light theme (lifted toward the text colour) as on
+    // a dark one.
+    QCOMPARE(paletteFor(theme).floorAlpha(), 0.0);
+    theme.style = GraphStyle::Grid;
+    GraphPalette lightGrid = paletteFor(theme);
+    QCOMPARE(lightGrid.floorAlpha(), GridFloorAlpha);
+    QCOMPARE(lightGrid.floorNear(), mix(lightGrid.background, lightGrid.floor, GridFloorAlpha));
+    QVERIFY(contrast(mix(lightGrid.background, lightGrid.edge, GridFloorAlpha),
+                     lightGrid.background)
+            < GridFloorContrast);
+    QVERIFY(contrast(lightGrid.floorNear(), lightGrid.background) >= GridFloorContrast);
+    QVERIFY(lightGrid.floor != lightGrid.edge);
+    // A bright edge that already shows is the floor's colour as it is.
+    GraphTheme neon = theme;
+    neon.light = false;
+    neon.background = rgb(0x000814);
+    neon.graphEdge = rgb(0x00e5ff);
+    QCOMPARE(paletteFor(neon).floor, rgb(0x00e5ff));
+    // Even a text colour too close to the sky gives a floor that shows (pushed on to black).
+    GraphTheme faint = theme;
+    faint.foreground = rgb(0xc8cad0);
+    const GraphPalette faintGrid = paletteFor(faint);
+    QVERIFY(contrast(faintGrid.floorNear(), faintGrid.background) >= GridFloorContrast);
+
+    // A frame of two nodes and their edge, with a sky to draw.
+    GraphSky sky;
+    sky.build(800, 600);
+    GraphFrame frame;
+    frame.setGraph({ { 0, 0, 0 }, { 0.5, 0.2, 0 } }, { 255, 1 }, { 0, 3 }, { u"root"_s, u"a"_s },
+                   { { 1, 0 } });
+    GraphFrame::View view;
+    view.width = 800;
+    view.height = 600;
+    GraphPalette galaxy = tokyoNight();
+    frame.setPalette(galaxy);
+    frame.prepare(view, nullptr, nullptr, &sky, nullptr);
+    QVERIFY(frame.drawnStars() > 0);
+    QCOMPARE(frame.drawnGridLines(), 0);
+    QCOMPARE(frame.drawnEdges(), 1);
+
+    grid = tokyoNight();
+    grid.style = GraphStyle::Grid;
+    grid.edgeAlpha = GridEdgeAlpha;
+    frame.setPalette(grid);
+    frame.prepare(view, nullptr, nullptr, &sky, nullptr);
+    QCOMPARE(frame.drawnStars(), 0);
+    QVERIFY(frame.drawnGridLines() > 0);
+    QCOMPARE(frame.drawnEdges(), 1);
+    QCOMPARE(frame.drawnNodes(), 2);
+
+    // The floor's nearest lines are drawn at GridFloorAlpha and never stronger, in the floor
+    // colour; zoomed in far, the floor still fills the view.
+    const auto floorAlphas = [&frame, &grid](const GraphFrame::View &v) {
+        double strongest = 0;
+        int inView = 0;
+        for (const GraphVertex &vertex : frame.vertices()) {
+            if (vertex.a == 0)
+                continue;
+            const double a = vertex.a / 255.0;
+            if (vertex.r != premultiplied(grid.floor.r, a)
+                || vertex.g != premultiplied(grid.floor.g, a)
+                || vertex.b != premultiplied(grid.floor.b, a))
+                continue;
+            strongest = std::max(strongest, a);
+            if (a > 0.1 && vertex.x >= 0 && vertex.x <= v.width && vertex.y >= 0
+                && vertex.y <= v.height)
+                ++inView;
+        }
+        return std::pair{ strongest, inView };
+    };
+    grid.floor = rgb(0x123abc);
+    frame.setPalette(grid);
+    frame.prepare(view, nullptr, nullptr, nullptr, nullptr);
+    auto [strongest, inView] = floorAlphas(view);
+    QVERIFY2(strongest <= GridFloorAlpha + 0.01 && strongest >= GridFloorAlpha - 0.01,
+             qPrintable(describe(strongest)));
+    QVERIFY(inView > 50);
+    GraphFrame::View zoomed = view;
+    zoomed.zoom = 6;
+    frame.prepare(zoomed, nullptr, nullptr, nullptr, nullptr);
+    std::tie(strongest, inView) = floorAlphas(zoomed);
+    QVERIFY2(frame.drawnGridLines() > 8, qPrintable(QString::number(frame.drawnGridLines())));
+    QVERIFY2(strongest > 0.2, qPrintable(describe(strongest)));
+
+    // The edge is two strips: a glow GridEdgeGlowWidth wide in the branch's colour, then the
+    // line itself at GridEdgeAlpha; each strip's spine is its strongest point.
+    const GraphRgb branch = groupColour(grid, 3);
+    int glowSpines = 0, lineSpines = 0;
+    for (const GraphVertex &v : frame.vertices()) {
+        const double spineGlow = GridEdgeGlowAlpha * GridEdgeGlowWidth
+                / (GridEdgeGlowWidth / 2 + GraphFrame::Feather);
+        const double spineLine = GridEdgeAlpha * EdgeWidth / (EdgeWidth / 2 + GraphFrame::Feather);
+        if (v.a == premultiplied(255, spineGlow) && v.r == premultiplied(branch.r, spineGlow))
+            ++glowSpines;
+        if (v.a == premultiplied(255, spineLine) && v.r == premultiplied(branch.r, spineLine))
+            ++lineSpines;
+    }
+    QCOMPARE(glowSpines, 2);
+    QCOMPARE(lineSpines, 2);
+
+    // A lit disc: a faint halo, a darker core and a rim in the node's own colour.
+    const GraphRgb colour = rgb(0x449dab);
+    frame.clear();
+    frame.litDisc(100, 100, 10, colour, 1.0);
+    const GraphRgb core = mix(colour, grid.background, GridCoreDim);
+    bool sawCore = false, sawRim = false, sawHalo = false;
+    for (const GraphVertex &v : frame.vertices()) {
+        if (v.a == 255 && v.r == core.r && v.g == core.g && v.b == core.b)
+            sawCore = true;
+        if (v.a == 255 && v.r == colour.r && v.g == colour.g && v.b == colour.b)
+            sawRim = true;
+        if (v.a == premultiplied(255, GridGlowAlpha) && v.x == 100.0f && v.y == 100.0f)
+            sawHalo = true;
+    }
+    QVERIFY(sawCore && sawRim && sawHalo);
+    QVERIFY(contrast(core, grid.background) < contrast(colour, grid.background));
+    // Too small for a rim: one plain disc.
+    frame.clear();
+    frame.litDisc(100, 100, 1.5, colour, 0.9);
+    const auto small = frame.vertices();
+    frame.clear();
+    frame.disc(100, 100, 1.5, colour, 0.9);
+    QCOMPARE(small.size(), frame.vertices().size());
+}
+
+void GraphTests::graphTrunkInEdge()
+{
+    using namespace GraphLook;
+    // The folder walked (0), a top-level folder (1) and a file in it (2), all of one branch.
+    GraphFrame frame;
+    frame.setGraph({ { 0, 0, 0 }, { 0.5, 0.2, 0 }, { 0.8, -0.3, 0 } }, { 255, 40, 1 }, { 0, 3, 3 },
+                   { u"root"_s, u"a"_s, u"f"_s }, { { 1, 0 }, { 2, 1 } });
+    GraphFrame::View view;
+    view.width = 800;
+    view.height = 600;
+    GraphPalette palette = tokyoNight();
+    const GraphRgb branch = groupColour(palette, 3);
+    QVERIFY(branch != palette.edge);
+    const double spine = palette.edgeAlpha * EdgeWidth / (EdgeWidth / 2 + GraphFrame::Feather);
+    // How many edge spines (two per edge) are drawn in a colour.
+    const auto spinesIn = [&frame, spine](const GraphRgb &colour) {
+        int count = 0;
+        for (const GraphVertex &v : frame.vertices()) {
+            if (v.a == premultiplied(255, spine) && v.r == premultiplied(colour.r, spine)
+                && v.g == premultiplied(colour.g, spine) && v.b == premultiplied(colour.b, spine))
+                ++count;
+        }
+        return count;
+    };
+
+    // Without graph_edge: both edges in the branch's colour, as before.
+    frame.setPalette(palette);
+    frame.prepare(view, nullptr, nullptr, nullptr, nullptr);
+    QCOMPARE(frame.drawnEdges(), 2);
+    QCOMPARE(spinesIn(branch), 4);
+    QCOMPARE(spinesIn(palette.edge), 0);
+
+    // With it: the edge from the folder walked to its top-level item in the edge colour, the one
+    // below in the branch's.
+    palette.trunkInEdge = true;
+    frame.setPalette(palette);
+    frame.prepare(view, nullptr, nullptr, nullptr, nullptr);
+    QCOMPARE(spinesIn(palette.edge), 2);
+    QCOMPARE(spinesIn(branch), 2);
 }
 
 void GraphTests::graphGalaxyLayoutIsExact()

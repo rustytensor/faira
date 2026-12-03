@@ -149,6 +149,23 @@ void GraphCanvas::setGlowAlpha(double alpha)
     paletteSet();
 }
 
+void GraphCanvas::setGraphStyle(const QString &name)
+{
+    const Faira::GraphStyle style = Faira::graphStyleNamed(name);
+    if (style == m_style)
+        return;
+    m_style = style;
+    paletteSet();
+}
+
+void GraphCanvas::setTrunkInEdge(bool inEdge)
+{
+    if (inEdge == m_trunkInEdge)
+        return;
+    m_trunkInEdge = inEdge;
+    paletteSet();
+}
+
 void GraphCanvas::paletteSet()
 {
     m_frame.setPalette(palette());
@@ -170,8 +187,11 @@ Faira::GraphPalette GraphCanvas::palette() const
     palette.labelBright = rgbOf(m_labelColor);
     palette.labelDim = rgbOf(m_labelDimColor);
     palette.selection = rgbOf(m_selection);
+    palette.floor = rgbOf(m_floor);
     palette.edgeAlpha = m_edgeAlpha;
     palette.glowAlpha = m_glowAlpha;
+    palette.style = m_style;
+    palette.trunkInEdge = m_trunkInEdge;
     return palette;
 }
 

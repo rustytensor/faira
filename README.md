@@ -97,6 +97,38 @@ instead, made readable the same way. Labels sit just right of their node, with a
 the background colour so lines behind them do not cross the letters. The selected node has a
 ring in `accent`.
 
+A theme (or your own `colors.toml`) may style the graph with keys of its own. All are optional,
+other apps ignore them, and without them the graph looks as above:
+
+| Key | Meaning |
+| --- | --- |
+| `graph_style` | `"galaxy"` (the default: a starry sky) or `"grid"`; any other value is galaxy |
+| `graph_background` | the graph's background, in place of `background` |
+| `graph_ramp_start`, `graph_ramp_middle`, `graph_ramp_end` | the stops of the folder colour ramp |
+| `graph_edge` | the edges from the open folder to its top-level items, and the grid's floor lines |
+| `graph_glow` | pulses and the flash of a node |
+| `graph_label` | large labels; small ones are made from it |
+
+Colours are read like the others, and a value Faira cannot read is ignored. Ramp stops and labels
+given here are still pushed just far enough to read on the graph's background (3 : 1, 3.5 : 1
+when it is light, 4.5 : 1 for labels), so no theme makes the graph unreadable.
+
+`graph_style = "grid"` draws light lines on a dark floor: no stars, a floor grid under the tree
+that turns with it and fades into the distance (its nearest lines at 40 % of `graph_edge`, made
+lighter or darker where that would not stand out from the background, and filling the view when
+zoomed in), brighter edges that glow in their own colour, and
+nodes as lit discs, a bright rim round a darker core. For example:
+
+```toml
+graph_style = "grid"
+graph_background = "#000814"
+graph_edge = "#00e5ff"
+graph_ramp_start = "#00e5ff"
+graph_ramp_middle = "#ff2a6d"
+graph_ramp_end = "#ff9f1c"
+graph_label = "#e6ffff"
+```
+
 Everything follows changes as they happen, without a restart: an edit, an Omarchy theme switch, a
 theme of your own made or removed, Omarchy installed later.
 
@@ -108,9 +140,11 @@ theme of your own made or removed, Omarchy installed later.
   desktop's.
 
 `faira --print-theme` prints what Faira found as one JSON object (source, path, mode, the 18
-colours, radius, rounding source, normal text size, icon theme, and under `graph` the colours,
-alphas and widths the 3D graph draws with) and exits; `faira --watch-theme`
-prints it, then one more line each time any of it changes. Neither needs a display.
+colours, radius, rounding source, normal text size, icon theme, and under `graph` the style,
+whether it has stars or a grid, the floor's alpha and the colour its nearest lines show, and the
+colours, alphas and widths the 3D graph draws with, the theme's graph keys applied) and exits;
+`faira --watch-theme` prints it, then one more line each time any of it changes. Neither needs a
+display.
 
 ## Services
 

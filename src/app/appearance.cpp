@@ -16,6 +16,7 @@
 #include <QIcon>
 
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace {
@@ -128,6 +129,17 @@ Appearance::Appearance(QObject *parent)
     reload();
 }
 
+const QStringList &Appearance::graphKeys()
+{
+    static const QStringList keys{
+        QStringLiteral("graph_background"),  QStringLiteral("graph_ramp_start"),
+        QStringLiteral("graph_ramp_middle"), QStringLiteral("graph_ramp_end"),
+        QStringLiteral("graph_edge"),        QStringLiteral("graph_glow"),
+        QStringLiteral("graph_label"),
+    };
+    return keys;
+}
+
 QVariantMap Appearance::colors() const
 {
     QVariantMap map;
@@ -138,11 +150,17 @@ QVariantMap Appearance::colors() const
 
 Faira::GraphPalette Appearance::graphPalette() const
 {
-    const auto rgb = [this](const char *key) {
-        const QString name = colour(QLatin1String(key));
-        // The colours are always "#rrggbb" (ThemeColors and Palette make sure of it).
+    // The colours are always "#rrggbb" (ThemeColors and Palette make sure of it).
+    const auto rgbOf = [](const QString &name) {
         const auto channel = [&name](int at) { return name.mid(at, 2).toInt(nullptr, 16); };
         return Faira::GraphRgb{ channel(1), channel(3), channel(5) };
+    };
+    const auto rgb = [this, &rgbOf](const char *key) { return rgbOf(colour(QLatin1String(key))); };
+    const auto given = [this, &rgbOf](const char *key) -> std::optional<Faira::GraphRgb> {
+        const QString name = m_graphColours.value(QLatin1String(key));
+        if (name.isEmpty())
+            return std::nullopt;
+        return rgbOf(name);
     };
     Faira::GraphTheme theme;
     theme.background = rgb("background");
@@ -153,6 +171,14 @@ Faira::GraphPalette Appearance::graphPalette() const
     theme.magenta = rgb("magenta");
     theme.yellow = rgb("yellow");
     theme.light = m_mode == Palette::Mode::Light;
+    theme.graphBackground = given("graph_background");
+    theme.graphRampStart = given("graph_ramp_start");
+    theme.graphRampMiddle = given("graph_ramp_middle");
+    theme.graphRampEnd = given("graph_ramp_end");
+    theme.graphEdge = given("graph_edge");
+    theme.graphGlow = given("graph_glow");
+    theme.graphLabel = given("graph_label");
+    theme.style = Faira::graphStyleNamed(m_graphStyle);
     return Faira::GraphLook::paletteFor(theme);
 }
 
@@ -172,6 +198,9 @@ QVariantMap Appearance::graph() const
         { QStringLiteral("labelBright"), palette.labelBright.name() },
         { QStringLiteral("labelDim"), palette.labelDim.name() },
         { QStringLiteral("selection"), palette.selection.name() },
+        { QStringLiteral("style"), Faira::graphStyleName(palette.style) },
+        { QStringLiteral("trunkInEdge"), palette.trunkInEdge },
+        { QStringLiteral("floor"), palette.floor.name() },
     };
 }
 
@@ -247,6 +276,8 @@ void Appearance::reload()
 
     Palette::Mode mode = m_portalMode;
     QHash<QString, QString> colours;
+    QHash<QString, QString> graphColours;
+    QString graphStyle;
     if (path.isEmpty()) {
         for (const QString &key : Palette::keys())
             colours.insert(key, Palette::builtin(mode, key));
@@ -254,6 +285,12 @@ void Appearance::reload()
         const ThemeColors::File file = ThemeColors::parse(readSome(path));
         mode = file.parsed ? file.mode : Palette::Mode::Dark;
         colours = ThemeColors::resolve(file);
+        for (const QString &key : graphKeys()) {
+            const QString value = file.colours.value(key);
+            if (!value.isEmpty())
+                graphColours.insert(key, value);
+        }
+        graphStyle = file.graphStyle;
     }
 
     double base = baseSizeIn(m_userShell);
@@ -268,13 +305,16 @@ void Appearance::reload()
 
     watchAgain();
     if (source == m_source && path == m_path && mode == m_mode && colours == m_colours
-        && base == m_baseSize && icons == m_iconTheme)
+        && graphColours == m_graphColours && graphStyle == m_graphStyle && base == m_baseSize
+        && icons == m_iconTheme)
         return;
     const bool iconsChanged = icons != m_iconTheme;
     m_source = source;
     m_path = path;
     m_mode = mode;
     m_colours = colours;
+    m_graphColours = graphColours;
+    m_graphStyle = graphStyle;
     m_baseSize = base;
     m_iconTheme = icons;
     if (iconsChanged)

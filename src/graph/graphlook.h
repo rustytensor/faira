@@ -11,6 +11,7 @@
 #include <QString>
 
 #include <functional>
+#include <optional>
 
 namespace Faira {
 
@@ -28,6 +29,15 @@ struct FAIRAGRAPH_EXPORT GraphRgb
 
     friend bool operator==(const GraphRgb &, const GraphRgb &) = default;
 };
+
+// How the graph is drawn. Galaxy: a starry sky behind the tree. Grid: light lines on a dark floor,
+// a floor grid under the tree instead of stars, glowing edges and nodes drawn as lit discs.
+enum class GraphStyle { Galaxy, Grid };
+
+// The style a theme's graph_style names: Grid for "grid", Galaxy for anything else.
+GraphStyle FAIRAGRAPH_EXPORT graphStyleNamed(const QString &name);
+// "galaxy" or "grid".
+QString FAIRAGRAPH_EXPORT graphStyleName(GraphStyle style);
 
 // The graph's colours, all taken from the window's theme so the graph follows a theme switch: the
 // sky behind it, the three stops of the ramp the top-level folders and their branches are coloured
@@ -47,8 +57,25 @@ struct FAIRAGRAPH_EXPORT GraphPalette
     GraphRgb labelBright;
     GraphRgb labelDim;
     GraphRgb selection;
+    // The grid style's floor lines: the edge colour, lifted toward the text colour where it would
+    // not show on the background.
+    GraphRgb floor;
     double edgeAlpha = 0.26;
     double glowAlpha = 0.18;
+    GraphStyle style = GraphStyle::Galaxy;
+    // Whether the edges from the folder walked to its top-level items are drawn in edge instead
+    // of their branch's colour: true when the theme gives graph_edge.
+    bool trunkInEdge = false;
+
+    // Whether the sky has stars and shooting stars (galaxy), and whether a floor grid is drawn
+    // under the tree (grid).
+    bool stars() const { return style == GraphStyle::Galaxy; }
+    bool grid() const { return style == GraphStyle::Grid; }
+    // How strongly the nearest floor lines are drawn: GraphLook::GridFloorAlpha in the grid
+    // style, 0 (no floor) in the galaxy.
+    double floorAlpha() const;
+    // The colour the nearest floor lines show: floor at floorAlpha() over the background.
+    GraphRgb floorNear() const;
 
     friend bool operator==(const GraphPalette &, const GraphPalette &) = default;
 };
@@ -64,6 +91,18 @@ struct FAIRAGRAPH_EXPORT GraphTheme
     GraphRgb magenta;
     GraphRgb yellow;
     bool light = false;
+
+    // The theme's own graph keys (graph_background, graph_ramp_start, graph_ramp_middle,
+    // graph_ramp_end, graph_edge, graph_glow, graph_label and graph_style), each unset when the
+    // theme does not give it.
+    std::optional<GraphRgb> graphBackground;
+    std::optional<GraphRgb> graphRampStart;
+    std::optional<GraphRgb> graphRampMiddle;
+    std::optional<GraphRgb> graphRampEnd;
+    std::optional<GraphRgb> graphEdge;
+    std::optional<GraphRgb> graphGlow;
+    std::optional<GraphRgb> graphLabel;
+    GraphStyle style = GraphStyle::Galaxy;
 };
 
 // How the graph looks, as plain functions, so the view only draws what they say: a starry sky, the
@@ -91,6 +130,42 @@ inline constexpr double EdgeWidth = 0.8;
 // dark colour would otherwise leave a grey stain round the dot.
 inline constexpr double GlowAlphaDark = 0.18;
 inline constexpr double GlowAlphaLight = 0.10;
+
+// The grid style: edges drawn this strongly, each over a soft glow this many pixels wide and
+// this strong, in the edge's own colour.
+inline constexpr double GridEdgeAlpha = 0.6;
+inline constexpr double GridEdgeGlowWidth = 6;
+inline constexpr double GridEdgeGlowAlpha = 0.14;
+// The floor grid: a plane this far below the layout's middle (the layout spans -1..1), with a
+// line every GridStep, reaching GridExtent out each way: far enough that it fills the view when
+// zoomed in, where the middle of the view looks at the floor well behind the tree. The floor
+// turns with the graph and is seen from a little above: tilted GridTilt (radians) further than
+// the tree, so it reaches back to a horizon behind it instead of lying out of view under the
+// pane. Each line is cut into GridPieces pieces so it can fade along its length.
+inline constexpr double GridFloorY = 1.2;
+inline constexpr double GridTilt = 0.62;
+inline constexpr double GridExtent = 9.0;
+inline constexpr double GridStep = 0.25;
+inline constexpr int GridPieces = 36;
+inline constexpr double GridLineWidth = 1.0;
+// The nearest floor lines are drawn at GridFloorAlpha; farther ones fade with depth, from full at
+// perspective GridFloorFullAt down to nothing at GridFloorGoneAt, and toward the plane's rim over
+// its last GridFloorRim. The colour a near line shows (the floor colour at GridFloorAlpha over
+// the background) is at least GridFloorContrast against the background.
+inline constexpr double GridFloorAlpha = 0.4;
+inline constexpr double GridFloorFullAt = 0.8;
+inline constexpr double GridFloorGoneAt = 0.25;
+inline constexpr double GridFloorRim = 2.0;
+inline constexpr double GridFloorContrast = 1.8;
+// Nodes in the grid style: a rim from this share of the radius out, in the branch colour, round a
+// core of the branch colour mixed this far into the background; nodes at least GridGlowFrom
+// pixels in radius also get a faint halo GridGlowScale times their radius.
+inline constexpr double GridCoreShare = 0.58;
+inline constexpr double GridCoreDim = 0.6;
+inline constexpr double GridRimFrom = 2.5;
+inline constexpr double GridGlowFrom = 3;
+inline constexpr double GridGlowScale = 2.4;
+inline constexpr double GridGlowAlpha = 0.12;
 
 // The ring round the selected node: this many pixels wide, starting this far outside the node.
 inline constexpr double SelectionWidth = 2;
@@ -170,6 +245,17 @@ GraphRgb FAIRAGRAPH_EXPORT readable(const GraphRgb &colour, const GraphRgb &back
 // the nodes. Large labels are the bright foreground, small ones mix(background, foreground, 0.55)
 // pushed to LabelDimContrast. The selection ring is the accent, the pulses a mix of cyan with the
 // text colour.
+//
+// The theme's own graph keys come first. graph_background replaces the background, and then
+// decides light or dark by itself; a foreground that does not reach LabelDimContrast against it
+// gives way to white or black. graph_ramp_* replace the stops and graph_label the large labels,
+// each still pushed to its floor (the stops' contrast, LabelDimContrast for labels), and the small
+// labels are graph_label mixed 55 % into the background and pushed the same way. graph_edge
+// replaces the edge colour, as given, and the edges from the folder walked to its top-level
+// items are then drawn in it (trunkInEdge); graph_glow replaces the pulses' colour, as given. In the grid style
+// edges are drawn at GridEdgeAlpha. The floor is the edge colour, mixed toward the text colour
+// (then toward white or black) by the least whole percent that makes it, at GridFloorAlpha over
+// the background, reach GridFloorContrast.
 GraphPalette FAIRAGRAPH_EXPORT paletteFor(const GraphTheme &theme);
 
 // The colour of a group: the palette's ramp at t = group / 25, rampStart to rampMiddle over

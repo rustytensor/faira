@@ -4,6 +4,23 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.11.0] - 2026-12-03
+
+### Added
+
+- Theme keys for the 3D graph: a theme or your own `colors.toml` may set `graph_background`,
+  `graph_ramp_start`, `graph_ramp_middle`, `graph_ramp_end`, `graph_edge`, `graph_glow` and
+  `graph_label`. With `graph_edge`, the edges from the open folder to its top-level items are
+  drawn in it. All are optional and followed live; ramp stops and labels are still kept
+  readable on the graph's background. Without them nothing changes.
+- A grid style for the graph, switched on with `graph_style = "grid"`: light lines on a dark
+  floor. A floor grid under the tree in place of the stars, turning with it and fading into the
+  distance: its nearest lines at 40 % of the edge colour (lifted toward the text colour where that
+  would not show, so the floor stands out at 1.8 : 1 on light themes too), and still under the
+  tree when zoomed in, brighter edges with a soft glow in their own colour, and nodes drawn as lit discs.
+- `--print-theme` reports the graph's `style`, `background`, `glow`, whether it has `stars`
+  or a `grid`, and the floor's `floor_alpha` and `floor_near` (the colour its nearest lines show), all after the theme's graph keys.
+
 ## [0.9.0] - 2026-12-03
 
 ### Added

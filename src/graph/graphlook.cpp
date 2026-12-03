@@ -18,6 +18,26 @@ QString GraphRgb::name() const
             .arg(b, 2, 16, QLatin1Char('0'));
 }
 
+GraphStyle graphStyleNamed(const QString &name)
+{
+    return name == QLatin1String("grid") ? GraphStyle::Grid : GraphStyle::Galaxy;
+}
+
+QString graphStyleName(GraphStyle style)
+{
+    return style == GraphStyle::Grid ? QStringLiteral("grid") : QStringLiteral("galaxy");
+}
+
+double GraphPalette::floorAlpha() const
+{
+    return grid() ? GraphLook::GridFloorAlpha : 0.0;
+}
+
+GraphRgb GraphPalette::floorNear() const
+{
+    return GraphLook::mix(background, floor, floorAlpha());
+}
+
 namespace GraphLook {
 
 Frame frameFor(double width, double height, double zoom)
@@ -118,11 +138,28 @@ GraphRgb readable(const GraphRgb &colour, const GraphRgb &background, const Grap
 
 GraphPalette paletteFor(const GraphTheme &theme)
 {
-    const GraphRgb &bg = theme.background;
-    const GraphRgb &fg = theme.foreground;
+    constexpr GraphRgb black{ 0, 0, 0 };
+    constexpr GraphRgb white{ 255, 255, 255 };
+    const GraphRgb bg = theme.graphBackground.value_or(theme.background);
+    GraphRgb fg = theme.foreground;
+    GraphRgb bright = theme.brightForeground;
+    bool light = theme.light;
+    if (theme.graphBackground) {
+        // A background of the graph's own may be light in a dark theme or the other way round:
+        // the sky's own lightness decides, and the theme's text colours give way to plain white
+        // or black where they would not read on it.
+        light = contrast(bg, black) > contrast(bg, white);
+        const GraphRgb ink = light ? black : white;
+        if (contrast(fg, bg) < LabelDimContrast)
+            fg = readable(fg, bg, ink, LabelDimContrast);
+        if (contrast(bright, bg) < LabelDimContrast)
+            bright = readable(bright, bg, ink, LabelDimContrast);
+    }
+
     GraphPalette palette;
     palette.background = bg;
-    const double least = theme.light ? RampContrastLight : RampContrast;
+    palette.style = theme.style;
+    const double least = light ? RampContrastLight : RampContrast;
     if (oneColour(theme.cyan, theme.magenta, theme.yellow, MonochromeSpread)) {
         palette.rampStart = readable(mix(fg, bg, MonochromeStart), bg, fg, least);
         palette.rampMiddle = readable(mix(fg, bg, 0.25), bg, fg, least);
@@ -132,14 +169,55 @@ GraphPalette paletteFor(const GraphTheme &theme)
         palette.rampMiddle = readable(theme.magenta, bg, fg, least);
         palette.rampEnd = readable(theme.yellow, bg, fg, least);
     }
-    palette.edge = mix(bg, fg, 0.4);
-    palette.edgeAlpha = theme.light ? EdgeAlphaLight : EdgeAlphaDark;
-    palette.glowAlpha = theme.light ? GlowAlphaLight : GlowAlphaDark;
-    palette.pulse =
-            theme.light ? mix(theme.cyan, fg, 0.35) : mix(theme.cyan, theme.brightForeground, 0.6);
-    palette.star = theme.light ? mix(bg, fg, 0.3) : theme.brightForeground;
-    palette.labelBright = theme.brightForeground;
-    palette.labelDim = readable(mix(bg, fg, 0.55), bg, fg, LabelDimContrast);
+    // Stops the theme gives are its own choice, held only to the same floor.
+    if (theme.graphRampStart)
+        palette.rampStart = readable(*theme.graphRampStart, bg, fg, least);
+    if (theme.graphRampMiddle)
+        palette.rampMiddle = readable(*theme.graphRampMiddle, bg, fg, least);
+    if (theme.graphRampEnd)
+        palette.rampEnd = readable(*theme.graphRampEnd, bg, fg, least);
+
+    palette.edge = theme.graphEdge.value_or(mix(bg, fg, 0.4));
+    palette.trunkInEdge = theme.graphEdge.has_value();
+    // The floor shows at GridFloorAlpha; what it shows must stand out from the sky.
+    const auto shows = [&bg](const GraphRgb &colour) {
+        return contrast(mix(bg, colour, GridFloorAlpha), bg) >= GridFloorContrast;
+    };
+    palette.floor = palette.edge;
+    const GraphRgb ink = contrast(bg, GraphRgb{ 0, 0, 0 }) > contrast(bg, GraphRgb{ 255, 255, 255 })
+            ? GraphRgb{ 0, 0, 0 }
+            : GraphRgb{ 255, 255, 255 };
+    for (const GraphRgb &toward : { fg, ink }) {
+        if (shows(palette.floor))
+            break;
+        const GraphRgb from = palette.floor;
+        for (int percent = 1; percent <= 100; ++percent) {
+            palette.floor = mix(from, toward, percent / 100.0);
+            if (shows(palette.floor))
+                break;
+        }
+    }
+    if (theme.style == GraphStyle::Grid)
+        palette.edgeAlpha = GridEdgeAlpha;
+    else
+        palette.edgeAlpha = light ? EdgeAlphaLight : EdgeAlphaDark;
+    palette.glowAlpha = light ? GlowAlphaLight : GlowAlphaDark;
+    palette.pulse = theme.graphGlow.value_or(light ? mix(theme.cyan, fg, 0.35)
+                                                   : mix(theme.cyan, bright, 0.6));
+    palette.star = light ? mix(bg, fg, 0.3) : bright;
+    if (theme.graphLabel) {
+        // Pushed toward the text colour when it does not read; the small labels are made from it
+        // the way they are made from the text colour, then pushed further when that is not enough.
+        const GraphRgb label = *theme.graphLabel;
+        palette.labelBright = readable(label, bg, fg, LabelDimContrast);
+        GraphRgb dim = readable(mix(bg, label, 0.55), bg, label, LabelDimContrast);
+        if (contrast(dim, bg) < LabelDimContrast)
+            dim = readable(dim, bg, fg, LabelDimContrast);
+        palette.labelDim = dim;
+    } else {
+        palette.labelBright = bright;
+        palette.labelDim = readable(mix(bg, fg, 0.55), bg, fg, LabelDimContrast);
+    }
     palette.selection = theme.accent;
     return palette;
 }

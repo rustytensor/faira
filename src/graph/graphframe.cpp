@@ -54,12 +54,6 @@ unsigned char channel(double value)
     return static_cast<unsigned char>(std::clamp(int(std::lround(value)), 0, 255));
 }
 
-GraphRgb mix(const GraphRgb &from, const GraphRgb &to, double share)
-{
-    const auto m = [share](int a, int b) { return int(std::lround(a + (b - a) * share)); };
-    return { m(from.r, to.r), m(from.g, to.g), m(from.b, to.b) };
-}
-
 } // namespace
 
 void GraphFrame::setGraph(const QList<GraphPoint> &points, const QList<int> &sizes,
@@ -238,7 +232,9 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
                 nodeRadius(frame.s, size, m_projected.at(i).p, flash ? flash->at(i) : 0.0);
     }
 
-    // The tree's edges, faint and thin, under the nodes.
+    // The tree's edges, thin and half see-through, under the nodes: each in the colour of the
+    // branch it leads into (its node's group), so every top-level folder shows as an arm of its own
+    // colour; an edge of group 0 in the palette's edge colour.
     for (const auto &edge : std::as_const(m_edges)) {
         const int a = edge.first;
         const int b = edge.second;
@@ -246,7 +242,10 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
             continue;
         const Projected &pa = m_projected.at(a);
         const Projected &pb = m_projected.at(b);
-        line(pa.x, pa.y, pb.x, pb.y, EdgeWidth, m_palette.edge, EdgeAlpha, EdgeAlpha);
+        const int group = a < m_groups.size() ? m_groups.at(a) : 0; // a is the child
+        line(pa.x, pa.y, pb.x, pb.y, EdgeWidth,
+             group > 0 ? groupColour(m_palette, group) : m_palette.edge, m_palette.edgeAlpha,
+             m_palette.edgeAlpha);
         ++m_drawnEdges;
     }
 
@@ -274,7 +273,8 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
     if (view.selected >= 0 && view.selected < n && m_shown[size_t(view.selected)]) {
         const Projected &p = m_projected.at(view.selected);
         const double r = m_radii[size_t(view.selected)];
-        ring(p.x, p.y, r + 2.5, r + 4, m_palette.pulse, 0.7);
+        ring(p.x, p.y, r + SelectionGap, r + SelectionGap + SelectionWidth, m_palette.selection,
+             0.7);
     }
 
     // The pulses: a soft glow under a bright dot, part of the way along their edge.

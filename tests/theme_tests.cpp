@@ -15,6 +15,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalServer>
@@ -507,7 +508,7 @@ void ThemeTests::reportJson()
     Home home;
     Appearance builtin;
     QJsonObject object = QJsonDocument::fromJson(ThemeReport::json(builtin)).object();
-    QCOMPARE(object.keys().size(), 8);
+    QCOMPARE(object.keys().size(), 9);
     QCOMPARE(object.value(u"source"_s).toString(), u"builtin"_s);
     QVERIFY(object.value(u"path"_s).isNull());
     QCOMPARE(object.value(u"mode"_s).toString(), u"dark"_s);
@@ -518,11 +519,37 @@ void ThemeTests::reportJson()
     QCOMPARE(object.value(u"colors"_s).toObject().size(), 18);
     QVERIFY(!ThemeReport::json(builtin).contains('\n'));
 
+    // The 3D graph's look: the palette the graph library makes of these colours, and its numbers.
+    const QJsonObject graph = object.value(u"graph"_s).toObject();
+    QCOMPARE(graph.keys(),
+             (QStringList{ u"band_alpha"_s, u"edge"_s, u"edge_alpha"_s, u"edge_width"_s,
+                           u"label_bright"_s, u"label_dim"_s, u"ramp"_s, u"selection"_s,
+                           u"selection_width"_s, u"star"_s, u"view_share"_s }));
+    const Faira::GraphPalette palette = builtin.graphPalette();
+    QCOMPARE(graph.value(u"ramp"_s).toArray(),
+             (QJsonArray{ palette.rampStart.name(), palette.rampMiddle.name(),
+                          palette.rampEnd.name() }));
+    QCOMPARE(graph.value(u"ramp"_s).toArray().at(0).toString(), u"#449dab"_s);
+    QCOMPARE(graph.value(u"edge"_s).toString(), palette.edge.name());
+    QCOMPARE(graph.value(u"edge_alpha"_s).toDouble(), 0.26);
+    QCOMPARE(graph.value(u"edge_width"_s).toDouble(), 0.8);
+    QCOMPARE(graph.value(u"label_bright"_s).toString(), u"#c0caf5"_s);
+    QCOMPARE(graph.value(u"label_dim"_s).toString(), palette.labelDim.name());
+    QCOMPARE(graph.value(u"star"_s).toString(), u"#c0caf5"_s);
+    QCOMPARE(graph.value(u"selection"_s).toString(), u"#7aa2f7"_s);
+    QCOMPARE(graph.value(u"selection_width"_s).toDouble(), 2.0);
+    QCOMPARE(graph.value(u"band_alpha"_s).toArray(), (QJsonArray{ 0.42, 0.72, 0.95 }));
+    QCOMPARE(graph.value(u"view_share"_s).toDouble(), Faira::GraphLook::ViewShare);
+
     QVERIFY(writeFile(home.omarchyColours(), latte));
     Appearance omarchy;
     object = QJsonDocument::fromJson(ThemeReport::json(omarchy)).object();
     QCOMPARE(object.value(u"path"_s).toString(), home.omarchyColours());
     QCOMPARE(object.value(u"colors"_s).toObject().value(u"background"_s).toString(), u"#eff1f5"_s);
+    // A light theme: stronger edges, faint stars.
+    QCOMPARE(object.value(u"graph"_s).toObject().value(u"edge_alpha"_s).toDouble(), 0.36);
+    QCOMPARE(object.value(u"graph"_s).toObject().value(u"star"_s).toString(),
+             omarchy.graphPalette().star.name());
 }
 
 QTEST_MAIN(ThemeTests)

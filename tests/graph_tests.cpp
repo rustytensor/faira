@@ -50,6 +50,8 @@ private slots:
     void graphWalkSkipsLinkLoops();
     void graphProjectsInPerspective();
     void graphPaletteFollowsTheRamp();
+    void groupsSpreadOverTopLevelFolders();
+    void graphPaletteFromTheme();
     void graphGalaxyLayoutIsExact();
     void graphNodesDrawInBands();
     void graphMovesAndZooms();
@@ -115,6 +117,7 @@ GraphPalette tokyoNight()
     palette.star = rgb(0xa9b1d6);
     palette.labelBright = rgb(0xc0caf5);
     palette.labelDim = rgb(0x7f87a5);
+    palette.selection = rgb(0x7aa2f7);
     return palette;
 }
 
@@ -346,21 +349,21 @@ void GraphTests::graphProjectsInPerspective()
     const Frame frame = frameFor(1000, 1000, 1);
     QCOMPARE(frame.cx, 500.0);
     QCOMPARE(frame.cy, 500.0);
-    QCOMPARE(frame.s, 400.0);
-    QCOMPARE(frameFor(1000, 600, 2).s, 480.0);
+    QCOMPARE(frame.s, 500.0);
+    QCOMPARE(frameFor(1000, 600, 2).s, 600.0);
 
     Projected at = project({ 0, 0, 0 }, 0, 0, frame);
     QCOMPARE(at.x, 500.0);
     QCOMPARE(at.y, 500.0);
     QCOMPARE(at.p, 1.0);
     at = project({ 1, 0, 0 }, 0, 0, frame);
-    QCOMPARE(at.x, 900.0);
+    QCOMPARE(at.x, 1000.0);
     QCOMPARE(at.y, 500.0);
 
     at = project({ 0, 0, 1 }, 0, 0, frame);
     QVERIFY2(near(at.p, 0.72222, 0.00001), qPrintable(describe(at.p)));
     QCOMPARE(bandOf(at.p), DepthBand::Far);
-    QCOMPARE(bandAlpha(bandOf(at.p)), 0.30);
+    QCOMPARE(bandAlpha(bandOf(at.p)), 0.42);
     at = project({ 0, 0, -0.5 }, 0, 0, frame);
     QVERIFY2(near(at.p, 1.23810, 0.00001), qPrintable(describe(at.p)));
     QCOMPARE(bandOf(at.p), DepthBand::Near);
@@ -368,7 +371,7 @@ void GraphTests::graphProjectsInPerspective()
     at = project({ 0, 0, 0.1 }, 0, 0, frame);
     QVERIFY2(near(at.p, 0.96296, 0.00001), qPrintable(describe(at.p)));
     QCOMPARE(bandOf(at.p), DepthBand::Middle);
-    QCOMPARE(bandAlpha(bandOf(at.p)), 0.60);
+    QCOMPARE(bandAlpha(bandOf(at.p)), 0.72);
 
     // Past the camera the factor is held: 2.6 / 0.35.
     QVERIFY(near(perspective(-5), 2.6 / 0.35, 1e-9));
@@ -405,40 +408,51 @@ void GraphTests::graphPaletteFollowsTheRamp()
     QCOMPARE(groupColour(light, 0), light.rampStart);
     QVERIFY(groupColour(light, 1) != groupColour(palette, 1));
     QCOMPARE(groupColour(light, 25), palette.rampEnd);
-    QCOMPARE(EdgeAlpha, 0.15);
-    QCOMPARE(EdgeWidth, 0.6);
+    QCOMPARE(EdgeAlphaDark, 0.26);
+    QCOMPARE(EdgeAlphaLight, 0.36);
+    QCOMPARE(EdgeWidth, 0.8);
+    QCOMPARE(SelectionWidth, 2.0);
 
-    // GraphFrame draws in the palette it is given. Two nodes and one edge, no sky: the edge comes
-    // first, its spine (vertex 1) at EdgeAlpha * 0.75 (the line's width over its soft half-width)
-    // in the edge colour, premultiplied. The selected node's ring is in the pulse colour at 0.7.
+    // GraphFrame draws in the palette it is given. Three nodes and two edges, no sky: the edges
+    // come first, each with its spine (its second vertex) at the palette's edgeAlpha * 0.8 / 0.9
+    // (the line's width over its soft half-width), premultiplied: the edge into node 1 (group 1)
+    // in the ramp's colour of group 1, the edge into node 2 (group 0) in the edge colour. The
+    // selected node's ring is in the selection colour at 0.7.
     GraphFrame drawn;
-    drawn.setPalette(palette);
-    QCOMPARE(drawn.palette(), palette);
-    drawn.setGraph({ { 0, 0, 0 }, { 0.5, 0, 0 } }, { 255, 100 }, { 0, 1 }, { u"root"_s, u"a"_s },
-                   { { 1, 0 } });
+    GraphPalette lighter = palette;
+    lighter.edgeAlpha = EdgeAlphaLight;
+    drawn.setPalette(lighter);
+    QCOMPARE(drawn.palette(), lighter);
+    drawn.setGraph({ { 0, 0, 0 }, { 0.5, 0, 0 }, { 0, 0.5, 0 } }, { 255, 100, 100 }, { 0, 1, 0 },
+                   { u"root"_s, u"a"_s, u"b"_s }, { { 1, 0 }, { 2, 0 } });
     GraphFrame::View view;
     view.width = 800;
     view.height = 600;
     view.selected = 0;
     drawn.prepare(view, nullptr, nullptr, nullptr, nullptr);
-    QCOMPARE(drawn.drawnEdges(), 1);
-    QVERIFY(drawn.vertices().size() > 2);
-    const double spine = EdgeAlpha * (EdgeWidth / (EdgeWidth / 2 + GraphFrame::Feather));
-    const GraphVertex &edgeSpine = drawn.vertices().at(1);
-    QCOMPARE(int(edgeSpine.r), premultiplied(palette.edge.r, spine));
-    QCOMPARE(int(edgeSpine.g), premultiplied(palette.edge.g, spine));
-    QCOMPARE(int(edgeSpine.b), premultiplied(palette.edge.b, spine));
-    QCOMPARE(int(edgeSpine.a), premultiplied(255, spine));
-    const bool ringInPulse = std::any_of(
+    QCOMPARE(drawn.drawnEdges(), 2);
+    QVERIFY(drawn.vertices().size() > 12);
+    const double spine = EdgeAlphaLight * (EdgeWidth / (EdgeWidth / 2 + GraphFrame::Feather));
+    const auto spineIs = [&drawn, spine](int at, const GraphRgb &colour) {
+        const GraphVertex &v = drawn.vertices().at(at);
+        return int(v.r) == premultiplied(colour.r, spine)
+                && int(v.g) == premultiplied(colour.g, spine)
+                && int(v.b) == premultiplied(colour.b, spine)
+                && int(v.a) == premultiplied(255, spine);
+    };
+    QVERIFY2(spineIs(1, groupColour(palette, 1)), "the edge into group 1 is not in its colour");
+    QVERIFY2(spineIs(7, palette.edge), "the edge into group 0 is not in the edge colour");
+    const bool ringInSelection = std::any_of(
             drawn.vertices().cbegin(), drawn.vertices().cend(), [&palette](const GraphVertex &v) {
-                return v.a == premultiplied(255, 0.7) && v.r == premultiplied(palette.pulse.r, 0.7)
-                        && v.g == premultiplied(palette.pulse.g, 0.7)
-                        && v.b == premultiplied(palette.pulse.b, 0.7);
+                return v.a == premultiplied(255, 0.7)
+                        && v.r == premultiplied(palette.selection.r, 0.7)
+                        && v.g == premultiplied(palette.selection.g, 0.7)
+                        && v.b == premultiplied(palette.selection.b, 0.7);
             });
-    QVERIFY2(ringInPulse, "no vertex of the selection ring in the pulse colour");
+    QVERIFY2(ringInSelection, "no vertex of the selection ring in the selection colour");
 
-    // The small tree: root's children are a, b, f1.txt, f2.txt (folders first), groups 1..4; what
-    // is below a top-level folder takes its group.
+    // The small tree: root's children are a, b, f1.txt, f2.txt (folders first), spread over the
+    // ramp as groups 1, 9, 17, 25; what is below a top-level folder takes its group.
     QTemporaryDir scratch;
     QVERIFY(scratch.isValid());
     const QString root = scratch.filePath(u"root"_s);
@@ -450,11 +464,11 @@ void GraphTests::graphPaletteFollowsTheRamp()
     };
     QCOMPARE(groups.at(0), 0);
     QCOMPARE(groupOf(u"/a"_s), 1);
-    QCOMPARE(groupOf(u"/b"_s), 2);
-    QCOMPARE(groupOf(u"/f1.txt"_s), 3);
-    QCOMPARE(groupOf(u"/f2.txt"_s), 4);
+    QCOMPARE(groupOf(u"/b"_s), 9);
+    QCOMPARE(groupOf(u"/f1.txt"_s), 17);
+    QCOMPARE(groupOf(u"/f2.txt"_s), 25);
     QCOMPARE(groupOf(u"/a/a1/x.txt"_s), 1);
-    QCOMPARE(groupOf(u"/b/b1"_s), 2);
+    QCOMPARE(groupOf(u"/b/b1"_s), 9);
 
     // 27 top-level folders: the 26th and 27th wrap round to groups 1 and 2.
     const QString wide = scratch.filePath(u"wide"_s);
@@ -466,6 +480,139 @@ void GraphTests::graphPaletteFollowsTheRamp()
     QCOMPARE(wrapped.at(many.indexOf(wide + u"/t24"_s)), 25);
     QCOMPARE(wrapped.at(many.indexOf(wide + u"/t25"_s)), 1);
     QCOMPARE(wrapped.at(many.indexOf(wide + u"/t26"_s)), 2);
+}
+
+void GraphTests::groupsSpreadOverTopLevelFolders()
+{
+    using namespace GraphLook;
+    // However few top-level items there are, they use the whole ramp: 1 + round(k * 24 / (m - 1)).
+    // One alone takes the middle stop, more than 25 go round groups 1..25.
+    const auto spread = [](int count) {
+        QList<int> groups;
+        for (int k = 0; k < count; ++k)
+            groups.append(spreadGroup(k, count));
+        return groups;
+    };
+    QCOMPARE(spread(1), QList<int>{ 15 });
+    QCOMPARE(spread(2), (QList<int>{ 1, 25 }));
+    QCOMPARE(spread(6), (QList<int>{ 1, 6, 11, 15, 20, 25 }));
+    QCOMPARE(spread(25).first(), 1);
+    QCOMPARE(spread(25).last(), 25);
+    const QList<int> thirty = spread(30);
+    QCOMPARE(thirty.size(), 30);
+    for (int k = 0; k < 30; ++k)
+        QCOMPARE(thirty.at(k), 1 + k % 25);
+
+    // The same through a walked tree: six top-level folders, and what is below each takes its
+    // group.
+    QTemporaryDir scratch;
+    QVERIFY(scratch.isValid());
+    const QString root = scratch.filePath(u"six"_s);
+    for (const QString &name : { u"a"_s, u"b"_s, u"c"_s, u"d"_s, u"e"_s, u"f"_s })
+        QVERIFY(QDir().mkpath(root + u'/' + name + u"/inner"_s));
+    const GraphTree tree = GraphTree::walk(root, false);
+    const QList<int> groups = groupsOf(tree);
+    QList<int> top, inner;
+    for (const QString &name : { u"a"_s, u"b"_s, u"c"_s, u"d"_s, u"e"_s, u"f"_s }) {
+        top.append(groups.at(tree.indexOf(root + u'/' + name)));
+        inner.append(groups.at(tree.indexOf(root + u'/' + name + u"/inner"_s)));
+    }
+    QCOMPARE(top, (QList<int>{ 1, 6, 11, 15, 20, 25 }));
+    QCOMPARE(inner, top);
+    QCOMPARE(groups.at(0), 0);
+}
+
+void GraphTests::graphPaletteFromTheme()
+{
+    using namespace GraphLook;
+    QCOMPARE(mix(rgb(0x000000), rgb(0xffffff), 0.5), rgb(0x808080));
+    QVERIFY(near(contrast(rgb(0x000000), rgb(0xffffff)), 21, 1e-9));
+    QVERIFY(near(contrast(rgb(0x777777), rgb(0x777777)), 1, 1e-9));
+
+    // A colour is pushed toward the text colour by the least whole percent that is readable.
+    const GraphRgb paper = rgb(0xeff1f5), ink = rgb(0x4c4f69);
+    const GraphRgb pushed = readable(rgb(0xea76cb), paper, ink, 3.0);
+    QVERIFY(contrast(pushed, paper) >= 3.0);
+    QVERIFY(contrast(rgb(0xea76cb), paper) < 3.0);
+    int percent = 0;
+    while (mix(rgb(0xea76cb), ink, percent / 100.0) != pushed)
+        ++percent;
+    QVERIFY(percent > 0);
+    QVERIFY(contrast(mix(rgb(0xea76cb), ink, (percent - 1) / 100.0), paper) < 3.0);
+    // Already readable: unchanged.
+    QCOMPARE(readable(ink, paper, ink, 3.0), ink);
+
+    // A dark theme (Tokyo Night): its ramp colours read as they are.
+    GraphTheme dark;
+    dark.background = rgb(0x1a1b26);
+    dark.foreground = rgb(0xa9b1d6);
+    dark.brightForeground = rgb(0xc0caf5);
+    dark.accent = rgb(0x7aa2f7);
+    dark.cyan = rgb(0x449dab);
+    dark.magenta = rgb(0xad8ee6);
+    dark.yellow = rgb(0xe0af68);
+    GraphPalette p = paletteFor(dark);
+    QCOMPARE(p.background, dark.background);
+    QCOMPARE(p.rampStart, dark.cyan);
+    QCOMPARE(p.rampMiddle, dark.magenta);
+    QCOMPARE(p.rampEnd, dark.yellow);
+    QCOMPARE(p.edge, mix(dark.background, dark.foreground, 0.4));
+    QCOMPARE(p.edgeAlpha, EdgeAlphaDark);
+    QCOMPARE(p.star, dark.brightForeground);
+    QCOMPARE(p.labelBright, dark.brightForeground);
+    QVERIFY(contrast(p.labelDim, dark.background) >= LabelDimContrast);
+    QVERIFY(p.labelDim != p.labelBright);
+    QCOMPARE(p.selection, dark.accent);
+    QCOMPARE(p.pulse, mix(dark.cyan, dark.brightForeground, 0.6));
+
+    // A light theme (Catppuccin Latte): magenta and yellow are pushed to 3 : 1, cyan is kept;
+    // stars are a faint dust, edges stronger.
+    GraphTheme light;
+    light.background = paper;
+    light.foreground = ink;
+    light.brightForeground = ink;
+    light.accent = rgb(0x1e66f5);
+    light.cyan = rgb(0x179299);
+    light.magenta = rgb(0xea76cb);
+    light.yellow = rgb(0xdf8e1d);
+    light.light = true;
+    p = paletteFor(light);
+    QCOMPARE(p.rampStart, light.cyan);
+    QCOMPARE(p.rampMiddle, pushed);
+    QVERIFY(p.rampEnd != light.yellow);
+    for (const GraphRgb &stop : { p.rampStart, p.rampMiddle, p.rampEnd })
+        QVERIFY2(contrast(stop, paper) >= RampContrast, qPrintable(stop.name()));
+    QCOMPARE(p.edgeAlpha, EdgeAlphaLight);
+    QCOMPARE(p.star, mix(paper, ink, 0.3));
+    QVERIFY(contrast(p.labelDim, paper) >= LabelDimContrast);
+    QVERIFY(p.labelDim != p.labelBright);
+    QCOMPARE(p.selection, light.accent);
+
+    // Three greys within 30 of each other (as in Omarchy's white): the ramp is made from
+    // lightness, the text colour mixed 0, 25 and 50 % into the background.
+    GraphTheme grey = light;
+    grey.background = rgb(0xffffff);
+    grey.foreground = rgb(0x222222);
+    grey.cyan = rgb(0x808080);
+    grey.magenta = rgb(0x8a8a8a);
+    grey.yellow = rgb(0x6c6c6c); // 30 below magenta
+    p = paletteFor(grey);
+    QCOMPARE(p.rampStart, grey.foreground);
+    QCOMPARE(p.rampMiddle, mix(grey.foreground, grey.background, 0.25));
+    QCOMPARE(p.rampEnd, mix(grey.foreground, grey.background, 0.5));
+    // A grey too faint to read is pushed toward the text colour, as the coloured stops are.
+    grey.foreground = rgb(0x777777);
+    p = paletteFor(grey);
+    QCOMPARE(p.rampStart, readable(grey.foreground, grey.background, grey.foreground, 3.0));
+    QCOMPARE(p.rampEnd,
+             readable(mix(grey.foreground, grey.background, 0.5), grey.background, grey.foreground,
+                      3.0));
+    QVERIFY(contrast(p.rampEnd, grey.background) >= RampContrast);
+    // 31 apart in one channel: coloured again.
+    grey.foreground = rgb(0x222222);
+    grey.magenta = rgb(0x8b8a8a);
+    p = paletteFor(grey);
+    QCOMPARE(p.rampMiddle, grey.magenta);
 }
 
 void GraphTests::graphGalaxyLayoutIsExact()
@@ -551,12 +698,13 @@ void GraphTests::graphGalaxyLayoutIsExact()
 void GraphTests::graphNodesDrawInBands()
 {
     using namespace GraphLook;
+    // 400 / 340 + 255 / 100.
     const double r = nodeRadius(400, 255, 1, 0);
-    QVERIFY2(near(r, 3.2706, 0.0001), qPrintable(describe(r)));
+    QVERIFY2(near(r, 3.72647, 0.00001), qPrintable(describe(r)));
     QVERIFY(near(nodeRadius(400, 255, 1, 1), r * 2.6, 1e-12));
     QVERIFY(near(nodeRadius(400, 255, 0.5, 0), r * 0.5, 1e-12));
-    // A small view: the base radius is held at 0.55.
-    QVERIFY(near(nodeRadius(100, 0, 1, 0), 0.55, 1e-12));
+    // A small view: the base radius is held at 1.
+    QVERIFY(near(nodeRadius(100, 0, 1, 0), 1.0, 1e-12));
 
     // Five nodes: far, near, middle, far, near; groups 2, 1, 1, 1, 1. Drawn far first (group 1
     // then 2), then middle, then near.
@@ -1001,7 +1149,7 @@ void GraphTests::graphLabelNotUnderTooltip()
 {
     using namespace GraphLook;
     // A tree of 1,000 nodes: the folder, 100 folders and 899 files in them (9 in each, 8 in the
-    // last), so that every folder is big enough to be labelled at zoom 3 and 36 labels show.
+    // last), so that every folder is big enough to be labelled at zoom 3.
     QTemporaryDir scratch;
     QVERIFY(scratch.isValid());
     const QString root = scratch.filePath(u"thousand"_s);
@@ -1023,16 +1171,18 @@ void GraphTests::graphLabelNotUnderTooltip()
     frame.setGraph(builder.layoutPositions(), builder.sizes(), builder.groups(), names,
                    tree.edges());
 
-    // A wide window, 1920 x 800, as the graph opens: turned 0.6 and tipped -0.25, zoomed to 3.
+    // A wide, low window, 1920 x 640, as the graph opens: turned 0.6 and tipped -0.25, zoomed to
+    // 3, so the labels lie close enough that tooltips land on some of them.
     GraphFrame::View view;
     view.width = 1920;
-    view.height = 800;
+    view.height = 640;
     view.rotY = 0.6;
     view.rotX = -0.25;
     view.zoom = 3;
     frame.prepare(view, nullptr, nullptr, nullptr, nullptr);
+    // 28 of them: the others would overlap a label placed before.
     const QList<Label> all = frame.labels();
-    QCOMPARE(all.size(), 36);
+    QCOMPARE(all.size(), 28);
     QVERIFY(frame.tooltip().isEmpty());
 
     // Hovering each labelled node in turn: its tooltip is shown (the size the view gives it: the

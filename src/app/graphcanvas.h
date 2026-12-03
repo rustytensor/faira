@@ -63,6 +63,9 @@ class GraphCanvas : public QQuickItem
     Q_PROPERTY(QColor star READ star WRITE setStar NOTIFY paletteChanged)
     Q_PROPERTY(QColor labelColor READ labelColor WRITE setLabelColor NOTIFY paletteChanged)
     Q_PROPERTY(QColor labelDimColor READ labelDimColor WRITE setLabelDimColor NOTIFY paletteChanged)
+    Q_PROPERTY(QColor selection READ selection WRITE setSelection NOTIFY paletteChanged)
+    // How strongly the edges are drawn, 0..1.
+    Q_PROPERTY(double edgeAlpha READ edgeAlpha WRITE setEdgeAlpha NOTIFY paletteChanged)
     // The labels' monospace font: its family and its size in pixels.
     Q_PROPERTY(QString labelFamily READ labelFamily WRITE setLabelFamily NOTIFY labelFontChanged)
     Q_PROPERTY(
@@ -110,6 +113,10 @@ public:
     void setLabelColor(const QColor &colour) { setColour(m_labelColor, colour); }
     QColor labelDimColor() const { return m_labelDimColor; }
     void setLabelDimColor(const QColor &colour) { setColour(m_labelDimColor, colour); }
+    QColor selection() const { return m_selection; }
+    void setSelection(const QColor &colour) { setColour(m_selection, colour); }
+    double edgeAlpha() const { return m_edgeAlpha; }
+    void setEdgeAlpha(double alpha);
     QString labelFamily() const { return m_labelFont.family(); }
     void setLabelFamily(const QString &family);
     int labelPixelSize() const { return m_labelFont.pixelSize(); }
@@ -164,6 +171,7 @@ private:
     void prepare();
     void setHover(int node);
     void setColour(QColor &field, const QColor &colour);
+    void paletteSet();
     void labelFontSet();
     QTextLayout *layoutFor(const QString &text);
     double measure(const QString &text);
@@ -199,6 +207,8 @@ private:
     QColor m_star;
     QColor m_labelColor;
     QColor m_labelDimColor;
+    QColor m_selection;
+    double m_edgeAlpha = Faira::GraphLook::EdgeAlphaDark;
     QFont m_labelFont;
     QHash<QString, std::shared_ptr<QTextLayout>> m_layouts;
 };

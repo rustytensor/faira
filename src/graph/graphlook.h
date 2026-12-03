@@ -30,9 +30,11 @@ struct FAIRAGRAPH_EXPORT GraphRgb
 };
 
 // The graph's colours, all taken from the window's theme so the graph follows a theme switch: the
-// sky behind it, the three stops of the ramp the top-level folders are coloured along, the faint
-// edges, the pulses (also flashes and the selection ring), the stars and meteors, and the labels of
-// large and small nodes. Zero (black) until the view hands in its theme's colours.
+// sky behind it, the three stops of the ramp the top-level folders and their branches are coloured
+// along, the edges of the folder walked and how strongly edges are drawn, the pulses (also
+// flashes), the stars and meteors, the labels of large and small nodes, and the selection ring.
+// Zero (black) until the view hands in its theme's colours; GraphLook::paletteFor() makes one
+// from a theme.
 struct FAIRAGRAPH_EXPORT GraphPalette
 {
     GraphRgb background;
@@ -44,8 +46,23 @@ struct FAIRAGRAPH_EXPORT GraphPalette
     GraphRgb star;
     GraphRgb labelBright;
     GraphRgb labelDim;
+    GraphRgb selection;
+    double edgeAlpha = 0.26;
 
     friend bool operator==(const GraphPalette &, const GraphPalette &) = default;
+};
+
+// The theme colours the graph's palette is made from, as a colors.toml names them.
+struct FAIRAGRAPH_EXPORT GraphTheme
+{
+    GraphRgb background;
+    GraphRgb foreground;
+    GraphRgb brightForeground;
+    GraphRgb accent;
+    GraphRgb cyan;
+    GraphRgb magenta;
+    GraphRgb yellow;
+    bool light = false;
 };
 
 // How the graph looks, as plain functions, so the view only draws what they say: a starry sky, the
@@ -58,12 +75,28 @@ namespace GraphLook {
 inline constexpr double CameraDistance = 2.6;
 // A point closer than this to the camera is held there, so it stays finite.
 inline constexpr double NearestDepth = 0.35;
-// The layout fills this share of the view's shorter side at zoom 1.
-inline constexpr double ViewShare = 0.4;
+// The layout fills this share of the view's shorter side at zoom 1: the galaxy spans most of the
+// pane's height, its near side still inside the pane.
+inline constexpr double ViewShare = 0.5;
 
-// Tree edges, in the palette's edge colour: faint and thin.
-inline constexpr double EdgeAlpha = 0.15;
-inline constexpr double EdgeWidth = 0.6;
+// Tree edges, each in the colour of the branch it leads into, thin and half see-through: strong
+// enough that the tree shows at the opening view, faint enough to stay under the nodes. Light
+// themes need more ink for the same effect.
+inline constexpr double EdgeAlphaDark = 0.26;
+inline constexpr double EdgeAlphaLight = 0.36;
+inline constexpr double EdgeWidth = 0.8;
+
+// The ring round the selected node: this many pixels wide, starting this far outside the node.
+inline constexpr double SelectionWidth = 2;
+inline constexpr double SelectionGap = 2.5;
+
+// Ramp stops are at least this contrast against the background (WCAG), small labels at least
+// LabelDimContrast, so both can be told from the sky.
+inline constexpr double RampContrast = 3.0;
+inline constexpr double LabelDimContrast = 4.5;
+// Theme colours whose channels all lie within this of each other are taken as one colour: the
+// ramp is then made from lightness instead.
+inline constexpr int MonochromeSpread = 30;
 
 // Group 0 is the folder walked; groups 1..25 colour the top-level folders, in turn.
 inline constexpr int GroupCount = 26;
@@ -89,7 +122,7 @@ struct Projected
 
 enum class DepthBand { Far = 0, Middle = 1, Near = 2 };
 
-// The frame of a w x h view at a zoom: the middle of the view, s = min(w, h) * 0.4 * zoom.
+// The frame of a w x h view at a zoom: the middle of the view, s = min(w, h) * ViewShare * zoom.
 Frame FAIRAGRAPH_EXPORT frameFor(double width, double height, double zoom);
 // p = 2.6 / max(0.35, 2.6 + z), z after the turn.
 double FAIRAGRAPH_EXPORT perspective(double z);
@@ -100,19 +133,45 @@ Projected FAIRAGRAPH_EXPORT project(const GraphPoint &point, double rotY, double
 
 // Far below p 0.93, middle below 1.07, near from there; drawn in that order.
 DepthBand FAIRAGRAPH_EXPORT bandOf(double p);
-// 0.30, 0.60, 0.95.
+// 0.42, 0.72, 0.95: far nodes stay readable on light themes too.
 double FAIRAGRAPH_EXPORT bandAlpha(DepthBand band);
 
-// r = (max(0.55, s/420) + size/110) * p * (1 + flash*1.6).
+// r = (max(1.0, s/340) + size/100) * p * (1 + flash*1.6): a file is about a pixel in radius at the
+// opening view.
 double FAIRAGRAPH_EXPORT nodeRadius(double s, int size, double p, double flash);
+
+// `from` mixed `share` of the way to `to`, each channel rounded.
+GraphRgb FAIRAGRAPH_EXPORT mix(const GraphRgb &from, const GraphRgb &to, double share);
+// The WCAG contrast ratio of two colours, 1 to 21.
+double FAIRAGRAPH_EXPORT contrast(const GraphRgb &a, const GraphRgb &b);
+// `colour` mixed toward `toward` by the least whole percent that gives `least` : 1 against
+// `background`; `colour` itself when it already does, `toward` when nothing less does.
+GraphRgb FAIRAGRAPH_EXPORT readable(const GraphRgb &colour, const GraphRgb &background,
+                                    const GraphRgb &toward, double least);
+// The graph's palette for a theme. The ramp is cyan, magenta and yellow, each pushed toward the
+// foreground until it reaches RampContrast; when the three are one colour (within
+// MonochromeSpread in every channel, as in a black and white theme), it is greys instead: the
+// foreground mixed 0, 25 and 50 % into the background, each pushed to RampContrast the same way,
+// so the folders still differ in lightness. Edges of the folder walked are
+// mix(background, foreground, 0.4) at EdgeAlphaDark or EdgeAlphaLight. Stars are the bright
+// foreground on a dark sky, mix(background, foreground, 0.3) on a light one, so they stay behind
+// the nodes. Large labels are the bright foreground, small ones mix(background, foreground, 0.55)
+// pushed to LabelDimContrast. The selection ring is the accent, the pulses a mix of cyan with the
+// text colour.
+GraphPalette FAIRAGRAPH_EXPORT paletteFor(const GraphTheme &theme);
 
 // The colour of a group: the palette's ramp at t = group / 25, rampStart to rampMiddle over
 // t < 0.6, then rampMiddle to rampEnd, in straight RGB lines, each channel rounded. Group 0, the
 // folder walked, is rampStart, group 15 rampMiddle, group 25 rampEnd. Out of range is held to the
 // ends.
 GraphRgb FAIRAGRAPH_EXPORT groupColour(const GraphPalette &palette, int group);
-// Each node's group: 0 for the folder walked, else 1 + (index of its top-level folder among the
-// folder walked's children) % 25.
+// The group of the top-level item at `place` of `count`, so the ramp is used whole however few
+// top-level items there are: with 2 to 25 they are spread evenly over groups 1..25
+// (1 + round(place * 24 / (count - 1))), a single one is group 15 (the middle stop), more than 25
+// take groups 1..25 in turn.
+int FAIRAGRAPH_EXPORT spreadGroup(int place, int count);
+// Each node's group: 0 for the folder walked, else spreadGroup() of its top-level item among the
+// folder walked's children.
 QList<int> FAIRAGRAPH_EXPORT groupsOf(const GraphTree &tree);
 
 // The nodes of one colour in one depth band, drawn as one batch.
@@ -135,7 +194,7 @@ inline constexpr double LabelZoom = 1.6;
 inline constexpr int LabelMost = 36;
 inline constexpr double LabelGap = 6; // px right of the node
 // The labels' monospace size at the window's base font size; the view hands in its own size.
-inline constexpr int LabelFontPx = 11;
+inline constexpr int LabelFontPx = 12;
 inline constexpr double LabelHalfHeight = 7;
 inline constexpr int LabelBrightSize = 170;
 

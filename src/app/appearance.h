@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "graphlook.h"
 #include "hyprlandrounding.h"
 #include "palette.h"
 
@@ -55,6 +56,10 @@ class Appearance : public QObject
     Q_PROPERTY(int fontNormal READ fontNormal NOTIFY changed)
     // The icon theme the Omarchy theme names, or empty.
     Q_PROPERTY(QString iconTheme READ iconTheme NOTIFY changed)
+    // The 3D graph's colours (GraphLook::paletteFor() of the colours and mode) by name:
+    // background, rampStart, rampMiddle, rampEnd, edge, pulse, star, labelBright, labelDim and
+    // selection as "#rrggbb", and edgeAlpha as a number.
+    Q_PROPERTY(QVariantMap graph READ graph NOTIFY changed)
 
 public:
     // Omarchy's default text size, the one Faira's sizes are drawn for.
@@ -80,6 +85,9 @@ public:
     double fontScale() const { return m_baseSize / DesignBaseSize; }
     int fontNormal() const;
     QString iconTheme() const { return m_iconTheme; }
+    // The palette the graph draws with for the current colours and mode.
+    Faira::GraphPalette graphPalette() const;
+    QVariantMap graph() const;
 
     // Whether the first answers that come later (Hyprland's rounding, the desktop's colour
     // preference) are in, so what is reported is what will be shown.

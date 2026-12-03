@@ -123,20 +123,27 @@ QtObject {
         return categoryColors[category] ?? categoryColors.file
     }
 
-    // The 3D graph: the theme's background as its sky, its nodes coloured along a ramp of the
-    // theme's own colours (cyan, then magenta, then yellow) by top-level folder, its edges and
-    // its stars in the theme's text colours, so it looks at home in any theme, dark or light.
-    readonly property color graphBackground: background
-    readonly property color graphRampStart: cyan
-    readonly property color graphRampMiddle: magenta
-    readonly property color graphRampEnd: yellow
-    readonly property color graphEdge: mix(cyan, foreground, 0.25)
-    // Pulses along the edges, the ring round the chosen node, a flashing node's glow.
-    readonly property color graphPulse: light ? mix(cyan, foreground, 0.35) : mix(cyan, brightForeground, 0.6)
-    // Stars and shooting stars: bright on a dark sky, soft ink on a light one.
-    readonly property color graphStar: light ? mix(foreground, background, 0.3) : brightForeground
-    readonly property color graphLabel: brightForeground
-    readonly property color graphLabelDim: darkForeground
+    // The 3D graph, worked out from the theme by the graph library (GraphLook::paletteFor) and
+    // read here from Appearance, so the window and `--print-theme` show the same colours: the
+    // theme's background as its sky; its nodes, and the edges into them, coloured by top-level
+    // folder along a ramp of the theme's cyan, magenta and yellow, each kept readable on the sky;
+    // its stars bright on a dark sky and faint on a light one; labels in the theme's text colours.
+    readonly property var graphColours: Appearance.graph
+    readonly property color graphBackground: graphColours.background
+    readonly property color graphRampStart: graphColours.rampStart
+    readonly property color graphRampMiddle: graphColours.rampMiddle
+    readonly property color graphRampEnd: graphColours.rampEnd
+    // Edges of the folder walked, and how strongly all edges are drawn.
+    readonly property color graphEdge: graphColours.edge
+    readonly property real graphEdgeAlpha: graphColours.edgeAlpha
+    // Pulses along the edges, a flashing node's glow.
+    readonly property color graphPulse: graphColours.pulse
+    // Stars and shooting stars.
+    readonly property color graphStar: graphColours.star
+    readonly property color graphLabel: graphColours.labelBright
+    readonly property color graphLabelDim: graphColours.labelDim
+    // The ring round the chosen node: the accent, as everything chosen in the window.
+    readonly property color graphSelection: graphColours.selection
     // The tooltip and the button that floats over the graph.
     readonly property color graphPanel: lighterBackground
 

@@ -302,13 +302,17 @@ void LookUiTests::sizesAndGraphFollowTheTheme()
     QCOMPARE(theme->property("fontSmall").toInt(), 18);
     QCOMPARE(theme->property("fontTitle").toInt(), 30);
 
-    // The graph's sky is the theme's background, dark or light, and its ramp the theme's own.
+    // The graph's sky is the theme's background, dark or light, and its ramp the theme's own
+    // colours, kept readable on it.
     QCOMPARE(colourOf(theme, "graphBackground"), u"#202020"_s);
     QCOMPARE(colourOf(theme, "graphRampStart"), colourOf(theme, "cyan"));
     QVERIFY(writeFile(current + u"/theme/colors.toml"_s, "mode = \"light\"\n"));
     QTRY_COMPARE_WITH_TIMEOUT(colourOf(theme, "graphBackground"),
                               QString::fromLatin1(builtinLightBackground), 2000);
-    QCOMPARE(colourOf(theme, "graphRampEnd"), u"#df8e1d"_s);
+    // Catppuccin Latte's yellow (#df8e1d) is too faint on its background, so the ramp's end is
+    // that yellow darkened toward the text colour just enough to read at 3 : 1.
+    QCOMPARE(colourOf(theme, "yellow"), u"#df8e1d"_s);
+    QCOMPARE(colourOf(theme, "graphRampEnd"), u"#ba7e30"_s);
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }
 

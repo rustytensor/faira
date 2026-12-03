@@ -63,6 +63,20 @@ void GraphCanvas::setColour(QColor &field, const QColor &colour)
     if (colour == field)
         return;
     field = colour;
+    paletteSet();
+}
+
+void GraphCanvas::setEdgeAlpha(double alpha)
+{
+    alpha = std::clamp(alpha, 0.0, 1.0);
+    if (alpha == m_edgeAlpha)
+        return;
+    m_edgeAlpha = alpha;
+    paletteSet();
+}
+
+void GraphCanvas::paletteSet()
+{
     m_frame.setPalette(palette());
     emit paletteChanged();
     prepare();
@@ -71,9 +85,19 @@ void GraphCanvas::setColour(QColor &field, const QColor &colour)
 
 Faira::GraphPalette GraphCanvas::palette() const
 {
-    return { rgbOf(m_background), rgbOf(m_rampStart),  rgbOf(m_rampMiddle),
-             rgbOf(m_rampEnd),    rgbOf(m_edge),       rgbOf(m_pulse),
-             rgbOf(m_star),       rgbOf(m_labelColor), rgbOf(m_labelDimColor) };
+    Faira::GraphPalette palette;
+    palette.background = rgbOf(m_background);
+    palette.rampStart = rgbOf(m_rampStart);
+    palette.rampMiddle = rgbOf(m_rampMiddle);
+    palette.rampEnd = rgbOf(m_rampEnd);
+    palette.edge = rgbOf(m_edge);
+    palette.pulse = rgbOf(m_pulse);
+    palette.star = rgbOf(m_star);
+    palette.labelBright = rgbOf(m_labelColor);
+    palette.labelDim = rgbOf(m_labelDimColor);
+    palette.selection = rgbOf(m_selection);
+    palette.edgeAlpha = m_edgeAlpha;
+    return palette;
 }
 
 void GraphCanvas::setLabelFamily(const QString &family)

@@ -55,9 +55,9 @@ double bandAlpha(DepthBand band)
 {
     switch (band) {
     case DepthBand::Far:
-        return 0.30;
+        return 0.42;
     case DepthBand::Middle:
-        return 0.60;
+        return 0.72;
     case DepthBand::Near:
         break;
     }
@@ -66,10 +66,8 @@ double bandAlpha(DepthBand band)
 
 double nodeRadius(double s, int size, double p, double flash)
 {
-    return (std::max(0.55, s / 420.0) + size / 110.0) * p * (1 + flash * 1.6);
+    return (std::max(1.0, s / 340.0) + size / 100.0) * p * (1 + flash * 1.6);
 }
-
-namespace {
 
 GraphRgb mix(const GraphRgb &from, const GraphRgb &to, double share)
 {
@@ -77,7 +75,72 @@ GraphRgb mix(const GraphRgb &from, const GraphRgb &to, double share)
     return { channel(from.r, to.r), channel(from.g, to.g), channel(from.b, to.b) };
 }
 
+namespace {
+
+// WCAG relative luminance.
+double luminance(const GraphRgb &colour)
+{
+    const auto linear = [](int channel) {
+        const double c = channel / 255.0;
+        return c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(colour.r) + 0.7152 * linear(colour.g) + 0.0722 * linear(colour.b);
+}
+
+// Whether every channel of the three colours lies within `spread` of the others.
+bool oneColour(const GraphRgb &a, const GraphRgb &b, const GraphRgb &c, int spread)
+{
+    const auto close = [spread](int x, int y, int z) {
+        return std::max({ x, y, z }) - std::min({ x, y, z }) <= spread;
+    };
+    return close(a.r, b.r, c.r) && close(a.g, b.g, c.g) && close(a.b, b.b, c.b);
+}
+
 } // namespace
+
+double contrast(const GraphRgb &a, const GraphRgb &b)
+{
+    const double la = luminance(a);
+    const double lb = luminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
+GraphRgb readable(const GraphRgb &colour, const GraphRgb &background, const GraphRgb &toward,
+                  double least)
+{
+    for (int percent = 0; percent <= 100; ++percent) {
+        const GraphRgb out = mix(colour, toward, percent / 100.0);
+        if (contrast(out, background) >= least)
+            return out;
+    }
+    return toward;
+}
+
+GraphPalette paletteFor(const GraphTheme &theme)
+{
+    const GraphRgb &bg = theme.background;
+    const GraphRgb &fg = theme.foreground;
+    GraphPalette palette;
+    palette.background = bg;
+    if (oneColour(theme.cyan, theme.magenta, theme.yellow, MonochromeSpread)) {
+        palette.rampStart = readable(fg, bg, fg, RampContrast);
+        palette.rampMiddle = readable(mix(fg, bg, 0.25), bg, fg, RampContrast);
+        palette.rampEnd = readable(mix(fg, bg, 0.5), bg, fg, RampContrast);
+    } else {
+        palette.rampStart = readable(theme.cyan, bg, fg, RampContrast);
+        palette.rampMiddle = readable(theme.magenta, bg, fg, RampContrast);
+        palette.rampEnd = readable(theme.yellow, bg, fg, RampContrast);
+    }
+    palette.edge = mix(bg, fg, 0.4);
+    palette.edgeAlpha = theme.light ? EdgeAlphaLight : EdgeAlphaDark;
+    palette.pulse =
+            theme.light ? mix(theme.cyan, fg, 0.35) : mix(theme.cyan, theme.brightForeground, 0.6);
+    palette.star = theme.light ? mix(bg, fg, 0.3) : theme.brightForeground;
+    palette.labelBright = theme.brightForeground;
+    palette.labelDim = readable(mix(bg, fg, 0.55), bg, fg, LabelDimContrast);
+    palette.selection = theme.accent;
+    return palette;
+}
 
 GraphRgb groupColour(const GraphPalette &palette, int group)
 {
@@ -86,6 +149,16 @@ GraphRgb groupColour(const GraphPalette &palette, int group)
     if (t < RampMiddleAt)
         return mix(palette.rampStart, palette.rampMiddle, t / RampMiddleAt);
     return mix(palette.rampMiddle, palette.rampEnd, (t - RampMiddleAt) / (1 - RampMiddleAt));
+}
+
+int spreadGroup(int place, int count)
+{
+    const int last = GroupCount - 1;
+    if (count > last)
+        return 1 + place % last;
+    if (count <= 1)
+        return int(std::lround(RampMiddleAt * last)); // the middle stop, group 15
+    return 1 + int(std::lround(double(place) * (last - 1) / (count - 1)));
 }
 
 QList<int> groupsOf(const GraphTree &tree)
@@ -102,7 +175,7 @@ QList<int> groupsOf(const GraphTree &tree)
         const int parent = tree.node(i).parent;
         if (parent > 0 && top.at(i) < 0)
             top[i] = top.at(parent);
-        groups[i] = top.at(i) < 0 ? 0 : 1 + top.at(i) % (GroupCount - 1);
+        groups[i] = top.at(i) < 0 ? 0 : spreadGroup(top.at(i), int(firsts.size()));
     }
     return groups;
 }

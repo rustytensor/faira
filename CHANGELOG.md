@@ -4,6 +4,43 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-02
+
+### Added
+
+- A new look for the 3D graph, still all in the theme's colours:
+  - The top-level folders are spread over the whole colour ramp, however few there are: six
+    folders run from the theme's cyan through magenta to yellow instead of six shades of cyan. A
+    single top-level item takes the ramp's middle colour; more than 25 take the 25 colours in
+    turn, as before.
+  - Edges take the colour of the branch they lead into, so each top-level folder shows as an arm
+    of its own colour. They are stronger (26 % in dark themes, 36 % in light ones) and a little
+    wider (0.8 px).
+  - Every ramp colour reads at 3 : 1 on the background: one that does not is mixed toward the
+    text colour by the least amount that does (in Catppuccin Latte, Rose Pine, Flexoki Light and
+    Matte Black).
+  - Themes whose cyan, magenta and yellow are one grey (within 30 in every channel, as Omarchy's
+    White) get a ramp of greys instead: the text colour mixed 0, 25 and 50 % into the background,
+    each made readable the same way, so the folders still differ.
+  - Small labels read at 4.5 : 1 (they were as low as 1.7 : 1) and use the small text size
+    instead of the tiny one.
+  - Nodes are larger (a file is about a pixel in radius at the opening view) and far nodes less
+    faint (42 % and 72 % for the far and middle bands, were 30 % and 60 %); the galaxy fills half
+    of the pane's shorter side instead of 40 %.
+  - On light themes the stars are a faint dust behind the nodes instead of nearly as dark as them.
+  - The ring round the selected node is in the theme's accent and 2 px wide.
+- `--print-theme` and `--watch-theme` report the graph's look under `graph`: the ramp's three
+  colours, the edge colour, alpha and width, the bright and dim label colours, the star and
+  selection colours, the ring's width, the three depth bands' alphas and the view share. The
+  window and the report take these from the same place.
+
+### Fixed
+
+- The graph's drawing speed test no longer fails on a busy machine: it checks that 95 % of the
+  gaps between frames are under 50 ms instead of the single longest one, so one frame the
+  scheduler holds back while other programs run does not count, and a graph that is really slow
+  to draw still fails.
+
 ## [0.6.1] - 2026-12-02
 
 ### Fixed

@@ -64,7 +64,15 @@ The file uses Omarchy's keys: `accent`, `selection`, `muted`, `background`, `dar
 `bright_foreground`, `red`, `yellow`, `orange`, `green`, `cyan`, `blue`, `magenta`, and `mode`
 (`"dark"` or `"light"`). A value is a six-digit hex colour, quoted or not, optionally followed by
 a `# comment`; anything else is ignored, and a key that is missing or ignored takes the built-in
-palette's value for the file's mode. The 3D graph view takes its colours from the same theme.
+palette's value for the file's mode.
+
+The 3D graph view takes its colours from the same theme. Each top-level folder gets its own colour
+along a ramp from the theme's `cyan` through `magenta` to `yellow`, however few folders there are,
+and so do its branch's edges. Each of the three is darkened or lightened toward `foreground` just
+enough to read at 3 : 1 on the background; when the three are one grey (as in a black and white
+theme), the ramp is greys from `foreground` toward the background instead, made readable the same
+way. The selected node has a
+ring in `accent`.
 
 Everything follows changes as they happen, without a restart: an edit, an Omarchy theme switch, a
 theme of your own made or removed, Omarchy installed later.
@@ -77,7 +85,8 @@ theme of your own made or removed, Omarchy installed later.
   desktop's.
 
 `faira --print-theme` prints what Faira found as one JSON object (source, path, mode, the 18
-colours, radius, rounding source, normal text size, icon theme) and exits; `faira --watch-theme`
+colours, radius, rounding source, normal text size, icon theme, and under `graph` the colours,
+alphas and widths the 3D graph draws with) and exits; `faira --watch-theme`
 prints it, then one more line each time any of it changes. Neither needs a display.
 
 ## Services

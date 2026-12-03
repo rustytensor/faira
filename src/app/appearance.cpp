@@ -136,6 +136,44 @@ QVariantMap Appearance::colors() const
     return map;
 }
 
+Faira::GraphPalette Appearance::graphPalette() const
+{
+    const auto rgb = [this](const char *key) {
+        const QString name = colour(QLatin1String(key));
+        // The colours are always "#rrggbb" (ThemeColors and Palette make sure of it).
+        const auto channel = [&name](int at) { return name.mid(at, 2).toInt(nullptr, 16); };
+        return Faira::GraphRgb{ channel(1), channel(3), channel(5) };
+    };
+    Faira::GraphTheme theme;
+    theme.background = rgb("background");
+    theme.foreground = rgb("foreground");
+    theme.brightForeground = rgb("bright_foreground");
+    theme.accent = rgb("accent");
+    theme.cyan = rgb("cyan");
+    theme.magenta = rgb("magenta");
+    theme.yellow = rgb("yellow");
+    theme.light = m_mode == Palette::Mode::Light;
+    return Faira::GraphLook::paletteFor(theme);
+}
+
+QVariantMap Appearance::graph() const
+{
+    const Faira::GraphPalette palette = graphPalette();
+    return {
+        { QStringLiteral("background"), palette.background.name() },
+        { QStringLiteral("rampStart"), palette.rampStart.name() },
+        { QStringLiteral("rampMiddle"), palette.rampMiddle.name() },
+        { QStringLiteral("rampEnd"), palette.rampEnd.name() },
+        { QStringLiteral("edge"), palette.edge.name() },
+        { QStringLiteral("edgeAlpha"), palette.edgeAlpha },
+        { QStringLiteral("pulse"), palette.pulse.name() },
+        { QStringLiteral("star"), palette.star.name() },
+        { QStringLiteral("labelBright"), palette.labelBright.name() },
+        { QStringLiteral("labelDim"), palette.labelDim.name() },
+        { QStringLiteral("selection"), palette.selection.name() },
+    };
+}
+
 int Appearance::fontNormal() const
 {
     return fontNormalFor(m_baseSize);

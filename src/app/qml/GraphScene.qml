@@ -42,8 +42,10 @@ Item {
         star: Theme.graphStar
         labelColor: Theme.graphLabel
         labelDimColor: Theme.graphLabelDim
+        selection: Theme.graphSelection
+        edgeAlpha: Theme.graphEdgeAlpha
         labelFamily: Theme.monoFamily
-        labelPixelSize: Theme.fontTiny
+        labelPixelSize: Theme.fontSmall
         onHovered: node => scene.browser.hoverGraphNode(node)
         onClicked: node => scene.browser.clickGraphNode(node)
         onActivated: node => scene.browser.openGraphNode(node)

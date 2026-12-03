@@ -4,9 +4,11 @@
 #include "themereport.h"
 
 #include "appearance.h"
+#include "graphlook.h"
 #include "palette.h"
 
 #include <QCoreApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTimer>
@@ -39,6 +41,28 @@ QByteArray ThemeReport::json(const Appearance &appearance)
     object.insert(QLatin1String("rounding_source"), appearance.roundingSource());
     object.insert(QLatin1String("font_normal"), appearance.fontNormal());
     object.insert(QLatin1String("icon_theme"), appearance.iconTheme());
+
+    // What the 3D graph draws with: its palette as Appearance hands it to the view, and the
+    // graph library's own widths, alphas and share of the view.
+    using namespace Faira::GraphLook;
+    const Faira::GraphPalette palette = appearance.graphPalette();
+    QJsonObject graph;
+    graph.insert(QLatin1String("ramp"),
+                 QJsonArray{ palette.rampStart.name(), palette.rampMiddle.name(),
+                             palette.rampEnd.name() });
+    graph.insert(QLatin1String("edge"), palette.edge.name());
+    graph.insert(QLatin1String("edge_alpha"), palette.edgeAlpha);
+    graph.insert(QLatin1String("edge_width"), EdgeWidth);
+    graph.insert(QLatin1String("label_bright"), palette.labelBright.name());
+    graph.insert(QLatin1String("label_dim"), palette.labelDim.name());
+    graph.insert(QLatin1String("star"), palette.star.name());
+    graph.insert(QLatin1String("selection"), palette.selection.name());
+    graph.insert(QLatin1String("selection_width"), SelectionWidth);
+    graph.insert(QLatin1String("band_alpha"),
+                 QJsonArray{ bandAlpha(DepthBand::Far), bandAlpha(DepthBand::Middle),
+                             bandAlpha(DepthBand::Near) });
+    graph.insert(QLatin1String("view_share"), ViewShare);
+    object.insert(QLatin1String("graph"), graph);
     return QJsonDocument(object).toJson(QJsonDocument::Compact);
 }
 

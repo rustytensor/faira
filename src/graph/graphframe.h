@@ -58,9 +58,10 @@ public:
                   const QList<QPair<int, int>> &edges);
     int nodeCount() const { return int(m_points.size()); }
 
-    // The colours the next frames are drawn in: edges in edge, nodes along the ramp, flashes, the
-    // selection ring and pulses in pulse, stars and meteors in star (some stars in the ramp's
-    // stops), labels in labelBright or labelDim.
+    // The colours the next frames are drawn in: nodes and the edges into them along the ramp (edges
+    // of group 0 in edge), all edges at edgeAlpha, flashes and pulses in pulse, the selection ring
+    // in selection, stars and meteors in star (some stars in the ramp's stops), labels in
+    // labelBright or labelDim.
     void setPalette(const GraphPalette &palette) { m_palette = palette; }
     const GraphPalette &palette() const { return m_palette; }
 

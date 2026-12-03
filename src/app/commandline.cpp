@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (C) 2026 Marc Mironescu
+
+#include "commandline.h"
+
+#include <QCommandLineParser>
+#include <QCoreApplication>
+
+CommandLine CommandLine::parse(const QStringList &arguments)
+{
+    QCommandLineParser parser;
+    parser.setApplicationDescription(QCoreApplication::translate(
+            "CommandLine", "Faira, a file manager for Omarchy and any Linux desktop"));
+    parser.addHelpOption();
+    parser.addVersionOption();
+    const QCommandLineOption checkUiOption(
+            QStringLiteral("check-ui"),
+            QCoreApplication::translate(
+                    "CommandLine",
+                    "Load the main window, wait until it is shown, then exit. "
+                    "Exits non-zero if the window does not load or QML warns."));
+    parser.addOption(checkUiOption);
+    const QCommandLineOption timeStartOption(
+            QStringLiteral("time-start"),
+            QCoreApplication::translate(
+                    "CommandLine",
+                    "Load the main window, wait for the first frame that shows "
+                    "the folder's files, print how long that took, then exit."));
+    parser.addOption(timeStartOption);
+    // The desktop file passes folders or URLs to open. One window shows them, a tab for each.
+    parser.addPositionalArgument(QStringLiteral("locations"),
+                                 QCoreApplication::translate("CommandLine", "Folders to open."),
+                                 QCoreApplication::translate("CommandLine", "[locations...]"));
+    parser.process(arguments);
+
+    CommandLine line;
+    line.timeStart = parser.isSet(timeStartOption);
+    line.checkUi = parser.isSet(checkUiOption) || line.timeStart;
+    line.locations = parser.positionalArguments();
+    return line;
+}

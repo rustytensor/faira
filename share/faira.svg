@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Faira</title>
+  <desc>A filing drawer seen from the front in Tokyo Night colors: three hanging files with staggered tabs (blue, lilac, pale) rise out of a dark drawer that has a label card with a small sparkle and a pull, each piece with a hard shadow, on a transparent background.</desc>
+  <defs>
+    <linearGradient id="main" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#7aa2f7"/>
+      <stop offset="1" stop-color="#7dcfff"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(256 256) scale(1.2) translate(-256 -246)">
+    <!-- Hanging files, back to front; each tab sits further left, so they read as a row of files, not as one folder. -->
+    <g fill="#0e0f17" transform="translate(0 8)">
+      <rect x="100" y="110" width="312" height="140" rx="16"/>
+      <rect x="304" y="88" width="84" height="40" rx="10"/>
+    </g>
+    <g fill="url(#main)">
+      <rect x="100" y="110" width="312" height="140" rx="16"/>
+      <rect x="304" y="88" width="84" height="40" rx="10"/>
+    </g>
+    <g fill="#0e0f17" transform="translate(0 8)">
+      <rect x="100" y="144" width="312" height="120" rx="16"/>
+      <rect x="208" y="122" width="84" height="40" rx="10"/>
+    </g>
+    <g fill="#bb9af7">
+      <rect x="100" y="144" width="312" height="120" rx="16"/>
+      <rect x="208" y="122" width="84" height="40" rx="10"/>
+    </g>
+    <g fill="#0e0f17" transform="translate(0 8)">
+      <rect x="100" y="178" width="312" height="100" rx="16"/>
+      <rect x="112" y="156" width="84" height="40" rx="10"/>
+    </g>
+    <g fill="#c0caf5">
+      <rect x="100" y="178" width="312" height="100" rx="16"/>
+      <rect x="112" y="156" width="84" height="40" rx="10"/>
+    </g>
+    <!-- The drawer front. -->
+    <rect x="84" y="214" width="344" height="178" rx="22" fill="#0e0f17" transform="translate(0 8)"/>
+    <rect x="84" y="214" width="344" height="178" rx="22" fill="#1a1b26" stroke="#3b4261" stroke-width="3"/>
+    <!-- Label card with a sparkle, and the pull. -->
+    <rect x="186" y="254" width="140" height="48" rx="12" fill="#c0caf5"/>
+    <path d="M214 266Q216 276 226 278Q216 280 214 290Q212 280 202 278Q212 276 214 266Z" fill="url(#main)"/>
+    <rect x="238" y="272" width="64" height="12" rx="6" fill="#565f89"/>
+    <rect x="216" y="338" width="80" height="20" rx="10" fill="#0e0f17" transform="translate(0 6)"/>
+    <rect x="216" y="338" width="80" height="20" rx="10" fill="#414868"/>
+  </g>
+</svg>

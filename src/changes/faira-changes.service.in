@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (C) 2026 Marc Mironescu
+
+[Unit]
+Description=Faira change helper (tells the search index what changed)
+Documentation=https://github.com/rustytensor/faira
+
+[Service]
+Type=simple
+ExecStart=@CMAKE_INSTALL_FULL_LIBEXECDIR@/faira-changes --socket /run/faira/changes.sock
+Restart=on-failure
+RestartSec=5
+
+# Its socket lives here; nothing else is written anywhere.
+RuntimeDirectory=faira
+RuntimeDirectoryMode=0755
+UMask=0022
+
+# fanotify needs CAP_SYS_ADMIN, open_by_handle_at needs CAP_DAC_READ_SEARCH; nothing else.
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service fanotify_init fanotify_mark open_by_handle_at
+SystemCallErrorNumber=EPERM
+MemoryMax=64M
+TasksMax=4
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target

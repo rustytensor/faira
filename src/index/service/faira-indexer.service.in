@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (C) 2026 Marc Mironescu
+
+[Unit]
+Description=Faira search index
+Documentation=https://github.com/rustytensor/faira
+
+[Service]
+Type=simple
+ExecStart=@CMAKE_INSTALL_FULL_LIBEXECDIR@/faira-indexer
+# Turned off in Preferences > Index it ends by itself and stays down.
+Restart=on-failure
+RestartSec=10
+
+# The person's own work comes first (the indexer sets these itself too).
+Nice=10
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryHigh=256M
+
+[Install]
+WantedBy=default.target

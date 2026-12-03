@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (C) 2026 Marc Mironescu
+[Desktop Entry]
+Type=Application
+Name=Faira
+GenericName=File Manager
+Comment=Browse and organise your files
+Exec=faira %U
+Icon=faira
+Terminal=false
+StartupNotify=true
+StartupWMClass=faira
+MimeType=inode/directory;
+Categories=System;FileTools;FileManager;
+Keywords=folder;files;browser;explorer;

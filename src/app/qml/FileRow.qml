@@ -20,7 +20,6 @@ Rectangle {
     required property string category
     required property int depth
     required property bool open
-    required property string lines
     required property string path
     required property var modified
 
@@ -48,13 +47,6 @@ Rectangle {
         width: 2
         visible: row.current
         color: Theme.accent
-    }
-
-    TreeGuide {
-        visible: row.browser.tree && row.depth > 0 && row.browser.prefs.treeLines
-        x: Theme.spacing * 1.5
-        height: parent.height
-        lines: row.lines
     }
 
     // The tree's open and close mark for folders.

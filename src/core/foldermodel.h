@@ -162,6 +162,9 @@ public:
     Q_INVOKABLE bool isDirAt(int row) const;
     Q_INVOKABLE bool isOpenAt(int row) const;
     Q_INVOKABLE int depthAt(int row) const;
+    // Every row's depth and whether it is a folder, in row order, in one call:
+    // { depths: [int], folders: [bool] }. What the tree lines are drawn from.
+    Q_INVOKABLE QVariantMap outline() const;
     Q_INVOKABLE QVariantMap get(int row) const;
     Q_INVOKABLE int rowOfPath(const QString &path) const;
     // The first row from `from` on (wrapping round) whose name starts with `prefix`, ignoring

@@ -4,6 +4,24 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-03
+
+### Added
+
+- Tree lines in the list view, the same as in Folio: a guide runs down from each open folder and
+  turns into each of its items with a small curve. Four styles: No lines (the default), Quiet
+  (thin and faint, in the text colour), Git graph (a colour per level, with dots where guides
+  start and at folders) and Trace (quiet, plus the way from the top down to the cursor's item in
+  the accent colour). Chosen from a button in the top bar, View > Tree Lines or Preferences,
+  stepped with `L` and `Shift+L` in the list view, kept across restarts and shared by every tab
+  and window. The lines follow the zoom and the display scale, scroll with the rows and are
+  mirrored right to left. With no lines the rows are never read for them.
+
+### Removed
+
+- The old guide lines drawn from box-drawing characters in each row; the Quiet style takes
+  their place.
+
 ## [0.8.1] - 2026-12-03
 
 ### Fixed

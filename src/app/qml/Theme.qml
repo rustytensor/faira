@@ -79,7 +79,6 @@ QtObject {
     readonly property color hoverRow: mix(background, foreground, 0.05)
     // The cursor in a column the keys are not in (columns view), and the place shown.
     readonly property color restingRow: mix(background, foreground, 0.085)
-    readonly property color treeGuide: mix(background, foreground, 0.2)
     // The list view's table and the README box under it: their outline, and the band along the
     // top of each that says what it holds.
     readonly property color tableBorder: mix(background, foreground, 0.16)

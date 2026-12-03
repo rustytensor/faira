@@ -294,6 +294,34 @@
         <translation>Baum</translation>
     </message>
     <message>
+        <source>No Lines</source>
+        <translation>Keine Linien</translation>
+    </message>
+    <message>
+        <source>Quiet</source>
+        <translation>Dezent</translation>
+    </message>
+    <message>
+        <source>Git Graph</source>
+        <translation>Git-Graph</translation>
+    </message>
+    <message>
+        <source>Trace</source>
+        <translation>Spur</translation>
+    </message>
+    <message>
+        <source>Next Line Style</source>
+        <translation>Nächster Linienstil</translation>
+    </message>
+    <message>
+        <source>Previous Line Style</source>
+        <translation>Vorheriger Linienstil</translation>
+    </message>
+    <message>
+        <source>Tree Lines</source>
+        <translation>Baumlinien</translation>
+    </message>
+    <message>
         <source>Hidden Files</source>
         <translation>Versteckte Dateien</translation>
     </message>
@@ -587,8 +615,16 @@
         <translation>Baumlinien</translation>
     </message>
     <message>
-        <source>Lines that join folders opened in place</source>
-        <translation>Linien, die an Ort und Stelle geöffnete Ordner verbinden</translation>
+        <source>No lines</source>
+        <translation>Keine Linien</translation>
+    </message>
+    <message>
+        <source>Git graph</source>
+        <translation>Git-Graph</translation>
+    </message>
+    <message>
+        <source>Lines that join folders opened in place (L, Shift+L)</source>
+        <translation>Linien, die an Ort und Stelle geöffnete Ordner verbinden (L, Umschalt+L)</translation>
     </message>
     <message>
         <source>Icons from the icon theme</source>
@@ -1424,6 +1460,10 @@
 </context>
 <context>
     <name>HeaderBar</name>
+    <message>
+        <source>Tree Lines</source>
+        <translation>Baumlinien</translation>
+    </message>
     <message>
         <source>Back</source>
         <translation>Zurück</translation>

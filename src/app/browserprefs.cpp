@@ -8,6 +8,7 @@
 #include "browser.h"
 
 #include <QFileInfo>
+#include <QSettings>
 
 #include <algorithm>
 #include <utility>
@@ -19,6 +20,19 @@ using namespace Qt::StringLiterals;
 namespace {
 
 const QStringList onOff{ u"false"_s, u"true"_s };
+// The tree lines' styles, in the order L steps through them.
+const QStringList &lineStyles()
+{
+    static const QStringList styles{ u"off"_s, u"quiet"_s, u"graph"_s, u"trace"_s };
+    return styles;
+}
+
+// Every browser of the program, so a line style chosen in one window reaches the others.
+QList<Browser *> &everyBrowser()
+{
+    static QList<Browser *> browsers;
+    return browsers;
+}
 
 QStringList namesOf(const QAbstractItemModel &model, int role)
 {
@@ -110,14 +124,14 @@ void Browser::addPreferences()
             { },
             { } });
     p.add({ appearance,
-            u"treeLines"_s,
+            u"lineStyle"_s,
             tr("Tree lines"),
-            tr("Lines that join folders opened in place"),
-            Preferences::Toggle,
-            { },
-            onOff,
-            u"appearance/treeLines"_s,
-            u"true"_s,
+            tr("Lines that join folders opened in place (L, Shift+L)"),
+            Preferences::Choice,
+            { tr("No lines"), tr("Quiet"), tr("Git graph"), tr("Trace") },
+            lineStyles(),
+            u"appearance/lineStyle"_s,
+            u"off"_s,
             { },
             { } });
     p.add({ appearance,
@@ -171,8 +185,63 @@ void Browser::applyPreference(const QString &id, const QString &value)
         m_model->setFoldersFirst(on);
         for (qsizetype i = 1; i < m_columns.size(); ++i)
             m_columns.at(i)->model()->setFoldersFirst(on);
+    } else if (id == QLatin1String("lineStyle")) {
+        followLineStyle(true);
     }
     // The other options are read where they are used: the clicks, the grid, the tree, the trash.
+}
+
+void Browser::registerBrowser()
+{
+    everyBrowser().append(this);
+    m_lineStyle = m_prefs->value(u"lineStyle"_s);
+}
+
+void Browser::unregisterBrowser()
+{
+    everyBrowser().removeAll(this);
+}
+
+void Browser::followLineStyle(bool tellOthers)
+{
+    // Another browser's settings object may have written the file.
+    m_settings->sync();
+    const QString style = m_prefs->value(u"lineStyle"_s);
+    if (style == m_lineStyle)
+        return;
+    m_lineStyle = style;
+    m_prefs->refresh(u"lineStyle"_s);
+    emit lineStyleChanged();
+    if (!tellOthers)
+        return;
+    // Each window has its own browsers and settings object; they all keep the one style. A
+    // browser told here already has it when its tabs pass the change on.
+    const QString file = m_settings->fileName();
+    for (Browser *other : std::as_const(everyBrowser())) {
+        if (other != this && other->m_settings->fileName() == file)
+            other->followLineStyle(false);
+    }
+}
+
+void Browser::stepLineStyle(int by)
+{
+    const QStringList &styles = lineStyles();
+    const qsizetype count = styles.size();
+    const qsizetype at = styles.indexOf(m_lineStyle);
+    m_prefs->setValue(u"lineStyle"_s, styles.at(((at < 0 ? 0 : at) + by + count) % count));
+}
+
+bool Browser::listShown() const
+{
+    return m_view == List && !m_searchShown && m_place.isEmpty();
+}
+
+void Browser::openLinesMenu(qreal x, qreal y)
+{
+    m_actions->openMenu(
+            { Actions::Entry::action(u"lines-off"_s), Actions::Entry::action(u"lines-quiet"_s),
+              Actions::Entry::action(u"lines-graph"_s), Actions::Entry::action(u"lines-trace"_s) },
+            QPointF(x, y));
 }
 
 void Browser::clickRow(int row)

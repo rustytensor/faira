@@ -4,7 +4,9 @@
 // The Preferences panel and the pane widths in the main window, driven with the mouse and the
 // keys through the real window on real files.
 
+#include "actions.h"
 #include "browser.h"
+#include "preferences.h"
 #include "uiharness.h"
 
 #include <QFile>
@@ -97,6 +99,33 @@ void choosePaneWidths(UiHarness &ui, const QString &label)
     QTRY_VERIFY(!ui.view(u"preferences"_s));
 }
 
+// The labels of the open menu's level, and which of them is checked.
+QStringList menuLabels(Actions *actions, int level, QString *checked)
+{
+    QStringList labels;
+    const QVariantList items = actions->levels().value(level).toMap().value(u"items"_s).toList();
+    for (const QVariant &v : items) {
+        const QVariantMap item = v.toMap();
+        labels.append(item.value(u"label"_s).toString());
+        if (item.value(u"checked"_s).toBool())
+            *checked = labels.last();
+    }
+    return labels;
+}
+
+// The style the Preferences show for the tree lines: the label of the choice chosen.
+QString prefsLineStyle(Preferences *prefs)
+{
+    for (int row = 0; row < prefs->rowCount(); ++row) {
+        const QModelIndex at = prefs->index(row);
+        if (prefs->data(at, Preferences::IdRole).toString() == u"lineStyle"_s)
+            return prefs->data(at, Preferences::ChoicesRole)
+                    .toStringList()
+                    .value(prefs->data(at, Preferences::ChoiceRole).toInt());
+    }
+    return { };
+}
+
 } // namespace
 
 class PrefsUiTests : public QObject
@@ -107,6 +136,7 @@ private slots:
     void optionsPanelSavesAndApplies();
     void paneWidthsFixedAndProportional();
     void paneWidthsDragAndReset();
+    void lineStyleAgreesInEveryPlace();
 };
 
 void PrefsUiTests::optionsPanelSavesAndApplies()
@@ -246,6 +276,101 @@ void PrefsUiTests::paneWidthsDragAndReset()
     // Dragged past the limit, it stops at 400.
     drag(ui, divider, 300);
     QTRY_COMPARE(widthOf(ui, u"sidebar"_s), 400);
+
+    QCOMPARE(ui.qmlWarnings(), QStringList());
+}
+
+void PrefsUiTests::lineStyleAgreesInEveryPlace()
+{
+    UiHarness ui;
+    QVERIFY(ui.makeTreeFixture());
+    QVERIFY(ui.start({ ui.root() }));
+    QQuickItem *list = ui.view(u"list"_s);
+    QTRY_VERIFY(list);
+    QTRY_COMPARE(UiHarness::shownNames(list), (QStringList{ u"Alpha"_s, u"Zeta"_s, u"e.txt"_s }));
+    ui.press(Qt::Key_T); // the tree
+    QTRY_VERIFY(ui.browser().tree());
+    Browser &browser = ui.browser();
+    Actions *actions = browser.actions();
+    QQuickItem *lines = ui.item(u"treeLines"_s);
+    QVERIFY(lines);
+    const QString conf = ui.settingsFile();
+
+    // Off at first, in all three places.
+    QCOMPARE(browser.lineStyle(), u"off"_s);
+    QVERIFY(actions->isChecked(u"lines-off"_s));
+    QCOMPARE(prefsLineStyle(browser.prefs()), u"No lines"_s);
+
+    // Chosen from the header's button: the View menu and the Preferences say the same.
+    QQuickItem *button = ui.view(u"linesButton"_s);
+    QVERIFY(button);
+    click(ui, button);
+    QTRY_VERIFY(actions->menuOpen());
+    QString checked;
+    const QStringList header = menuLabels(actions, 0, &checked);
+    QCOMPARE(header, (QStringList{ u"No Lines"_s, u"Quiet"_s, u"Git Graph"_s, u"Trace"_s }));
+    QCOMPARE(checked, u"No Lines"_s);
+    actions->choose(0, int(header.indexOf(u"Git Graph"_s)));
+    QTRY_COMPARE(browser.lineStyle(), u"graph"_s);
+    QVERIFY(!actions->menuOpen());
+    QCOMPARE(lines->property("style").toString(), u"graph"_s);
+    QCOMPARE(prefsLineStyle(browser.prefs()), u"Git graph"_s);
+    QCOMPARE(QSettings(conf, QSettings::IniFormat).value(u"appearance/lineStyle"_s).toString(),
+             u"graph"_s);
+    actions->openBarMenu(int(actions->menuTitles().indexOf(u"View"_s)));
+    QString none;
+    const int submenu = int(menuLabels(actions, 0, &none).indexOf(u"Tree Lines"_s));
+    QVERIFY(submenu >= 0);
+    actions->choose(0, submenu);
+    checked.clear();
+    const QStringList view = menuLabels(actions, 1, &checked);
+    QCOMPARE(view,
+             (QStringList{ u"No Lines"_s, u"Quiet"_s, u"Git Graph"_s, u"Trace"_s, QString(),
+                           u"Next Line Style"_s, u"Previous Line Style"_s }));
+    QCOMPARE(checked, u"Git Graph"_s);
+
+    // Chosen from View > Tree Lines.
+    actions->choose(1, int(view.indexOf(u"Trace"_s)));
+    QTRY_COMPARE(browser.lineStyle(), u"trace"_s);
+    QVERIFY(actions->isChecked(u"lines-trace"_s));
+    QCOMPARE(prefsLineStyle(browser.prefs()), u"Trace"_s);
+
+    // Chosen in the Preferences: both menus check it.
+    ui.press(Qt::Key_Comma, Qt::ControlModifier);
+    QTRY_VERIFY(ui.view(u"preferences"_s));
+    QQuickItem *quiet = ui.view(u"prefChoice_lineStyle_Quiet"_s);
+    QVERIFY(quiet);
+    click(ui, quiet);
+    QTRY_COMPARE(browser.lineStyle(), u"quiet"_s);
+    ui.press(Qt::Key_Escape);
+    QTRY_VERIFY(!ui.view(u"preferences"_s));
+    QVERIFY(actions->isChecked(u"lines-quiet"_s));
+    QVERIFY(!actions->isChecked(u"lines-trace"_s));
+    pauseClicks();
+    click(ui, button);
+    QTRY_VERIFY(actions->menuOpen());
+    checked.clear();
+    menuLabels(actions, 0, &checked);
+    QCOMPARE(checked, u"Quiet"_s);
+    actions->closeMenu();
+
+    // L steps on to the next style, Shift+L back; the keyboard shortcut list has both.
+    ui.press(Qt::Key_L);
+    QTRY_COMPARE(browser.lineStyle(), u"graph"_s);
+    QCOMPARE(prefsLineStyle(browser.prefs()), u"Git graph"_s);
+    QTest::qWait(1100); // a pause, so the next key is not typing a name
+    ui.press(Qt::Key_L, Qt::ShiftModifier);
+    QTRY_COMPARE(browser.lineStyle(), u"quiet"_s);
+    QStringList keys;
+    for (const QVariant &v : actions->shortcutList())
+        keys.append(v.toMap().value(u"shortcut"_s).toString());
+    QVERIFY(keys.contains(u"L"_s));
+    QVERIFY(keys.contains(u"Shift+L"_s));
+
+    // A new window starts with it.
+    ui.stop();
+    QVERIFY(ui.start({ ui.root() }));
+    QCOMPARE(ui.browser().lineStyle(), u"quiet"_s);
 
     QCOMPARE(ui.qmlWarnings(), QStringList());
 }

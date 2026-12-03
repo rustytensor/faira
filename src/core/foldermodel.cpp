@@ -404,6 +404,19 @@ int FolderModel::depthAt(int row) const
     return node ? node->depth : -1;
 }
 
+QVariantMap FolderModel::outline() const
+{
+    QVariantList depths;
+    QVariantList folders;
+    depths.reserve(m_rows.size());
+    folders.reserve(m_rows.size());
+    for (const Node *node : m_rows) {
+        depths.append(node->depth);
+        folders.append(node->entry.isDir);
+    }
+    return { { QStringLiteral("depths"), depths }, { QStringLiteral("folders"), folders } };
+}
+
 QVariantMap FolderModel::get(int row) const
 {
     QVariantMap map;

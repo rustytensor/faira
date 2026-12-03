@@ -165,7 +165,8 @@ void MenuUiTests::menuBarHasEveryAction()
     ui.press(Qt::Key_Escape);
     QTRY_VERIFY(!level(ui, 0));
 
-    // The two submenus of View.
+    // The three submenus of View. Tree Lines holds keys of its own, so it counts as a menu
+    // below.
     click(ui, menuTitle(ui, u"View"_s));
     QTRY_VERIFY(level(ui, 0));
     click(ui, menuRow(ui, 0, u"Sort By"_s));
@@ -175,6 +176,13 @@ void MenuUiTests::menuBarHasEveryAction()
     click(ui, menuRow(ui, 0, u"Pane Widths"_s));
     QTRY_COMPARE(menuRows(ui, 1, false),
                  (QStringList{ u"Fixed"_s, u"Automatic"_s, u"Proportional"_s }));
+    click(ui, menuRow(ui, 0, u"Tree Lines"_s));
+    QTRY_COMPARE(menuRows(ui, 1, false),
+                 (QStringList{ u"No Lines"_s, u"Quiet"_s, u"Git Graph"_s, u"Trace"_s,
+                               u"Next Line Style"_s, u"Previous Line Style"_s }));
+    shown.append(menuRows(ui, 1, true));
+    QVERIFY(shown.last().contains(u"Next Line Style|L"_s));
+    QVERIFY(shown.last().contains(u"Previous Line Style|Shift+L"_s));
     ui.press(Qt::Key_Escape);
     ui.press(Qt::Key_Escape);
     QTRY_VERIFY(!level(ui, 0));

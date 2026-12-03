@@ -40,7 +40,6 @@ class Preferences : public QAbstractListModel
     // What the window reads to apply them.
     Q_PROPERTY(bool singleClick READ singleClick NOTIFY valuesChanged)
     Q_PROPERTY(int thumbnailSize READ thumbnailSize NOTIFY valuesChanged)
-    Q_PROPERTY(bool treeLines READ treeLines NOTIFY valuesChanged)
     Q_PROPERTY(bool themeIcons READ themeIcons NOTIFY valuesChanged)
 
 public:
@@ -111,7 +110,6 @@ public:
 
     bool singleClick() const { return isOn(QStringLiteral("singleClick")); }
     int thumbnailSize() const;
-    bool treeLines() const { return isOn(QStringLiteral("treeLines")); }
     // Files and places show the icon theme's icons (else the program's own drawings).
     bool themeIcons() const { return isOn(QStringLiteral("themeIcons")); }
 

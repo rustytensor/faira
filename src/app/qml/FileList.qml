@@ -15,7 +15,7 @@ Item {
     required property Browser browser
 
     ListView {
-        id: view
+        id: rowsView
         objectName: "list"
 
         anchors {
@@ -37,7 +37,7 @@ Item {
             id: band
             objectName: "tableHeader"
 
-            width: view.width
+            width: rowsView.width
             height: Theme.rowHeight + Theme.spaceMedium
             radius: Theme.radius
             color: Theme.tableHeader
@@ -133,12 +133,12 @@ Item {
 
         delegate: FileRow {
             browser: list.browser
-            width: view.width
+            width: rowsView.width
         }
 
         // The README, under the table.
         footer: Item {
-            width: view.width
+            width: rowsView.width
             height: readme.visible ? readme.height + Theme.spaceHuge * 2 : Theme.spacing
 
             Rectangle {
@@ -239,18 +239,27 @@ Item {
 
         Connections {
             target: list.browser
-            function onCursorChanged() { view.followCursor() }
+            function onCursorChanged() { rowsView.followCursor() }
+        }
+
+        // The tree lines, over the rows and under the table's outline.
+        TreeLines {
+            objectName: "treeLines"
+            parent: rowsView.contentItem
+            view: rowsView
+            tree: list.browser.tree
+            style: list.browser.lineStyle
         }
 
         // The table's outline, over the band and the rows, scrolling with them.
         Rectangle {
             objectName: "repoTable"
-            parent: view.contentItem
+            parent: rowsView.contentItem
             z: 10
             x: 0
-            y: view.headerItem ? view.headerItem.y : 0
-            width: view.width
-            height: (view.headerItem ? view.headerItem.height : 0) + view.count * Theme.rowHeight
+            y: rowsView.headerItem ? rowsView.headerItem.y : 0
+            width: rowsView.width
+            height: (rowsView.headerItem ? rowsView.headerItem.height : 0) + rowsView.count * Theme.rowHeight
             radius: Theme.radius
             color: Theme.none
             border.color: Theme.tableBorder
@@ -262,12 +271,12 @@ Item {
     // is on the empty space around the rows. Other buttons go on to the rows below.
     MouseArea {
         objectName: "listContextArea"
-        anchors.fill: view
+        anchors.fill: rowsView
         acceptedButtons: Qt.RightButton
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Files in “%1”").arg(list.browser.folderName)
         onPressed: mouse => {
-            const row = view.indexAt(mouse.x + view.contentX, mouse.y + view.contentY)
+            const row = rowsView.indexAt(mouse.x + rowsView.contentX, mouse.y + rowsView.contentY)
             const at = mapToItem(null, mouse.x, mouse.y)
             list.browser.contextMenuAt(row, at.x, at.y)
         }
@@ -275,21 +284,21 @@ Item {
 
     // The name of the cursor's row, being edited in place.
     RenameField {
-        readonly property FileRow row: view.currentItem as FileRow
+        readonly property FileRow row: rowsView.currentItem as FileRow
 
         ops: list.browser.ops
-        active: view.visible && row !== null
-        x: view.x + (row ? row.textLeft + Theme.iconSize + Theme.spacing - 6 : 0)
-        y: view.y + (row ? row.y - view.contentY : 0) + 2
-        width: Math.max(Theme.tileWidth, view.width - x + view.x - Theme.dateColumn - Theme.spacing * 3)
+        active: rowsView.visible && row !== null
+        x: rowsView.x + (row ? row.textLeft + Theme.iconSize + Theme.spacing - 6 : 0)
+        y: rowsView.y + (row ? row.y - rowsView.contentY : 0) + 2
+        width: Math.max(Theme.tileWidth, rowsView.width - x + rowsView.x - Theme.dateColumn - Theme.spacing * 3)
         height: Theme.rowHeight - 4
     }
 
     // Shown when there is nothing to list.
     Text {
-        anchors.centerIn: view
-        visible: view.count === 0 && !list.browser.model.loading
-        width: Math.min(view.width - Theme.spacing * 4, 420)
+        anchors.centerIn: rowsView
+        visible: rowsView.count === 0 && !list.browser.model.loading
+        width: Math.min(rowsView.width - Theme.spacing * 4, 420)
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         text: list.browser.model.error.length > 0 ? list.browser.model.error : qsTr("This folder is empty.")

@@ -317,6 +317,56 @@ void Browser::addActions()
             [this] { setTree(!m_tree); },
             [this] { return m_view == List; },
             [this] { return m_tree; } });
+    // The tree lines: one setting for every tab and window. Choosing a style always works;
+    // stepping with the keys only in the list view, so there L goes on to type-to-find.
+    const auto lineStyle = [this](const QString &style) {
+        return [this, style] { m_prefs->setValue(u"lineStyle"_s, style); };
+    };
+    const auto isLineStyle = [this](const QString &style) {
+        return [this, style] { return m_lineStyle == style; };
+    };
+    a.add({ u"lines-off"_s,
+            tr("No Lines"),
+            { },
+            { },
+            lineStyle(u"off"_s),
+            { },
+            isLineStyle(u"off"_s) });
+    a.add({ u"lines-quiet"_s,
+            tr("Quiet"),
+            { },
+            { },
+            lineStyle(u"quiet"_s),
+            { },
+            isLineStyle(u"quiet"_s) });
+    a.add({ u"lines-graph"_s,
+            tr("Git Graph"),
+            { },
+            { },
+            lineStyle(u"graph"_s),
+            { },
+            isLineStyle(u"graph"_s) });
+    a.add({ u"lines-trace"_s,
+            tr("Trace"),
+            { },
+            { },
+            lineStyle(u"trace"_s),
+            { },
+            isLineStyle(u"trace"_s) });
+    a.add({ u"lines-next"_s,
+            tr("Next Line Style"),
+            key(Qt::Key_L),
+            { },
+            [this] { stepLineStyle(1); },
+            [this] { return listShown(); },
+            { } });
+    a.add({ u"lines-previous"_s,
+            tr("Previous Line Style"),
+            key(Qt::Key_L, Qt::ShiftModifier),
+            { },
+            [this] { stepLineStyle(-1); },
+            [this] { return listShown(); },
+            { } });
     a.add({ u"hidden"_s,
             tr("Hidden Files"),
             key(Qt::Key_H, ctrl),
@@ -496,6 +546,10 @@ void Browser::addActions()
     const Entry sortMenu = Entry::submenu(
             u"sort"_s, tr("Sort By"),
             { item(u"sort-name"), item(u"sort-size"), item(u"sort-modified"), item(u"sort-kind") });
+    const Entry linesMenu = Entry::submenu(u"lines"_s, tr("Tree Lines"),
+                                           { item(u"lines-off"), item(u"lines-quiet"),
+                                             item(u"lines-graph"), item(u"lines-trace"), sep,
+                                             item(u"lines-next"), item(u"lines-previous") });
     const Entry panesMenu = Entry::submenu(
             u"panes"_s, tr("Pane Widths"),
             { item(u"panes-fixed"), item(u"panes-automatic"), item(u"panes-proportional") });
@@ -533,8 +587,8 @@ void Browser::addActions()
                 item(u"preferences") } },
             { tr("View"),
               { item(u"view-grid"), item(u"view-list"), item(u"view-columns"), item(u"view-graph"),
-                sep, item(u"tree"), item(u"hidden"), sep, item(u"sidebar"), item(u"details"), sep,
-                sortMenu, panesMenu, sep, item(u"reload") } },
+                sep, item(u"tree"), linesMenu, item(u"hidden"), sep, item(u"sidebar"),
+                item(u"details"), sep, sortMenu, panesMenu, sep, item(u"reload") } },
             { tr("Go"),
               { item(u"back"), item(u"forward"), item(u"up"), item(u"home"), sep, item(u"recent"),
                 item(u"trash-place"), sep, item(u"location"), item(u"pin"), sep, item(u"next-tab"),

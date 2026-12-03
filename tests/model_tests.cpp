@@ -35,6 +35,7 @@ private slots:
     void modelSaysWhyAFolderCannotBeRead();
     void treeOpensFoldersInPlace();
     void treeKeepsOpenFoldersThroughChanges();
+    void outlineGivesEveryRowInOneCall();
 };
 
 namespace {
@@ -331,6 +332,34 @@ void ModelTests::treeKeepsOpenFoldersThroughChanges()
     QCOMPARE(depths(model), (QList<int>{ 0, 0, 0 }));
     for (int row = 0; row < model.rowCount(); ++row)
         QVERIFY(!model.isOpenAt(row));
+}
+
+void ModelTests::outlineGivesEveryRowInOneCall()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QVERIFY(makeTree(tmp.path()));
+
+    FolderModel model;
+    model.setPath(tmp.path());
+    QTRY_COMPARE(names(model), list({ "Alpha", "Zeta", "e.txt" }));
+    QVERIFY(model.expand(rowNamed(model, QStringLiteral("Alpha"))));
+    QTRY_COMPARE(names(model), list({ "Alpha", "Beta", "d.txt", "Zeta", "e.txt" }));
+    QVERIFY(model.expand(rowNamed(model, QStringLiteral("Beta"))));
+    QTRY_COMPARE(names(model), list({ "Alpha", "Beta", "c.txt", "d.txt", "Zeta", "e.txt" }));
+
+    // The tree lines read every row from this one call: each row's depth and whether it is a
+    // folder, in row order.
+    const QVariantMap outline = model.outline();
+    QCOMPARE(outline.value(QStringLiteral("depths")).toList(), (QVariantList{ 0, 1, 2, 1, 0, 0 }));
+    QCOMPARE(outline.value(QStringLiteral("folders")).toList(),
+             (QVariantList{ true, true, false, false, true, false }));
+
+    // Closed again, only the folder's own rows are left.
+    QVERIFY(model.collapse(rowNamed(model, QStringLiteral("Alpha"))));
+    const QVariantMap closed = model.outline();
+    QCOMPARE(closed.value(QStringLiteral("depths")).toList(), (QVariantList{ 0, 0, 0 }));
+    QCOMPARE(closed.value(QStringLiteral("folders")).toList(), (QVariantList{ true, true, false }));
 }
 
 QTEST_GUILESS_MAIN(ModelTests)

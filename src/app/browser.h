@@ -61,6 +61,9 @@ class Browser : public QObject
     Q_PROPERTY(View view READ view WRITE setView NOTIFY viewChanged)
     Q_PROPERTY(QString viewName READ viewName NOTIFY viewChanged)
     Q_PROPERTY(bool tree READ tree WRITE setTree NOTIFY treeChanged)
+    // The tree lines' style in effect: off, quiet, graph or trace (a stored value that is none
+    // of them reads as off). Every tab and window of the program shows the same one.
+    Q_PROPERTY(QString lineStyle READ lineStyle NOTIFY lineStyleChanged)
     Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY showHiddenChanged)
     Q_PROPERTY(int pageRows READ pageRows WRITE setPageRows NOTIFY pageRowsChanged)
     Q_PROPERTY(int gridColumns READ gridColumns WRITE setGridColumns NOTIFY gridColumnsChanged)
@@ -427,6 +430,10 @@ public:
     bool tree() const { return m_tree; }
     void setTree(bool on);
 
+    QString lineStyle() const { return m_lineStyle; }
+    // Opens the menu of the four line styles at x, y in the window (the header's button).
+    Q_INVOKABLE void openLinesMenu(qreal x, qreal y);
+
     bool showHidden() const;
     void setShowHidden(bool show);
 
@@ -487,6 +494,7 @@ signals:
     void historyChanged();
     void viewChanged();
     void treeChanged();
+    void lineStyleChanged();
     void showHiddenChanged();
     void pageRowsChanged();
     void gridColumnsChanged();
@@ -574,6 +582,17 @@ private:
     void indexCommand(const QString &command);
     void setIndexStatus(const Faira::IndexStatus &status);
     void applyPreference(const QString &id, const QString &value);
+    // The line style: read again from the settings and, when it changed, told to the window
+    // and to every other browser on the same settings file (browserprefs.cpp).
+    void followLineStyle(bool tellOthers);
+    // Joins and leaves the program's browsers that share the line style.
+    void registerBrowser();
+    void unregisterBrowser();
+    // Stores the style `by` steps along off, quiet, graph, trace from the one in effect (L and
+    // Shift+L).
+    void stepLineStyle(int by);
+    // The list view is what is shown: no search, no place, the view List.
+    bool listShown() const;
     // Open With: the applications for the file under the cursor, the default first, then
     // Always Use for This Type and Other Application (browserapps.cpp).
     QList<Actions::Entry> openWithEntries();
@@ -647,6 +666,7 @@ private:
 
     View m_view = List;
     bool m_tree = false;
+    QString m_lineStyle = QStringLiteral("off");
     int m_pageRows = 10;
     int m_gridColumns = 1;
 

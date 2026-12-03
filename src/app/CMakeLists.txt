@@ -48,7 +48,7 @@ set(rf_qml_files
     qml/FileList.qml
     qml/FileRow.qml
     qml/FileIcon.qml
-    qml/TreeGuide.qml
+    qml/TreeLines.qml
     qml/FileGrid.qml
     qml/FileTile.qml
     qml/ColumnsView.qml

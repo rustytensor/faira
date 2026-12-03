@@ -410,11 +410,53 @@ Rectangle {
         }
     }
 
-    // On the right: the details pane's switch (Ctrl+I), lit while the pane is shown.
+    // On the right: the tree lines' menu, in the list view (lit while lines are drawn), and the
+    // details pane's switch (Ctrl+I), lit while the pane is shown.
     Row {
         id: tools
         anchors { right: parent.right; rightMargin: Theme.spacing; verticalCenter: parent.verticalCenter }
         spacing: 2
+
+        Rectangle {
+            id: linesButton
+            objectName: "linesButton"
+
+            readonly property bool on: bar.browser.lineStyle !== "off"
+            readonly property color mark: on ? Theme.accent : Theme.textMuted
+
+            function openMenu() {
+                const at = linesButton.mapToItem(null, 0, linesButton.height)
+                bar.browser.openLinesMenu(at.x, at.y)
+            }
+
+            visible: bar.browser.view === Browser.List && !bar.browser.searchShown && bar.browser.place.length === 0
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Tree Lines")
+            Accessible.onPressAction: openMenu()
+
+            width: 30
+            height: 30
+            radius: Theme.radius
+            color: on ? Theme.accentSoft : (linesMouse.containsMouse ? Theme.hoverRow : Theme.none)
+            Behavior on color { ColorAnimation { duration: Theme.quick } }
+
+            // A guide with two items off it.
+            Item {
+                anchors.centerIn: parent
+                width: 14
+                height: 14
+                Rectangle { x: 2; y: 1; width: 1.5; height: 10; color: linesButton.mark }
+                Rectangle { x: 2; y: 5; width: 10; height: 1.5; color: linesButton.mark }
+                Rectangle { x: 2; y: 11; width: 10; height: 1.5; color: linesButton.mark }
+            }
+
+            MouseArea {
+                id: linesMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: linesButton.openMenu()
+            }
+        }
 
         Rectangle {
             id: detailsButton

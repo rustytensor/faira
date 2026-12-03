@@ -47,6 +47,28 @@ which is handy for checking a build on a machine without a display
 (`QT_QPA_PLATFORM=offscreen faira --check-ui`). With `--screenshot <file.png>` it also shows the
 window at 1200x800 and saves what it shows as a PNG image.
 
+## Tree lines
+
+With the tree on (`T`), the list view opens folders in place and can draw tree lines that join
+each open folder to what is in it. There are four styles, and no lines by default:
+
+- **No lines**.
+- **Quiet**: thin, faint lines in the text colour.
+- **Git graph**: each level in its own colour (accent, magenta, cyan, orange), with dots, like a
+  git graph.
+- **Trace**: faint lines, with the way from the top folder down to the cursor drawn in the
+  accent colour.
+
+The style is chosen with the button beside Details in the top bar, in View > Tree Lines, or in
+Preferences, and with the keys in the list view:
+
+| Key | Does |
+| --- | --- |
+| `L` | the next style |
+| `Shift+L` | the style before |
+
+Every tab and window follows the one setting.
+
 ## Theme
 
 Faira takes its colours from one `colors.toml`, the first that exists of:

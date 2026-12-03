@@ -294,6 +294,34 @@
         <translation>Arborescence</translation>
     </message>
     <message>
+        <source>No Lines</source>
+        <translation>Aucune ligne</translation>
+    </message>
+    <message>
+        <source>Quiet</source>
+        <translation>Discret</translation>
+    </message>
+    <message>
+        <source>Git Graph</source>
+        <translation>Graphe Git</translation>
+    </message>
+    <message>
+        <source>Trace</source>
+        <translation>Tracé</translation>
+    </message>
+    <message>
+        <source>Next Line Style</source>
+        <translation>Style de lignes suivant</translation>
+    </message>
+    <message>
+        <source>Previous Line Style</source>
+        <translation>Style de lignes précédent</translation>
+    </message>
+    <message>
+        <source>Tree Lines</source>
+        <translation>Lignes de l’arborescence</translation>
+    </message>
+    <message>
         <source>Hidden Files</source>
         <translation>Fichiers cachés</translation>
     </message>
@@ -587,8 +615,16 @@
         <translation>Lignes de l’arborescence</translation>
     </message>
     <message>
-        <source>Lines that join folders opened in place</source>
-        <translation>Lignes qui relient les dossiers ouverts sur place</translation>
+        <source>No lines</source>
+        <translation>Aucune ligne</translation>
+    </message>
+    <message>
+        <source>Git graph</source>
+        <translation>Graphe Git</translation>
+    </message>
+    <message>
+        <source>Lines that join folders opened in place (L, Shift+L)</source>
+        <translation>Lignes qui relient les dossiers ouverts sur place (L, Maj+L)</translation>
     </message>
     <message>
         <source>Icons from the icon theme</source>
@@ -1424,6 +1460,10 @@
 </context>
 <context>
     <name>HeaderBar</name>
+    <message>
+        <source>Tree Lines</source>
+        <translation>Lignes de l’arborescence</translation>
+    </message>
     <message>
         <source>Back</source>
         <translation>Précédent</translation>

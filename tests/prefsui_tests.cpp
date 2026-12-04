@@ -149,8 +149,20 @@ void PrefsUiTests::optionsPanelSavesAndApplies()
 
     ui.press(Qt::Key_Comma, Qt::ControlModifier);
     QTRY_VERIFY(ui.view(u"preferences"_s));
-    QCOMPARE(textsOf(ui, u"prefSection"_s),
-             (QStringList{ u"General"_s, u"Appearance"_s, u"Behaviour"_s }));
+    // The sections from the top of the list to its end: it scrolls when the window is shorter
+    // than every option.
+    QQuickItem *rows = ui.view(u"preferenceRows"_s);
+    QVERIFY(rows);
+    QStringList sections = textsOf(ui, u"prefSection"_s);
+    QVERIFY(QMetaObject::invokeMethod(rows, "positionViewAtEnd"));
+    QTest::qWait(50);
+    for (const QString &section : textsOf(ui, u"prefSection"_s)) {
+        if (!sections.contains(section))
+            sections.append(section);
+    }
+    QVERIFY(QMetaObject::invokeMethod(rows, "positionViewAtBeginning"));
+    QTest::qWait(50);
+    QCOMPARE(sections, (QStringList{ u"General"_s, u"Appearance"_s, u"Behaviour"_s }));
 
     // Default view: Columns, kept in the program's settings file at once.
     QQuickItem *columns = ui.view(u"prefChoice_defaultView_Columns"_s);

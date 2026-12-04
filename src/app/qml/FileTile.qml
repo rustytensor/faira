@@ -51,8 +51,8 @@ Item {
         readonly property bool shown: status === Image.Ready && implicitWidth > 0
 
         anchors.fill: icon
-        // A chosen icon is shown instead of the thumbnail.
-        source: icon.customSource.length > 0 ? "" : tile.browser.thumbnailSource(tile.path, tile.isDir, tile.modified)
+        // A chosen icon is shown instead of the thumbnail, and none while thumbnails are off.
+        source: icon.customSource.length > 0 || !tile.browser.prefs.thumbnails ? "" : tile.browser.thumbnailSource(tile.path, tile.isDir, tile.modified)
         sourceSize { width: icon.size * 2; height: icon.size * 2 }
         asynchronous: true
         fillMode: Image.PreserveAspectFit

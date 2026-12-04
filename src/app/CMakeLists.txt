@@ -14,6 +14,7 @@ qt_add_library(faira-ui SHARED
     browserindex.cpp
     readme.h readme.cpp
     graphcanvas.h graphcanvas.cpp
+    graphtooltippicture.h graphtooltippicture.cpp
     chooser.h chooser.cpp
     iconprovider.h iconprovider.cpp
     themeicons.h themeicons.cpp

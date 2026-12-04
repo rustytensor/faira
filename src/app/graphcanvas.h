@@ -8,6 +8,7 @@
 #include "graphgrowth.h"
 #include "graphmotion.h"
 #include "graphsky.h"
+#include "graphtooltippicture.h"
 
 #include <QColor>
 #include <QElapsedTimer>
@@ -46,6 +47,17 @@ class GraphCanvas : public QQuickItem
     Q_PROPERTY(int tooltipNode READ tooltipNode WRITE setTooltipNode NOTIFY tooltipChanged)
     Q_PROPERTY(QSizeF tooltipSize READ tooltipSize WRITE setTooltipSize NOTIFY tooltipChanged)
     Q_PROPERTY(QRectF tooltipRect READ tooltipRect NOTIFY framed)
+    // Whether the tooltip is the pointer's (Browser.graphHover), not the keys': then the labels
+    // keep clear of it and its node's own label is not drawn.
+    Q_PROPERTY(
+            bool tooltipHovered READ tooltipHovered WRITE setTooltipHovered NOTIFY tooltipChanged)
+    // The picture in the tooltip, and its thumbnail requests waiting or being made now.
+    Q_PROPERTY(GraphTooltipPicture *tooltipPicture READ tooltipPicture WRITE setTooltipPicture
+                       NOTIFY tooltipChanged)
+    Q_PROPERTY(int previewRequests READ previewRequests NOTIFY framed)
+    // Held still (Faira::GraphMotion::setStill): no turning of its own, no inertia, the zoom at
+    // once. For tests and pictures that need the graph where they left it.
+    Q_PROPERTY(bool still READ still WRITE setStill NOTIFY stillChanged)
     // "Watch it grow": whether it runs, the month it is at ("2020-03"), the nodes it has shown.
     Q_PROPERTY(bool growing READ growing NOTIFY growthChanged)
     Q_PROPERTY(QString growthCaption READ growthCaption NOTIFY growthChanged)
@@ -101,6 +113,13 @@ public:
     QSizeF tooltipSize() const { return m_tooltipSize; }
     void setTooltipSize(const QSizeF &size);
     QRectF tooltipRect() const;
+    bool tooltipHovered() const { return m_tooltipHovered; }
+    void setTooltipHovered(bool hovered);
+    GraphTooltipPicture *tooltipPicture() const { return m_tooltipPicture; }
+    void setTooltipPicture(GraphTooltipPicture *picture);
+    int previewRequests() const { return m_tooltipPicture ? m_tooltipPicture->requests() : 0; }
+    bool still() const { return m_motion.still(); }
+    void setStill(bool still);
     bool growing() const { return m_growth.running(); }
     QString growthCaption() const { return m_growth.caption(); }
     int shownCount() const;
@@ -157,6 +176,8 @@ public:
     Q_INVOKABLE QPointF screenPointOf(int node) const;
     // The node drawn under (x, y) of this item, or -1.
     Q_INVOKABLE int nodeAt(qreal x, qreal y) const;
+    // A label's width in the label font, as the labels are placed with.
+    Q_INVOKABLE double labelWidth(const QString &text) { return measure(text); }
     // Starts "Watch it grow" over (G or the button); seekGrowth jumps within it.
     Q_INVOKABLE void watchItGrow();
     Q_INVOKABLE void seekGrowth(double ms);
@@ -172,6 +193,7 @@ signals:
     void builderChanged();
     void selectedChanged();
     void tooltipChanged();
+    void stillChanged();
     void growthChanged();
     void framed();
     void paletteChanged();
@@ -214,6 +236,8 @@ private:
     int m_selected = -1;
     int m_tooltipNode = -1;
     QSizeF m_tooltipSize;
+    bool m_tooltipHovered = false;
+    QPointer<GraphTooltipPicture> m_tooltipPicture;
     int m_hover = -1;
     int m_revision = 0;
     bool m_hovering = false;

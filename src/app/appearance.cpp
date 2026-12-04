@@ -3,6 +3,7 @@
 
 #include "appearance.h"
 
+#include "preferences.h"
 #include "themecolors.h"
 #include "themeicons.h"
 
@@ -342,6 +343,11 @@ void Appearance::reload()
     const QString wanted = ThemeColors::value(readSome(m_settingsFile), QStringLiteral("graph"),
                                               QStringLiteral("look"));
     const GraphLooks::Look look = GraphLooks::chosen(looks, wanted);
+    const QByteArray settings = readSome(m_settingsFile);
+    const QString previews = Preferences::graphPreviewsFor(
+            ThemeColors::value(settings, QStringLiteral("graph"), QStringLiteral("previews")),
+            ThemeColors::value(settings, QStringLiteral("appearance"),
+                               QStringLiteral("thumbnails")));
     QHash<QString, QString> graphColours = themeGraphColours;
     QString graphStyle = themeGraphStyle;
     QString graphPulses = themeGraphPulses;
@@ -371,7 +377,7 @@ void Appearance::reload()
     if (sameLook && looks == m_looks && source == m_source && path == m_path && mode == m_mode
         && colours == m_colours && graphColours == m_graphColours && graphStyle == m_graphStyle
         && graphPulses == m_graphPulses && graphEdges == m_graphEdges && base == m_baseSize
-        && icons == m_iconTheme)
+        && icons == m_iconTheme && previews == m_graphPreviews)
         return;
     const bool iconsChanged = icons != m_iconTheme;
     m_source = source;
@@ -382,6 +388,7 @@ void Appearance::reload()
     m_graphStyle = graphStyle;
     m_graphPulses = graphPulses;
     m_graphEdges = graphEdges;
+    m_graphPreviews = previews;
     m_looks = looks;
     m_baseSize = base;
     m_iconTheme = icons;

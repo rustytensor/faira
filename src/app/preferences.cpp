@@ -161,6 +161,22 @@ int Preferences::thumbnailSize() const
     return size > 0 ? size : 44;
 }
 
+QString Preferences::graphPreviews() const
+{
+    return graphPreviewsFor(value(QStringLiteral("graphPreviews")),
+                            value(QStringLiteral("thumbnails")));
+}
+
+QString Preferences::graphPreviewsFor(const QString &previews, const QString &thumbnails)
+{
+    // Kept values as the file holds them: anything but "off" is the default, the tooltip ("nodes"
+    // included: it asks for the tooltip's preview too), and anything but "false" leaves
+    // thumbnails on.
+    if (thumbnails == QLatin1String("false") || previews == QLatin1String("off"))
+        return QStringLiteral("off");
+    return QStringLiteral("tooltip");
+}
+
 QStringList Preferences::sections() const
 {
     QStringList list;

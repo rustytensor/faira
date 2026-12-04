@@ -68,6 +68,7 @@ private slots:
     void graphGrowsOverTime();
     void graphTwinkleIsExact();
     void graphLabelNotUnderTooltip();
+    void graphTooltipGrowingOnlyHidesLabels();
 };
 
 namespace {
@@ -1710,6 +1711,45 @@ void GraphTests::graphLabelNotUnderTooltip()
     }
     // The check bites: placed without keeping clear, labels would have been under tooltips.
     QVERIFY2(wouldHaveOverlapped > 0, "no tooltip ever covered a label");
+}
+
+void GraphTests::graphTooltipGrowingOnlyHidesLabels()
+{
+    using namespace GraphLook;
+    // At zoom 3 in a 1000 x 1000 view: node 0 (size 250) at (100, 100) and node 1 (size 200)
+    // 20 px right of it, so its label would land on node 0's; then nodes 2.. down the view at
+    // x 500, from y 30, each 20 px below the one before.
+    QList<LabelCandidate> nodes{ { 100, 100, 1, 250, 4, u"first"_s, true },
+                                 { 120, 100, 1, 200, 4, u"second"_s, true } };
+    for (int k = 0; k < 40; ++k)
+        nodes.append({ 500, 30.0 + 20 * k, 1, 180, 4, u"n%1"_s.arg(k), true });
+    const GraphPalette palette;
+    const auto drawn = [](const QList<Label> &labels) {
+        QList<int> list;
+        for (const Label &l : labels)
+            list.append(l.node);
+        return list;
+    };
+
+    // Without a tooltip: node 0's label, not node 1's, and 36 in all.
+    const QList<int> plain = drawn(placeLabels(nodes, 3, 1000, 1000, palette));
+    QVERIFY(plain.contains(0));
+    QVERIFY(!plain.contains(1));
+    QCOMPARE(plain.size(), LabelMost);
+
+    // A tooltip (of a node far down the column) over node 0's label and over the column's label
+    // at y 90 (node 5): both give way, and nothing comes in where they were (node 1 stays off,
+    // and no 37th node is labelled).
+    LabelsAvoid avoid;
+    avoid.node = 41;
+    avoid.box = { 90, 85, 520, 100 };
+    const QList<Label> under = placeLabels(nodes, 3, 1000, 1000, palette, { }, avoid);
+    QList<int> want = plain;
+    want.removeAll(0);
+    want.removeAll(5);
+    QCOMPARE(drawn(under), want);
+    for (const Label &l : under)
+        QVERIFY(!labelBox(l, monospaceWidth(l.text)).overlaps(avoid.box));
 }
 
 QTEST_GUILESS_MAIN(GraphTests)

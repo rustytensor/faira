@@ -580,6 +580,7 @@ void ThemeTests::reportJson()
                            u"label_halo_width"_s,
                            u"look"_s,
                            u"looks"_s,
+                           u"previews"_s,
                            u"pulses"_s,
                            u"ramp"_s,
                            u"selection"_s,
@@ -596,6 +597,8 @@ void ThemeTests::reportJson()
     QCOMPARE(graph.value(u"floor_alpha"_s).toDouble(), 0.0); // no floor in the galaxy
     QCOMPARE(graph.value(u"pulses"_s).toString(), u"dots"_s);
     QCOMPARE(graph.value(u"edges"_s).toString(), u"straight"_s);
+    // No faira.conf: pictures of files in the graph's tooltip.
+    QCOMPARE(graph.value(u"previews"_s).toString(), u"tooltip"_s);
     // No look chosen: the desktop theme's, and the three built-in looks offered.
     QCOMPARE(graph.value(u"look"_s).toString(), u"theme"_s);
     QCOMPARE(graph.value(u"looks"_s).toArray(),

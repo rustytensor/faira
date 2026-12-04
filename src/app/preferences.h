@@ -41,6 +41,8 @@ class Preferences : public QAbstractListModel
     Q_PROPERTY(bool singleClick READ singleClick NOTIFY valuesChanged)
     Q_PROPERTY(int thumbnailSize READ thumbnailSize NOTIFY valuesChanged)
     Q_PROPERTY(bool themeIcons READ themeIcons NOTIFY valuesChanged)
+    Q_PROPERTY(bool thumbnails READ thumbnails NOTIFY valuesChanged)
+    Q_PROPERTY(QString graphPreviews READ graphPreviews NOTIFY valuesChanged)
 
 public:
     enum Kind { Toggle, Choice, Text, Info, Button, Item };
@@ -114,6 +116,12 @@ public:
     int thumbnailSize() const;
     // Files and places show the icon theme's icons (else the program's own drawings).
     bool themeIcons() const { return isOn(QStringLiteral("themeIcons")); }
+    // Pictures of files are shown as their icons (Show thumbnails), in every view.
+    bool thumbnails() const { return isOn(QStringLiteral("thumbnails")); }
+    // Previews in the 3D graph: "tooltip" or "off", and "off" whatever is chosen while
+    // thumbnails are off (graphPreviewsFor(), of the values as kept).
+    QString graphPreviews() const;
+    static QString graphPreviewsFor(const QString &previews, const QString &thumbnails);
 
     // The panel's controls.
     Q_INVOKABLE void toggle(int row);

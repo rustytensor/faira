@@ -492,20 +492,24 @@ QList<Label> placeLabels(const QList<LabelCandidate> &nodes, double zoom, double
     const bool clearOfTooltip = !avoid.box.isEmpty();
     const double alpha = labelAlpha(zoom);
     for (int i : candidates) {
-        if (labels.size() >= LabelMost)
+        // Labels under the tooltip count too (see below).
+        if (taken.size() >= LabelMost)
             break;
         const LabelCandidate &n = nodes.at(i);
         const double x = n.x + n.radius + LabelGap;
         const double y = n.y;
         const double w = measure ? measure(n.name) : monospaceWidth(n.name);
         const Box box{ x, y - LabelHalfHeight, x + w, y + LabelHalfHeight };
-        if (clearOfTooltip && box.overlaps(avoid.box))
-            continue;
         const bool overlaps = std::any_of(taken.cbegin(), taken.cend(),
                                           [&box](const Box &o) { return box.overlaps(o); });
         if (overlaps)
             continue;
+        // A label under the tooltip is not drawn but keeps its place, so the labels it held
+        // off stay off: a tooltip that grows (a picture coming in) hides labels and never
+        // brings others in where it was.
         taken.append(box);
+        if (clearOfTooltip && box.overlaps(avoid.box))
+            continue;
         const bool bright = n.size > LabelBrightSize;
         labels.append({ i, x, y, n.name, bright, bright ? palette.labelBright : palette.labelDim,
                         alpha });

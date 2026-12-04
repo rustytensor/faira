@@ -169,6 +169,18 @@ edge going first along the layout's vertical axis, then across, then in depth, s
 of one folder leave it together and split where they turn. Pulses and trails follow the path,
 around corners and along curves. The built-in Neon Grid look uses circuit edges, Galaxy straight.
 
+### Previews in the graph
+
+Pointing at a file in the graph shows its picture in the tooltip, above its name: the same
+thumbnail the list and the grid show, at most 256 px on its long side (a smaller picture at its own
+size), with the theme's rounded corners. The tooltip appears at once with its text and grows when
+the picture is ready; folders and files without a picture keep the tooltip as it was. Preferences
+> Previews in the 3D graph turns this off (`[graph]`, `previews=off` in `faira.conf`; the default
+is `tooltip`), and Preferences > Show thumbnails (`[appearance]`, `thumbnails=false`) turns
+thumbnails off everywhere, the graph's included. `--print-theme` reports the result as
+`previews` in its `graph` object. Pictures are made off the window's thread, and pointing quickly
+over many files asks only for the one the pointer stops on.
+
 `faira --print-graph-sample <position>` prints the graph of a small fixed sample tree in the
 current look as one JSON object (each node, each edge's path in 3D and on screen, and a pulse at
 `<position>`, 0 to 1, of every edge with its tail and alphas); `--graph-sample-zoom <factor>`

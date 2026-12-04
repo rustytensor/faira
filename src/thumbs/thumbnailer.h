@@ -64,6 +64,9 @@ public:
     quint64 request(const QString &path, int wanted, Done done);
     // After this returns, `done` of that ticket is not running and will not be called.
     void cancel(quint64 ticket);
+    // Drops the request if no worker has taken it yet and returns true; a request already
+    // being worked on goes on and its `done` is called as usual (false).
+    bool cancelWaiting(quint64 ticket);
 
     // The same work, done now on the calling thread.
     Thumbnail make(const QString &path, int wanted);

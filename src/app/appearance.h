@@ -75,6 +75,9 @@ class Appearance : public QObject
     Q_PROPERTY(QString treeMark READ treeMark NOTIFY changed)
     Q_PROPERTY(QString treeMarkHover READ treeMarkHover NOTIFY changed)
     Q_PROPERTY(QStringList graphLookIds READ graphLookIds NOTIFY changed)
+    // Previews in the 3D graph as faira.conf has them ([graph] previews, after [appearance]
+    // thumbnails): "tooltip" or "off" (Preferences::graphPreviewsFor).
+    Q_PROPERTY(QString graphPreviews READ graphPreviews NOTIFY changed)
 
 public:
     // Omarchy's default text size, the one Faira's sizes are drawn for.
@@ -115,6 +118,7 @@ public:
     // Every graph look offered, in the order the menus show them.
     QList<GraphLooks::Look> graphLooks() const { return m_looks; }
     QStringList graphLookIds() const { return GraphLooks::idsOf(m_looks); }
+    QString graphPreviews() const { return m_graphPreviews; }
 
     // Whether the first answers that come later (Hyprland's rounding, the desktop's colour
     // preference) are in, so what is reported is what will be shown.
@@ -160,6 +164,7 @@ private:
     QString m_graphStyle;
     QString m_graphPulses;
     QString m_graphEdges;
+    QString m_graphPreviews = QStringLiteral("tooltip");
     QList<GraphLooks::Look> m_looks;
     GraphLooks::Look m_look;
     double m_baseSize = DesignBaseSize;

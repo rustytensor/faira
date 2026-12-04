@@ -13,6 +13,7 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QMutex>
+#include <QSet>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimeZone>
@@ -75,6 +76,8 @@ private slots:
     void initTestCase();
     void thumbnailsFollowTheSpec();
     void thumbnailsUseInstalledThumbnailers();
+    void hugePictureFailsQuietly();
+    void waitingRequestsCanBeDropped();
 
 private:
     QTemporaryDir m_dir;
@@ -201,6 +204,103 @@ void ThumbsTests::thumbnailsUseInstalledThumbnailers()
     QCOMPARE(stored.size(), QSize(100, 50));
     QCOMPARE(stored.pixel(10, 10), QColor(Qt::red).rgb());
     QCOMPARE(QImage(normal).text(u"Thumb::URI"_s), u"file://"_s + note);
+}
+
+namespace {
+
+QMutex warningsLock;
+QStringList warnings;
+
+void keepWarnings(QtMsgType type, const QMessageLogContext &, const QString &message)
+{
+    if (type != QtDebugMsg && type != QtInfoMsg) {
+        QMutexLocker locker(&warningsLock);
+        warnings.append(message);
+    }
+}
+
+// The PNG chunk checksum (CRC-32 of ISO 3309, as the PNG spec gives it).
+quint32 pngCrc(const QByteArray &bytes)
+{
+    quint32 crc = 0xffffffffu;
+    for (const char byte : bytes) {
+        crc ^= quint8(byte);
+        for (int bit = 0; bit < 8; ++bit)
+            crc = (crc >> 1) ^ (0xedb88320u & (0u - (crc & 1u)));
+    }
+    return crc ^ 0xffffffffu;
+}
+
+QByteArray bigEndian(quint32 v)
+{
+    QByteArray bytes;
+    for (const int shift : { 24, 16, 8, 0 })
+        bytes.append(char((v >> shift) & 0xff));
+    return bytes;
+}
+
+QByteArray pngChunk(const QByteArray &kind, const QByteArray &data)
+{
+    return bigEndian(quint32(data.size())) + kind + data + bigEndian(pngCrc(kind + data));
+}
+
+} // namespace
+
+void ThumbsTests::hugePictureFailsQuietly()
+{
+    // A 20,000 x 20,000 grey PNG (1.5 GiB to decode, over Qt's 256 MiB limit): its header says
+    // so, and it fails at once, with a fail entry and without a word from Qt.
+    const QByteArray header =
+            bigEndian(20000) + bigEndian(20000) + QByteArray("\x08\x00\x00\x00\x00", 5);
+    const QString huge = m_dir.filePath(u"huge.png"_s);
+    QVERIFY(writeText(huge,
+                      QByteArray("\x89PNG\r\n\x1a\n", 8) + pngChunk("IHDR", header)
+                              + pngChunk("IDAT", QByteArray()) + pngChunk("IEND", QByteArray())));
+    {
+        QMutexLocker locker(&warningsLock);
+        warnings.clear();
+    }
+    const QtMessageHandler before = qInstallMessageHandler(keepWarnings);
+    Thumbnailer thumbnailer;
+    const Thumbnail made = ask(thumbnailer, huge, 256);
+    qInstallMessageHandler(before);
+    QCOMPARE(made.status, Thumbnail::Status::Failed);
+    QVERIFY(QFileInfo::exists(m_dir.filePath(u"cache/thumbnails/fail/faira/"_s) + md5Name(huge)));
+    QMutexLocker locker(&warningsLock);
+    QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(u'\n')));
+}
+
+void ThumbsTests::waitingRequestsCanBeDropped()
+{
+    // Twenty pictures asked for at once: four are worked on, the rest wait. The last one is
+    // dropped while it waits (its answer never comes); a request already answered is not.
+    QImage picture(1600, 1200, QImage::Format_RGB32);
+    for (int y = 0; y < picture.height(); ++y)
+        for (int x = 0; x < picture.width(); ++x)
+            picture.setPixel(x, y, qRgb((x * 7 + y) % 256, (y * 3) % 256, (x ^ y) % 256));
+    QVERIFY(QDir().mkpath(m_dir.filePath(u"many"_s)));
+    QStringList paths;
+    for (int k = 0; k < 20; ++k) {
+        paths.append(m_dir.filePath(u"many/p%1.png"_s.arg(k)));
+        QVERIFY(picture.save(paths.last(), "png"));
+    }
+    Thumbnailer thumbnailer;
+    QMutex lock;
+    QSet<QString> answered;
+    QList<quint64> tickets;
+    for (const QString &path : std::as_const(paths)) {
+        tickets.append(thumbnailer.request(path, 256, [&](const Thumbnail &t) {
+            QMutexLocker locker(&lock);
+            answered.insert(t.path);
+        }));
+    }
+    QVERIFY(thumbnailer.cancelWaiting(tickets.last()));
+    thumbnailer.waitForDone();
+    QMutexLocker locker(&lock);
+    QCOMPARE(answered.size(), 19);
+    QVERIFY(!answered.contains(paths.last()));
+    QVERIFY(!thumbnailer.cancelWaiting(tickets.first()));
+    QVERIFY(thumbnailer.peakRunning() <= Thumbnailer::maxRunning());
 }
 
 QTEST_GUILESS_MAIN(ThumbsTests)

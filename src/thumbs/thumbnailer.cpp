@@ -92,6 +92,19 @@ void Thumbnailer::cancel(quint64 ticket)
     }
 }
 
+bool Thumbnailer::cancelWaiting(quint64 ticket)
+{
+    QMutexLocker locker(&m_lock);
+    for (auto it = m_pending.begin(); it != m_pending.end(); ++it) {
+        if (it->ticket == ticket) {
+            m_pending.erase(it);
+            m_live.remove(ticket);
+            return true;
+        }
+    }
+    return false;
+}
+
 void Thumbnailer::waitForDone()
 {
     m_pool.waitForDone();
@@ -222,8 +235,16 @@ QImage Thumbnailer::fromImageReader(const QString &path, int bucket) const
     QImageReader reader(path);
     reader.setAutoTransform(true);
     const QSize size = reader.size();
-    if (size.isValid())
+    if (size.isValid()) {
+        // A picture larger than Qt will decode is a failure, found from its header alone:
+        // reading it would only be refused, with a warning, after the attempt.
+        const QSize decoded =
+                reader.supportsOption(QImageIOHandler::ScaledSize) ? fitted(size, bucket) : size;
+        const qint64 limit = qint64(QImageReader::allocationLimit()) * 1024 * 1024;
+        if (limit > 0 && qint64(decoded.width()) * decoded.height() * 4 > limit)
+            return { };
         reader.setScaledSize(fitted(size, bucket));
+    }
     // Scaled while decoding when the format can; any remainder is done here.
     return fittedImage(reader.read(), bucket);
 }

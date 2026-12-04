@@ -615,6 +615,14 @@
         <translation>Groß</translation>
     </message>
     <message>
+        <source>Show thumbnails</source>
+        <translation>Vorschaubilder zeigen</translation>
+    </message>
+    <message>
+        <source>Pictures of files in the list, the grid and the 3D graph</source>
+        <translation>Bilder der Dateien in der Liste, im Raster und im 3D-Graphen</translation>
+    </message>
+    <message>
         <source>Tree lines</source>
         <translation>Baumlinien</translation>
     </message>
@@ -637,6 +645,22 @@
     <message>
         <source>Lines that join folders opened in place (L, Shift+L)</source>
         <translation>Linien, die an Ort und Stelle geöffnete Ordner verbinden (L, Umschalt+L)</translation>
+    </message>
+    <message>
+        <source>Previews in the 3D graph</source>
+        <translation>Vorschauen im 3D-Graphen</translation>
+    </message>
+    <message>
+        <source>A file&apos;s picture in its tooltip; off while thumbnails are off</source>
+        <translation>Das Bild einer Datei in ihrem Tooltip; aus, solange Vorschaubilder aus sind</translation>
+    </message>
+    <message>
+        <source>In the tooltip</source>
+        <translation>Im Tooltip</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Aus</translation>
     </message>
     <message>
         <source>Icons from the icon theme</source>

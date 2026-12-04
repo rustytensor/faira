@@ -4,6 +4,26 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.15.0] - 2026-12-03
+
+### Added
+
+- Previews in the 3D graph's tooltip: pointing at a file shows its thumbnail above its name, at
+  most 256 px on its long side, with the theme's rounded corners. The tooltip shows its text at
+  once and grows when the picture is ready, keeping its place beside the node; labels give way to
+  it and none moves. Folders and files without a picture keep the tooltip as before. Pictures
+  come from the same thumbnails, cache and rules as the grid, made off the window's thread, and
+  pointing quickly over many files never queues more than a handful of requests. Preferences >
+  Previews in the 3D graph (`[graph] previews`, `tooltip` or `off`) and a new Preferences > Show
+  thumbnails (`[appearance] thumbnails`), which the list, the grid and the graph all follow.
+  `--print-theme` reports `previews` in its `graph` object.
+
+### Fixed
+
+- A picture too large for Qt to decode (over its 256 MiB limit) is counted as having no thumbnail
+  from its header alone, without the attempt and its warning.
+- The list hidden under another view no longer asks for thumbnails of its files.
+
 ## [0.14.1] - 2026-12-03
 
 ### Changed

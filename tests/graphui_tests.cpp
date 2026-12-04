@@ -16,9 +16,19 @@
 #include "graphcanvas.h"
 #include "uiharness.h"
 
+#include "graphtooltippicture.h"
+#include "preferences.h"
+#include "thumbnailer.h"
+
 #include <QSettings>
 
 #include <QColor>
+#include <QDirIterator>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLineF>
+#include <QThread>
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
@@ -178,6 +188,7 @@ private slots:
     void graphGridStyle();
     void graphLookChosen();
     void graphPulseStyles();
+    void gatePreviewTooltip();
 };
 
 void GraphUiTests::init()
@@ -983,6 +994,364 @@ void GraphUiTests::graphLookChosen()
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
     QMutexLocker locker(&messagesLock);
     QVERIFY2(warningsSeen.isEmpty(), qPrintable(warningsSeen.join(u'\n')));
+}
+
+namespace {
+
+// Appends a record, one JSON object on a line, to the file FAIRA_GATE_OUT names (if any).
+void writeRecord(const QJsonObject &record)
+{
+    const QString out = qEnvironmentVariable("FAIRA_GATE_OUT");
+    if (out.isEmpty())
+        return;
+    QFile file(out);
+    if (file.open(QIODevice::WriteOnly | QIODevice::Append))
+        file.write(QJsonDocument(record).toJson(QJsonDocument::Compact) + '\n');
+}
+
+QJsonArray boxOf(const QRectF &box)
+{
+    return { box.left(), box.top(), box.right(), box.bottom() };
+}
+
+// Copies everything in folder `from` into `to`.
+bool copyFolder(const QString &from, const QString &to)
+{
+    if (!QDir().mkpath(to))
+        return false;
+    QDirIterator it(from, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
+                    QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        it.next();
+        const QString target = to + u'/' + QDir(from).relativeFilePath(it.filePath());
+        if (it.fileInfo().isDir()) {
+            if (!QDir().mkpath(target))
+                return false;
+        } else if (!QDir().mkpath(QFileInfo(target).absolutePath())
+                   || !QFile::copy(it.filePath(), target)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A picture of `size` in a colour of its own, saved in the format the name says.
+bool makePicture(const QString &path, QSize size, int seed)
+{
+    QImage image(size, QImage::Format_RGB32);
+    image.fill(QColor::fromHsv((seed * 47) % 360, 160, 200));
+    return QDir().mkpath(QFileInfo(path).absolutePath()) && image.save(path);
+}
+
+// The preferences the environment names (FAIRA_GATE_PREVIEWS, FAIRA_GATE_THUMBNAILS,
+// FAIRA_GATE_LOOK), set as a person sets them.
+void applyGateSettings(Preferences &prefs)
+{
+    if (const QString previews = qEnvironmentVariable("FAIRA_GATE_PREVIEWS"); !previews.isEmpty())
+        prefs.setValue(u"graphPreviews"_s, previews);
+    if (const QString thumbnails = qEnvironmentVariable("FAIRA_GATE_THUMBNAILS");
+        !thumbnails.isEmpty())
+        prefs.setValue(u"thumbnails"_s, thumbnails == u"off"_s ? u"false"_s : u"true"_s);
+    if (const QString look = qEnvironmentVariable("FAIRA_GATE_LOOK"); !look.isEmpty())
+        prefs.setValue(u"graphLook"_s, look);
+}
+
+// Turns the wheel at the canvas's middle: positive notches zoom in, negative ones out.
+void wheelNotches(const UiHarness &ui, GraphCanvas *canvas, int notches)
+{
+    for (int notch = 0; notch < std::abs(notches); ++notch) {
+        const QPointF middle =
+                canvas->mapToScene(QPointF(canvas->width() / 2, canvas->height() / 2));
+        QWheelEvent wheel(middle, ui.window()->mapToGlobal(middle), QPoint(),
+                          QPoint(0, notches > 0 ? 120 : -120), Qt::NoButton, Qt::NoModifier,
+                          Qt::NoScrollPhase, false);
+        QGuiApplication::sendEvent(ui.window(), &wheel);
+    }
+}
+
+// The labels drawn in the canvas's last frame: [node, left, top, right, bottom] each.
+QJsonArray labelsOf(GraphCanvas *canvas)
+{
+    QJsonArray labels;
+    for (const Faira::GraphLook::Label &label : canvas->frame().labels()) {
+        const Faira::GraphLook::Box box =
+                Faira::GraphLook::labelBox(label, canvas->labelWidth(label.text));
+        labels.append(QJsonArray{ label.node, box.left, box.top, box.right, box.bottom });
+    }
+    return labels;
+}
+
+} // namespace
+
+// The graph's tooltip shows a file's thumbnail above its text (Previews in the 3D graph): at
+// once with its text, the picture filling in when ready without moving the tooltip's anchor or
+// the labels; none for folders and for files without a picture; made off the UI thread, and never
+// more than a handful of requests while the pointer runs over many files.
+//
+// The environment may give the folder (FAIRA_GATE_FOLDER), its settings and a file for the
+// records (FAIRA_GATE_OUT, one JSON object a line); then the records are checked elsewhere.
+// Without a folder given, the test makes its own folder of pictures and checks them itself.
+void GraphUiTests::gatePreviewTooltip()
+{
+    UiHarness ui;
+    QString folder = qEnvironmentVariable("FAIRA_GATE_FOLDER");
+    const bool given = !folder.isEmpty();
+    // What the test's own folder holds: each picture's size, and the files without one.
+    QHash<QString, QSize> pictures;
+    QStringList plain;
+    if (!given) {
+        folder = ui.scratch() + u"/pictures"_s;
+        const QList<std::pair<QString, QSize>> made{
+            { u"wide.png"_s, { 600, 400 } },       { u"tall.jpg"_s, { 300, 900 } },
+            { u"small.png"_s, { 40, 30 } },        { u"square.png"_s, { 256, 256 } },
+            { u"inner/deep.png"_s, { 500, 500 } },
+        };
+        int seed = 0;
+        for (const auto &[name, size] : made) {
+            QVERIFY(makePicture(folder + u'/' + name, size, ++seed));
+            pictures.insert(name, size);
+        }
+        for (int k = 0; k < 40; ++k) {
+            const QString name = u"sweep/s%1.png"_s.arg(k, 3, 10, QLatin1Char('0'));
+            QVERIFY(makePicture(folder + u'/' + name, { 320, 240 }, ++seed));
+        }
+        QFile text(folder + u"/notes.txt"_s);
+        QVERIFY(text.open(QIODevice::WriteOnly) && text.write("not a picture\n") > 0);
+        text.close();
+        QFile broken(folder + u"/broken.png"_s);
+        QVERIFY(broken.open(QIODevice::WriteOnly) && broken.write("not a PNG at all\n") > 0);
+        broken.close();
+        plain = { u"notes.txt"_s, u"broken.png"_s };
+    }
+    folder = QFileInfo(folder).absoluteFilePath();
+
+    // The window starts on an empty folder and goes to the graph before the folder is opened,
+    // so no other view asks for a thumbnail of its files.
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_VERIFY(ui.view(u"list"_s));
+    applyGateSettings(*ui.browser().prefs());
+    ui.press(Qt::Key_4, Qt::ControlModifier);
+    QTRY_VERIFY(ui.view(u"graph"_s));
+    Browser &browser = ui.browser();
+    browser.open(folder);
+    QTRY_COMPARE(browser.folder(), folder);
+    Faira::GraphBuilder *graph = browser.graph();
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->isRunning() && graph->count() > 1, 60000);
+    QTRY_VERIFY(canvasOf(ui));
+    GraphCanvas *canvas = canvasOf(ui);
+    canvas->setStill(true);
+    QQuickItem *label = ui.item(u"graphLabel"_s);
+    QQuickItem *labelText = ui.item(u"graphLabelText"_s);
+    auto *picture = qobject_cast<GraphTooltipPicture *>(ui.item(u"graphTooltipPicture"_s));
+    QVERIFY(label && labelText && picture);
+    QObject *theme = themeOf(ui);
+    QVERIFY(theme);
+    QTest::qWait(100);
+
+    const auto pictureState = [picture] { return picture->property("state").toString(); };
+    const auto inCanvas = [canvas](QQuickItem *item) {
+        return item->mapRectToItem(canvas, QRectF(0, 0, item->width(), item->height()));
+    };
+    const auto pointAt = [&browser](int node) {
+        browser.hoverGraphNode(node);
+        QCoreApplication::processEvents();
+    };
+    const auto pointAway = [&](int node) {
+        browser.hoverGraphNode(-1);
+        return QTest::qWaitFor([&] { return browser.graphLabelNode() != node; }, 60000);
+    };
+    const int root = graph->indexOf(folder);
+    const QString sweepFolder = folder + u"/sweep/"_s;
+
+    // 1. Every node but the root, the files under sweep/ left for later.
+    QHash<int, QString> states;
+    QHash<int, QSizeF> shownSizes;
+    for (int node = 0; node < graph->count(); ++node) {
+        const QString path = graph->pathOf(node);
+        if (node == root || path.startsWith(sweepFolder))
+            continue;
+        pointAt(node);
+        const QString textAtHover = label->property("text").toString();
+        const QString stateAtHover = pictureState();
+        const QRectF boxAtHover = canvas->tooltipRect();
+        if (given) {
+            // A picture still loading after 20 s is reported as loading.
+            static_cast<void>(
+                    QTest::qWaitFor([&] { return pictureState() != u"loading"_s; }, 20000));
+        } else {
+            // However busy the machine, the picture comes or is known not to.
+            QTRY_VERIFY_WITH_TIMEOUT(pictureState() != u"loading"_s, 120000);
+        }
+        QCoreApplication::processEvents();
+        const QString state = pictureState();
+        const bool shown = state == u"shown"_s;
+        states.insert(node, state);
+        if (shown)
+            shownSizes.insert(node, QSizeF(picture->width(), picture->height()));
+        writeRecord({
+                { u"kind"_s, u"tooltip"_s },
+                { u"node"_s, node },
+                { u"path"_s, path },
+                { u"dir"_s, graph->isFolder(node) },
+                { u"text_at_hover"_s, textAtHover },
+                { u"state_at_hover"_s, stateAtHover },
+                { u"box_at_hover"_s, boxOf(boxAtHover) },
+                { u"state"_s, state },
+                { u"picture"_s,
+                  shown ? QJsonValue(QJsonArray{ picture->width(), picture->height() })
+                        : QJsonValue(QJsonValue::Null) },
+                { u"picture_box"_s, shown ? QJsonValue(boxOf(inCanvas(picture))) : QJsonValue() },
+                { u"text_box"_s, boxOf(inCanvas(labelText)) },
+                { u"box"_s, boxOf(canvas->tooltipRect()) },
+                { u"radius"_s, picture->radius() },
+                { u"theme_radius"_s, theme->property("radius").toDouble() },
+                { u"view"_s, QJsonArray{ canvas->width(), canvas->height() } },
+                { u"text"_s, label->property("text").toString() },
+        });
+        if (!given) {
+            const QString name = QDir(folder).relativeFilePath(path);
+            const QSizeF drawn(picture->width(), picture->height());
+            // The text is there at once and stays. The picture may already be there too when it
+            // was made that quickly, so its state at hover says nothing about the order.
+            QVERIFY2(!textAtHover.isEmpty(), qPrintable(name));
+            QCOMPARE(label->property("text").toString(), textAtHover);
+            if (!pictures.contains(name))
+                QVERIFY2(stateAtHover != u"shown"_s, qPrintable(name));
+            if (pictures.contains(name)) {
+                // 256 px on the long side, or the picture's own size when it is smaller.
+                const QSize size = pictures.value(name);
+                const int longSide = std::min(256, std::max(size.width(), size.height()));
+                QVERIFY2(shown, qPrintable(name + u": "_s + state));
+                QVERIFY2(qAbs(std::max(drawn.width(), drawn.height()) - longSide) <= 0.5,
+                         qPrintable(name));
+                // The anchor stays (the left edge and the middle) unless the view's edge holds
+                // the tooltip in; the picture is above the text.
+                const QRectF view(0, 0, canvas->width(), canvas->height());
+                const QRectF grown = canvas->tooltipRect();
+                if (view.adjusted(1, 1, -1, -1).contains(boxAtHover)
+                    && view.adjusted(1, 1, -1, -1).contains(grown)) {
+                    QCOMPARE(grown.left(), boxAtHover.left());
+                    QVERIFY(qAbs(grown.center().y() - boxAtHover.center().y()) <= 0.5);
+                }
+                QVERIFY(inCanvas(picture).bottom() <= inCanvas(labelText).top() + 0.5);
+                QCOMPARE(picture->radius(), theme->property("radius").toDouble());
+            } else {
+                QVERIFY2(state == u"none"_s, qPrintable(name + u": "_s + state));
+                QCOMPARE(canvas->tooltipRect(), boxAtHover);
+            }
+        }
+        QVERIFY(pointAway(node));
+    }
+
+    // 2. Zoomed in, the file with a picture nearest the middle: the labels give way to the
+    // grown tooltip, and none moves.
+    wheelNotches(ui, canvas, 6);
+    QTRY_VERIFY(canvas->zoom() > 2.5);
+    QTest::qWait(100);
+    // The files on screen, nearest the middle first; the first that shows a picture is the one.
+    const QPointF middle(canvas->width() / 2, canvas->height() / 2);
+    QList<std::pair<double, int>> onScreen;
+    for (int node = 0; node < graph->count(); ++node) {
+        const QPointF at = canvas->screenPointOf(node);
+        if (graph->isFolder(node) || at.x() < 0 || at.y() < 0 || at.x() > canvas->width()
+            || at.y() > canvas->height() || states.value(node, u"shown"_s) != u"shown"_s)
+            continue;
+        onScreen.append({ QLineF(at, middle).length(), node });
+    }
+    std::sort(onScreen.begin(), onScreen.end());
+    int nearest = -1;
+    QJsonArray labelsAtHover;
+    for (const auto &[distance, node] : std::as_const(onScreen)) {
+        pointAt(node);
+        labelsAtHover = labelsOf(canvas);
+        // With a folder given, a picture still loading after 20 s is reported as loading;
+        // otherwise the wait allows for a busy machine.
+        static_cast<void>(QTest::qWaitFor([&] { return pictureState() != u"loading"_s; },
+                                          given ? 20000 : 120000));
+        QCoreApplication::processEvents();
+        if (pictureState() != u"none"_s) {
+            nearest = node;
+            break;
+        }
+        pointAway(node);
+    }
+    const QJsonArray labelsShown = labelsOf(canvas);
+    writeRecord({ { u"kind"_s, u"tooltip-zoomed"_s },
+                  { u"node"_s, nearest },
+                  { u"zoom"_s, canvas->zoom() },
+                  { u"state"_s, pictureState() },
+                  { u"box"_s, boxOf(canvas->tooltipRect()) },
+                  { u"labels_at_hover"_s, labelsAtHover },
+                  { u"labels"_s, labelsShown } });
+    if (!given) {
+        QVERIFY(nearest >= 0);
+        QCOMPARE(pictureState(), u"shown"_s);
+        const QRectF tip = canvas->tooltipRect();
+        for (const QJsonValue &value : labelsShown) {
+            const QJsonArray l = value.toArray();
+            QVERIFY(l.at(0).toInt() != nearest);
+            const QRectF box(QPointF(l.at(1).toDouble(), l.at(2).toDouble()),
+                             QPointF(l.at(3).toDouble(), l.at(4).toDouble()));
+            QVERIFY(!box.intersects(tip));
+        }
+    }
+    pointAway(nearest);
+    wheelNotches(ui, canvas, -6);
+    QTRY_VERIFY(canvas->zoom() < 1.1);
+
+    // 3. The pointer runs over the files under sweep/, one every 5 ms, and stays on the last.
+    QList<int> sweep;
+    for (int node = 0; node < graph->count(); ++node) {
+        if (graph->pathOf(node).startsWith(sweepFolder) && !graph->isFolder(node))
+            sweep.append(node);
+    }
+    int peak = 0;
+    QElapsedTimer clock;
+    for (const int node : std::as_const(sweep)) {
+        clock.start();
+        pointAt(node);
+        peak = std::max(peak, canvas->previewRequests());
+        if (node != sweep.last())
+            QTest::qWait(5);
+    }
+    // With a folder given, null past 20 s; otherwise the wait allows for a busy machine.
+    const bool lastShown = !sweep.isEmpty()
+            && QTest::qWaitFor([&] { return pictureState() == u"shown"_s; },
+                               given ? 20000 : 120000);
+    const qint64 lastMs = clock.elapsed();
+    writeRecord({ { u"kind"_s, u"sweep"_s },
+                  { u"hovered"_s, int(sweep.size()) },
+                  { u"peak"_s, peak },
+                  { u"last"_s, sweep.isEmpty() ? QString() : graph->pathOf(sweep.last()) },
+                  { u"last_ms"_s, lastShown ? QJsonValue(lastMs) : QJsonValue() } });
+    pointAway(sweep.isEmpty() ? -1 : sweep.last());
+
+    // 4. The end: the UI thread never made a thumbnail, and what was said.
+    const bool uiThreadUsed = ui.thumbnailer().workThreads().contains(QThread::currentThreadId());
+    QStringList warnings = ui.qmlWarnings();
+    {
+        QMutexLocker locker(&messagesLock);
+        warnings += warningsSeen;
+    }
+    writeRecord({ { u"kind"_s, u"end"_s },
+                  { u"ui_thread_used"_s, uiThreadUsed },
+                  { u"warnings"_s, QJsonArray::fromStringList(warnings) } });
+    if (const QString copy = qEnvironmentVariable("FAIRA_GATE_CACHE_COPY"); !copy.isEmpty()) {
+        const QString cache = ui.scratch() + u"/cache/thumbnails"_s;
+        QVERIFY(!QFileInfo::exists(cache) || copyFolder(cache, copy));
+    }
+
+    if (!given) {
+        QCOMPARE(sweep.size(), 40);
+        QVERIFY2(peak <= 5, qPrintable(QString::number(peak)));
+        QVERIFY(lastShown);
+        QVERIFY(!uiThreadUsed);
+        for (const QString &name : std::as_const(plain))
+            QCOMPARE(states.value(graph->indexOf(folder + u'/' + name)), u"none"_s);
+        QCOMPARE(states.value(graph->indexOf(folder + u"/inner"_s)), u"none"_s);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(u'\n')));
+    }
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }
 
 int main(int argc, char **argv)

@@ -33,6 +33,8 @@ Item {
         selected: scene.browser.graphNode
         tooltipNode: label.text.length > 0 ? scene.browser.graphLabelNode : -1
         tooltipSize: Qt.size(label.width, label.height)
+        tooltipHovered: scene.browser.graphHover >= 0
+        tooltipPicture: picture
         background: Theme.graphBackground
         rampStart: Theme.graphRampStart
         rampMiddle: Theme.graphRampMiddle
@@ -67,25 +69,52 @@ Item {
         function onGraphGrowAsked() { canvas.watchItGrow() }
     }
 
-    // The label of the node under the mouse, or else of the node the keys are on.
+    // The label of the node under the mouse, or else of the node the keys are on. A file with a
+    // thumbnail shows it above the text once it is ready (Preferences, "Previews in the 3D
+    // graph"); the label grows to fit it, its left edge and its middle staying where they were.
     Rectangle {
         id: label
         objectName: "graphLabel"
         readonly property string text: scene.browser.graphLabel
+        readonly property int node: scene.browser.graphLabelNode
         // Placed by the canvas, which keeps the labels clear of it.
         readonly property rect box: canvas.tooltipRect
+        readonly property bool pictured: picture.phase === "shown"
         visible: text.length > 0
         x: box.x
         y: box.y
-        width: labelText.implicitWidth + 2 * Theme.spaceMedium
+        width: Math.max(labelText.implicitWidth, pictured ? picture.width : 0) + 2 * Theme.spaceMedium
         height: labelText.implicitHeight + Theme.spaceMedium
+                + (pictured ? picture.height + Theme.spaceMedium : 0)
         radius: Theme.radiusSmall
         color: Qt.alpha(Theme.graphPanel, 0.88)
         border.color: Qt.alpha(Theme.accent, 0.35)
 
+        GraphTooltipPicture {
+            id: picture
+            objectName: "graphTooltipPicture"
+            // Files only: a folder's tooltip stays as it is.
+            path: label.visible && scene.browser.prefs.graphPreviews !== "off"
+                  && label.node >= 0 && !scene.browser.graph.isFolder(label.node)
+                  ? scene.browser.graph.pathOf(label.node) : ""
+            radius: Theme.radius
+            visible: label.pictured
+            x: (label.width - width) / 2
+            y: Theme.spaceMedium
+            state: phase
+            states: [
+                State { name: "none" },
+                State { name: "loading" },
+                State { name: "shown" }
+            ]
+        }
+
         Text {
             id: labelText
-            anchors.centerIn: parent
+            objectName: "graphLabelText"
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.spaceMedium / 2
             text: label.text
             color: Theme.graphLabel
             font.family: Theme.monoFamily

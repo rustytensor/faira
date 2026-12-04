@@ -615,6 +615,14 @@
         <translation>Grande</translation>
     </message>
     <message>
+        <source>Show thumbnails</source>
+        <translation>Afficher les vignettes</translation>
+    </message>
+    <message>
+        <source>Pictures of files in the list, the grid and the 3D graph</source>
+        <translation>Images des fichiers dans la liste, la grille et le graphe 3D</translation>
+    </message>
+    <message>
         <source>Tree lines</source>
         <translation>Lignes de l’arborescence</translation>
     </message>
@@ -637,6 +645,22 @@
     <message>
         <source>Lines that join folders opened in place (L, Shift+L)</source>
         <translation>Lignes qui relient les dossiers ouverts sur place (L, Maj+L)</translation>
+    </message>
+    <message>
+        <source>Previews in the 3D graph</source>
+        <translation>Aperçus dans le graphe 3D</translation>
+    </message>
+    <message>
+        <source>A file&apos;s picture in its tooltip; off while thumbnails are off</source>
+        <translation>L&apos;image d&apos;un fichier dans son infobulle ; désactivé tant que les vignettes le sont</translation>
+    </message>
+    <message>
+        <source>In the tooltip</source>
+        <translation>Dans l&apos;infobulle</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Désactivé</translation>
     </message>
     <message>
         <source>Icons from the icon theme</source>

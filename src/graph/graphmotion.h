@@ -57,6 +57,11 @@ public:
     void touch() { m_idle = 0; }
     // Turns to a given place at once (keys).
     void turnTo(double rotY, double rotX);
+    // Held still: no spin of its own, no inertia after a drag, and the zoom at its target at
+    // once. What is placed by hand (a drag, turnTo) still moves it. For pictures and tests that
+    // need the graph where they left it.
+    void setStill(bool still);
+    bool still() const { return m_still; }
 
     // Moves time on by dt ms (held to 50 ms a step): the zoom eases, the inertia runs out, and
     // after 4 s without input the graph spins.
@@ -71,6 +76,7 @@ private:
     double m_zoomTarget = 1;
     double m_idle = 0;
     bool m_held = false;
+    bool m_still = false;
 };
 
 // How much each node lights up: set when a pulse arrives or a node appears, fading by

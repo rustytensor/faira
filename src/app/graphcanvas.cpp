@@ -285,6 +285,34 @@ void GraphCanvas::setTooltipSize(const QSizeF &size)
     update();
 }
 
+void GraphCanvas::setTooltipHovered(bool hovered)
+{
+    if (hovered == m_tooltipHovered)
+        return;
+    m_tooltipHovered = hovered;
+    emit tooltipChanged();
+    prepare();
+    update();
+}
+
+void GraphCanvas::setTooltipPicture(GraphTooltipPicture *picture)
+{
+    if (picture == m_tooltipPicture)
+        return;
+    m_tooltipPicture = picture;
+    emit tooltipChanged();
+}
+
+void GraphCanvas::setStill(bool still)
+{
+    if (still == m_motion.still())
+        return;
+    m_motion.setStill(still);
+    emit stillChanged();
+    prepare();
+    update();
+}
+
 QRectF GraphCanvas::tooltipRect() const
 {
     const Faira::GraphLook::Box box = m_frame.tooltip();
@@ -381,7 +409,7 @@ void GraphCanvas::prepare()
     view.tooltipNode = m_tooltipNode;
     view.tooltipWidth = m_tooltipSize.width();
     view.tooltipHeight = m_tooltipSize.height();
-    view.tooltipClearsLabels = m_hover >= 0 && m_hover == m_tooltipNode;
+    view.tooltipClearsLabels = m_tooltipHovered;
     const bool pulsing = m_pulseStyle != Faira::GraphPulseStyle::Off;
     m_frame.prepare(view, &m_flash, pulsing ? &m_pulses : nullptr, &m_sky,
                     m_growth.running() ? &m_growth : nullptr,

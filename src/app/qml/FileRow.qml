@@ -126,8 +126,9 @@ Rectangle {
         readonly property bool shown: status === Image.Ready && implicitWidth > 0
 
         anchors.fill: icon
-        // A chosen icon is shown instead of the thumbnail.
-        source: icon.customSource.length > 0 ? "" : row.browser.thumbnailSource(row.path, row.isDir, row.modified)
+        // A chosen icon is shown instead of the thumbnail; none is asked for while thumbnails are off
+        // or the list is hidden behind another view (it stays made under the graph).
+        source: icon.customSource.length > 0 || !row.browser.prefs.thumbnails || !row.visible ? "" : row.browser.thumbnailSource(row.path, row.isDir, row.modified)
         sourceSize { width: Theme.iconSize * 2; height: Theme.iconSize * 2 }
         asynchronous: true
         fillMode: Image.PreserveAspectFit

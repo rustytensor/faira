@@ -39,6 +39,8 @@ void GraphMotion::zoomBy(double factor)
 {
     m_idle = 0;
     m_zoomTarget = std::clamp(m_zoomTarget * factor, ZoomMin, ZoomMax);
+    if (m_still)
+        m_zoom = m_zoomTarget;
 }
 
 void GraphMotion::turnTo(double rotY, double rotX)
@@ -49,9 +51,23 @@ void GraphMotion::turnTo(double rotY, double rotX)
     m_rotX = std::clamp(rotX, -RotXLimit, RotXLimit);
 }
 
+void GraphMotion::setStill(bool still)
+{
+    m_still = still;
+    if (still) {
+        m_velX = m_velY = 0;
+        m_zoom = m_zoomTarget;
+    }
+}
+
 void GraphMotion::step(double dtMs)
 {
     const double dt = std::clamp(dtMs, 0.0, LongestStepMs);
+    if (m_still) {
+        m_velX = m_velY = 0;
+        m_zoom = m_zoomTarget;
+        return;
+    }
     m_zoom += (m_zoomTarget - m_zoom) * (1 - std::exp(-dt / ZoomEaseMs));
     if (m_held)
         return;

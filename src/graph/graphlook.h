@@ -410,7 +410,9 @@ double FAIRAGRAPH_EXPORT labelAlpha(double zoom);
 double FAIRAGRAPH_EXPORT monospaceWidth(const QString &text, int pixelSize = LabelFontPx);
 // The labels of a w x h view: none below zoom 1.6; else the nodes on the view, in front (p > 0.9),
 // shown and at least labelMinSize, biggest first, at most 36, a box never overlapping one placed
-// before, and none for avoid.node or under avoid.box. A label starts LabelGap right of its node's
+// before, and none for avoid.node or under avoid.box (a label under the box is not drawn but
+// still holds its place and counts toward the 36, so a box that grows only hides labels and
+// never brings in others). A label starts LabelGap right of its node's
 // drawn edge (its centre plus its radius), so no node covers its own label at any zoom. Nodes
 // larger than LabelBrightSize get the
 // palette's labelBright, the others its labelDim. `measure` gives a text's width (monospaceWidth

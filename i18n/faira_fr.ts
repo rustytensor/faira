@@ -651,12 +651,16 @@
         <translation>Aperçus dans le graphe 3D</translation>
     </message>
     <message>
-        <source>A file&apos;s picture in its tooltip; off while thumbnails are off</source>
-        <translation>L&apos;image d&apos;un fichier dans son infobulle ; désactivé tant que les vignettes le sont</translation>
+        <source>A file&apos;s picture in its tooltip, and cards on the nearest files when zoomed in; off while thumbnails are off</source>
+        <translation>L&apos;image d&apos;un fichier dans son infobulle, et des cartes sur les fichiers les plus proches en zoomant ; désactivé tant que les vignettes le sont</translation>
     </message>
     <message>
         <source>In the tooltip</source>
         <translation>Dans l&apos;infobulle</translation>
+    </message>
+    <message>
+        <source>Tooltip and cards</source>
+        <translation>Infobulle et cartes</translation>
     </message>
     <message>
         <source>Off</source>

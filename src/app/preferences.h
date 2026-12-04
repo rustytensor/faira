@@ -118,7 +118,8 @@ public:
     bool themeIcons() const { return isOn(QStringLiteral("themeIcons")); }
     // Pictures of files are shown as their icons (Show thumbnails), in every view.
     bool thumbnails() const { return isOn(QStringLiteral("thumbnails")); }
-    // Previews in the 3D graph: "tooltip" or "off", and "off" whatever is chosen while
+    // Previews in the 3D graph: "tooltip", "nodes" (the tooltip and cards on the nodes) or "off",
+    // and "off" whatever is chosen while
     // thumbnails are off (graphPreviewsFor(), of the values as kept).
     QString graphPreviews() const;
     static QString graphPreviewsFor(const QString &previews, const QString &thumbnails);

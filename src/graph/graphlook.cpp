@@ -236,6 +236,18 @@ double bandAlpha(DepthBand band)
     return 0.95;
 }
 
+double cameraDistance(const GraphPoint &point, double rotY, double rotX)
+{
+    // The same turn as project().
+    const double cy = std::cos(rotY), sy = std::sin(rotY);
+    const double cx = std::cos(rotX), sx = std::sin(rotX);
+    const double x1 = point.x * cy + point.z * sy;
+    const double z1 = -point.x * sy + point.z * cy;
+    const double y1 = point.y * cx - z1 * sx;
+    const double z2 = point.y * sx + z1 * cx;
+    return std::hypot(x1, y1, z2 + CameraDistance);
+}
+
 double nodeRadius(double s, int size, double p, double flash)
 {
     return (std::max(1.0, s / 340.0) + size / 100.0) * p * (1 + flash * 1.6);

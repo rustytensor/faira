@@ -651,12 +651,16 @@
         <translation>Vorschauen im 3D-Graphen</translation>
     </message>
     <message>
-        <source>A file&apos;s picture in its tooltip; off while thumbnails are off</source>
-        <translation>Das Bild einer Datei in ihrem Tooltip; aus, solange Vorschaubilder aus sind</translation>
+        <source>A file&apos;s picture in its tooltip, and cards on the nearest files when zoomed in; off while thumbnails are off</source>
+        <translation>Das Bild einer Datei in ihrem Tooltip und Karten auf den nächsten Dateien, wenn hineingezoomt; aus, solange Vorschaubilder aus sind</translation>
     </message>
     <message>
         <source>In the tooltip</source>
         <translation>Im Tooltip</translation>
+    </message>
+    <message>
+        <source>Tooltip and cards</source>
+        <translation>Tooltip und Karten</translation>
     </message>
     <message>
         <source>Off</source>

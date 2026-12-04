@@ -72,6 +72,8 @@ void GraphFrame::setGraph(const QList<GraphPoint> &points, const QList<int> &siz
     m_pathShape.reset();
     m_projected.clear();
     m_radii.clear();
+    m_baseRadii.clear();
+    m_distances.clear();
     m_shown.clear();
     m_labels.clear();
     clear();
@@ -444,12 +446,16 @@ void GraphFrame::prepare(const View &view, const GraphFlash *flash, const GraphP
     // Where every node lands, how large, and whether "Watch it grow" has reached it.
     m_projected.resize(n);
     m_radii.assign(size_t(n), 0.0);
+    m_baseRadii.assign(size_t(n), 0.0);
+    m_distances.assign(size_t(n), 0.0);
     m_shown.assign(size_t(n), 1);
     for (int i = 0; i < n; ++i) {
         m_projected[i] = project(m_points.at(i), view.rotY, view.rotX, frame);
+        m_distances[size_t(i)] = cameraDistance(m_points.at(i), view.rotY, view.rotX);
         if (growth && !growth->shown(i))
             m_shown[size_t(i)] = 0;
         const int size = i < m_sizes.size() ? m_sizes.at(i) : 1;
+        m_baseRadii[size_t(i)] = nodeRadius(frame.s, size, m_projected.at(i).p, 0.0);
         m_radii[size_t(i)] =
                 nodeRadius(frame.s, size, m_projected.at(i).p, flash ? flash->at(i) : 0.0);
     }
@@ -595,6 +601,22 @@ QPointF GraphFrame::pointOf(int node) const
 double GraphFrame::radiusOf(int node) const
 {
     return node >= 0 && size_t(node) < m_radii.size() ? m_radii[size_t(node)] : 0.0;
+}
+
+double GraphFrame::baseRadiusOf(int node) const
+{
+    return node >= 0 && size_t(node) < m_baseRadii.size() ? m_baseRadii[size_t(node)] : 0.0;
+}
+
+double GraphFrame::distanceOf(int node) const
+{
+    return node >= 0 && size_t(node) < m_distances.size() ? m_distances[size_t(node)] : 0.0;
+}
+
+GraphRgb GraphFrame::colourOf(int node) const
+{
+    return GraphLook::groupColour(m_palette,
+                                  node >= 0 && node < m_groups.size() ? m_groups.at(node) : 0);
 }
 
 int GraphFrame::nodeAt(double x, double y) const

@@ -4,6 +4,24 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.16.0] - 2026-12-03
+
+### Added
+
+- Preview cards on the 3D graph's nodes: with Previews in the 3D graph set to Tooltip and
+  cards (`[graph] previews=nodes`), zooming in shows the pictures of the files nearest the camera
+  as small cards above their nodes, facing the viewer, scaled with depth (at most 96 px), with a
+  thin border in the node's colour. At most 40 at once, chosen by distance with a little slack
+  so they do not flicker, fading in and out over about 150 ms, under the labels and never over
+  their own node's label; a card points and clicks as its node. Pictures come from the same
+  thumbnails and cache as the grid, made off the window's thread and kept as at most 120
+  textures. `--print-theme` reports `previews` as `nodes`.
+
+### Fixed
+
+- A JPEG or PNG cut short (a download that stopped) gets no thumbnail instead of one grey below
+  the cut.
+
 ## [0.15.0] - 2026-12-03
 
 ### Added

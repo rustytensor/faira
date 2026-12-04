@@ -7,12 +7,14 @@
 #include "thumbnailcache.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
 #include <QMimeDatabase>
 #include <QProcess>
 #include <QTemporaryDir>
 
+#include <algorithm>
 #include <cmath>
 
 namespace Faira {
@@ -41,6 +43,21 @@ QImage fittedImage(const QImage &image, int bucket)
     if (size == image.size())
         return image;
     return image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+}
+
+// Whether a JPEG or PNG file has its end mark (JPEG's EOI, PNG's IEND chunk) in its last
+// kilobyte, where a whole file has it; other formats are taken as whole.
+bool endsWhole(const QString &path, const QByteArray &format)
+{
+    const bool jpeg = format == "jpeg" || format == "jpg";
+    if (!jpeg && format != "png")
+        return true;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    file.seek(std::max<qint64>(0, file.size() - 1024));
+    const QByteArray tail = file.read(1024);
+    return tail.contains(jpeg ? QByteArray("\xff\xd9", 2) : QByteArray("IEND"));
 }
 
 bool inside(const QString &path, const QString &folder)
@@ -211,9 +228,12 @@ Thumbnail Thumbnailer::make(const QString &path, int wanted)
 
     ++m_attempts;
     QImage made;
-    if (image)
+    // A JPEG or PNG cut short (a download that stopped) decodes to a picture grey below the
+    // cut, by Qt and by the installed programs alike: a failure, not a thumbnail.
+    const bool whole = !image || endsWhole(path, QImageReader::imageFormat(path));
+    if (image && whole)
         made = fromImageReader(path, bucket);
-    if (made.isNull() && !program.isEmpty())
+    if (made.isNull() && whole && !program.isEmpty())
         made = fromInstalled(path, program, bucket);
 
     if (made.isNull()) {

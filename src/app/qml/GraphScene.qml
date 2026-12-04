@@ -35,6 +35,7 @@ Item {
         tooltipSize: Qt.size(label.width, label.height)
         tooltipHovered: scene.browser.graphHover >= 0
         tooltipPicture: picture
+        cardsShown: scene.browser.prefs.graphPreviews === "nodes"
         background: Theme.graphBackground
         rampStart: Theme.graphRampStart
         rampMiddle: Theme.graphRampMiddle

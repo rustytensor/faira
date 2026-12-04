@@ -181,6 +181,16 @@ thumbnails off everywhere, the graph's included. `--print-theme` reports the res
 `previews` in its `graph` object. Pictures are made off the window's thread, and pointing quickly
 over many files asks only for the one the pointer stops on.
 
+With Previews in the 3D graph set to Tooltip and cards (`previews=nodes`), zooming in also shows
+preview cards on the nodes: the files nearest the camera that are on screen show their picture as
+a small card above their node, facing you and scaled with the node's depth (at most 96 px on
+its long side), with a thin border in the node's colour. At most 40 show at once; which files
+get one follows their distance to the camera, with a little slack so cards do not flicker at the
+edge of the set, and cards fade in and out over about 150 ms. Labels are drawn over the cards
+and no card covers its own node's label; pointing at or clicking a card is the same as its
+node. At the opening view no card shows. The pictures are kept as at most 120 textures (well
+under 64 MiB), the least recently used dropped first, and a file removed loses its card.
+
 `faira --print-graph-sample <position>` prints the graph of a small fixed sample tree in the
 current look as one JSON object (each node, each edge's path in 3D and on screen, and a pulse at
 `<position>`, 0 to 1, of every edge with its tail and alphas); `--graph-sample-zoom <factor>`

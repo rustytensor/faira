@@ -3,6 +3,8 @@
 
 #include "graphcanvas.h"
 
+#include "thumbnailprovider.h"
+
 #include <QFontMetricsF>
 #include <QGlyphRun>
 #include <QHoverEvent>
@@ -14,6 +16,7 @@
 #include <QPainterPathStroker>
 #include <QQuickWindow>
 #include <QRawFont>
+#include <QSet>
 #include <QSGGeometryNode>
 #include <QSGImageNode>
 #include <QSGOpacityNode>
@@ -22,6 +25,8 @@
 #include <QSGVertexColorMaterial>
 #include <QTextLayout>
 #include <QWheelEvent>
+#include <QQmlEngine>
+#include <QSGRectangleNode>
 
 #include <algorithm>
 #include <cstring>
@@ -56,7 +61,24 @@ public:
         QPointF offset;
     };
 
-    ~CanvasNode() override { clearHalos(); }
+    // A card's picture on the graphics card, and the image it was made from.
+    struct CardTexture
+    {
+        QSGTexture *texture = nullptr;
+        qint64 key = 0;
+    };
+
+    ~CanvasNode() override
+    {
+        clearHalos();
+        clearCards();
+    }
+    void clearCards()
+    {
+        for (const CardTexture &card : std::as_const(cardTextures))
+            delete card.texture;
+        cardTextures.clear();
+    }
     void clearHalos()
     {
         for (const Halo &halo : std::as_const(haloTextures))
@@ -65,11 +87,13 @@ public:
     }
 
     QSGGeometryNode *shapes = nullptr;
+    QSGNode *cards = nullptr;
     QSGOpacityNode *halos = nullptr;
     QSGTextNode *bright = nullptr;
     QSGTextNode *dim = nullptr;
     QString haloKey;
     QHash<QString, Halo> haloTextures;
+    QHash<int, CardTexture> cardTextures;
 };
 
 // A label's halo: the outline of its glyphs, LabelHaloWidth wide all round, filled in `colour`
@@ -346,6 +370,15 @@ void GraphCanvas::graphBuilt()
         }
     }
     m_frame.setGraph(points, sizes, groups, names, edges);
+    QStringList paths;
+    QList<bool> files;
+    paths.reserve(points.size());
+    files.reserve(points.size());
+    for (int i = 0; i < int(points.size()); ++i) {
+        paths.append(m_builder ? m_builder->pathOf(i) : QString());
+        files.append(m_builder && !m_builder->isFolder(i));
+    }
+    m_cards.setGraph(paths, files);
     m_flash.resize(int(points.size()));
     m_pulses.setEdges(edges);
     m_layouts.clear();
@@ -390,8 +423,46 @@ void GraphCanvas::advance(double ms)
     prepare();
     // The node under a mouse that stays still changes as the graph turns.
     if (m_hovering)
-        setHover(m_frame.nodeAt(m_hoverAt.x(), m_hoverAt.y()));
+        setHover(nodeAt(m_hoverAt.x(), m_hoverAt.y()));
     update();
+    emit advanced();
+}
+
+void GraphCanvas::setCardsShown(bool shown)
+{
+    if (shown == m_cards.enabled())
+        return;
+    // The window's thumbnailer, so the cards share the grid's queue and cache.
+    if (shown && !m_cards.hasThumbnailer()) {
+        if (QQmlEngine *engine = qmlEngine(this)) {
+            if (const auto *provider = dynamic_cast<ThumbnailProvider *>(
+                        engine->imageProvider(ThumbnailProvider::id())))
+                m_cards.setThumbnailer(provider->thumbnailer());
+        }
+    }
+    m_cards.setEnabled(shown);
+    emit cardsShownChanged();
+    prepare();
+    update();
+}
+
+QStringList GraphCanvas::layers() const
+{
+    QStringList layers;
+    if (m_frame.drawnStars() > 0)
+        layers.append(QStringLiteral("sky"));
+    if (m_frame.drawnGridLines() > 0)
+        layers.append(QStringLiteral("floor"));
+    if (m_frame.drawnEdges() > 0)
+        layers.append(QStringLiteral("edges"));
+    if (m_frame.drawnPulses() > 0)
+        layers.append(QStringLiteral("pulses"));
+    if (m_frame.drawnNodes() > 0)
+        layers.append(QStringLiteral("nodes"));
+    if (m_cards.enabled())
+        layers.append(QStringLiteral("cards"));
+    layers.append(QStringLiteral("labels"));
+    return layers;
 }
 
 void GraphCanvas::prepare()
@@ -414,6 +485,7 @@ void GraphCanvas::prepare()
     m_frame.prepare(view, &m_flash, pulsing ? &m_pulses : nullptr, &m_sky,
                     m_growth.running() ? &m_growth : nullptr,
                     [this](const QString &text) { return measure(text); });
+    m_cards.update(m_frame, width(), height(), m_motion.zoom(), m_motion.zoomTarget());
     for (const Faira::GraphLook::Label &label : m_frame.labels())
         layoutFor(label.text);
     m_times.append(double(clock.nsecsElapsed()) / 1e6);
@@ -457,6 +529,9 @@ QPointF GraphCanvas::screenPointOf(int node) const
 
 int GraphCanvas::nodeAt(qreal x, qreal y) const
 {
+    // Cards lie over the nodes.
+    if (const int card = m_cards.cardAt(x, y); card >= 0)
+        return card;
     return m_frame.nodeAt(x, y);
 }
 
@@ -535,14 +610,14 @@ void GraphCanvas::mouseReleaseEvent(QMouseEvent *event)
 {
     m_motion.release();
     if (!m_dragged)
-        emit clicked(m_frame.nodeAt(event->position().x(), event->position().y()));
+        emit clicked(nodeAt(event->position().x(), event->position().y()));
     event->accept();
 }
 
 void GraphCanvas::mouseDoubleClickEvent(QMouseEvent *event)
 {
     m_motion.touch();
-    emit activated(m_frame.nodeAt(event->position().x(), event->position().y()));
+    emit activated(nodeAt(event->position().x(), event->position().y()));
     event->accept();
 }
 
@@ -551,7 +626,7 @@ void GraphCanvas::hoverMoveEvent(QHoverEvent *event)
     m_motion.touch();
     m_hovering = true;
     m_hoverAt = event->position();
-    setHover(m_frame.nodeAt(m_hoverAt.x(), m_hoverAt.y()));
+    setHover(nodeAt(m_hoverAt.x(), m_hoverAt.y()));
 }
 
 void GraphCanvas::hoverLeaveEvent(QHoverEvent *)
@@ -581,6 +656,8 @@ QSGNode *GraphCanvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
         root->shapes->setMaterial(new QSGVertexColorMaterial);
         root->shapes->setFlag(QSGNode::OwnsMaterial);
         root->appendChildNode(root->shapes);
+        root->cards = new QSGNode;
+        root->appendChildNode(root->cards);
         root->halos = new QSGOpacityNode;
         root->appendChildNode(root->halos);
         root->bright = window()->createTextNode();
@@ -652,6 +729,50 @@ QSGNode *GraphCanvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
         image->setFiltering(QSGTexture::Linear);
         image->setRect(QRectF(at + halo.offset, QSizeF(halo.texture->textureSize()) / ratio));
         root->halos->appendChildNode(image);
+    }
+    // The cards, over the nodes and under the labels: each its border, then its picture, at its
+    // opacity. A picture goes to the graphics card once, when it first shows; one no longer kept
+    // is let go.
+    while (QSGNode *card = root->cards->firstChild()) {
+        root->cards->removeChildNode(card);
+        delete card;
+    }
+    const QList<GraphCards::Card> &cards = m_cards.cards();
+    QSet<int> drawn;
+    for (const GraphCards::Card &card : cards) {
+        const QImage image = m_cards.image(card.node);
+        if (image.isNull())
+            continue;
+        drawn.insert(card.node);
+        CanvasNode::CardTexture &texture = root->cardTextures[card.node];
+        if (!texture.texture || texture.key != image.cacheKey()) {
+            delete texture.texture;
+            texture.texture = window()->createTextureFromImage(image);
+            texture.key = image.cacheKey();
+        }
+        auto *fade = new QSGOpacityNode;
+        fade->setOpacity(card.opacity);
+        fade->setFlag(QSGNode::OwnedByParent);
+        QSGRectangleNode *border = window()->createRectangleNode();
+        const double w = GraphCards::BorderWidth;
+        border->setRect(card.box.adjusted(-w, -w, w, w));
+        border->setColor(colourOf(card.border));
+        fade->appendChildNode(border);
+        QSGImageNode *picture = window()->createImageNode();
+        picture->setTexture(texture.texture);
+        picture->setOwnsTexture(false);
+        picture->setFiltering(QSGTexture::Linear);
+        picture->setRect(card.box);
+        fade->appendChildNode(picture);
+        root->cards->appendChildNode(fade);
+    }
+    for (auto it = root->cardTextures.begin(); it != root->cardTextures.end();) {
+        if (!drawn.contains(it.key()) && m_cards.image(it.key()).isNull()) {
+            delete it->texture;
+            it = root->cardTextures.erase(it);
+        } else {
+            ++it;
+        }
     }
     return root;
 }

@@ -113,6 +113,11 @@ public:
     // Where a node was drawn in the last frame, and how large; (-1, -1) and 0 for no node.
     QPointF pointOf(int node) const;
     double radiusOf(int node) const;
+    // A node's radius at its depth without the flash of a pulse arriving, its distance to the
+    // camera in the layout's units, and its colour along the ramp (its group's), in the last frame.
+    double baseRadiusOf(int node) const;
+    double distanceOf(int node) const;
+    GraphRgb colourOf(int node) const;
     // The node drawn under (x, y) in the last frame, or -1: of those whose disc (with a few
     // pixels to spare) covers the point, the one whose centre is nearest.
     int nodeAt(double x, double y) const;
@@ -190,6 +195,8 @@ private:
 
     QList<GraphLook::Projected> m_projected;
     std::vector<double> m_radii;
+    std::vector<double> m_baseRadii;
+    std::vector<double> m_distances;
     std::vector<char> m_shown;
     std::vector<GraphVertex> m_vertices;
     std::vector<quint32> m_indices;

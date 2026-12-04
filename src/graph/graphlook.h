@@ -271,6 +271,9 @@ double FAIRAGRAPH_EXPORT bandAlpha(DepthBand band);
 // r = (max(1.0, s/340) + size/100) * p * (1 + flash*1.6): a file is about a pixel in radius at the
 // opening view.
 double FAIRAGRAPH_EXPORT nodeRadius(double s, int size, double p, double flash);
+// A point's distance to the camera after the turn, in the layout's units (the camera stands
+// CameraDistance in front of the turned graph's middle; zooming does not move it).
+double FAIRAGRAPH_EXPORT cameraDistance(const GraphPoint &point, double rotY, double rotX);
 
 // `from` mixed `share` of the way to `to`, each channel rounded.
 GraphRgb FAIRAGRAPH_EXPORT mix(const GraphRgb &from, const GraphRgb &to, double share);

@@ -189,6 +189,8 @@ private slots:
     void graphLookChosen();
     void graphPulseStyles();
     void gatePreviewTooltip();
+    void gateNodeCards();
+    void gateCardsDrawFast();
 };
 
 void GraphUiTests::init()
@@ -1351,6 +1353,418 @@ void GraphUiTests::gatePreviewTooltip()
         QCOMPARE(states.value(graph->indexOf(folder + u"/inner"_s)), u"none"_s);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(u'\n')));
     }
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
+}
+
+namespace {
+
+QString hexOf(const Faira::GraphRgb &rgb)
+{
+    return QColor(rgb.r, rgb.g, rgb.b).name();
+}
+
+// One frame as the cards see it: the cards drawn, the files eligible for one, the carded nodes,
+// the labels, the layers and the picture cache.
+QJsonObject frameRecord(GraphCanvas *canvas, const QString &phase, qint64 t)
+{
+    const GraphCards &cards = canvas->cards();
+    const Faira::GraphFrame &frame = canvas->frame();
+    QJsonArray drawn;
+    QJsonObject nodes;
+    for (const GraphCards::Card &card : cards.cards()) {
+        const QRectF &b = card.box;
+        drawn.append(QJsonObject{
+                { u"node"_s, card.node },
+                { u"path"_s, card.path },
+                { u"box"_s, boxOf(b) },
+                { u"corners"_s,
+                  QJsonArray{ QJsonArray{ b.left(), b.top() }, QJsonArray{ b.right(), b.top() },
+                              QJsonArray{ b.right(), b.bottom() },
+                              QJsonArray{ b.left(), b.bottom() } } },
+                { u"opacity"_s, card.opacity },
+                { u"in_set"_s, card.inSet },
+                { u"border"_s, hexOf(card.border) },
+                { u"border_width"_s, GraphCards::BorderWidth },
+        });
+        const QPointF at = frame.pointOf(card.node);
+        nodes.insert(QString::number(card.node),
+                     QJsonObject{ { u"point"_s, QJsonArray{ at.x(), at.y() } },
+                                  { u"radius"_s, frame.baseRadiusOf(card.node) },
+                                  { u"colour"_s, hexOf(frame.colourOf(card.node)) } });
+    }
+    QJsonArray eligible;
+    for (const GraphCards::Eligible &e : cards.eligible())
+        eligible.append(QJsonObject{ { u"node"_s, e.node }, { u"distance"_s, e.distance } });
+    QJsonArray textureNodes;
+    for (const int node : cards.textureNodes())
+        textureNodes.append(node);
+    return { { u"kind"_s, u"frame"_s },
+             { u"phase"_s, phase },
+             { u"t"_s, t },
+             { u"zoom"_s, canvas->zoom() },
+             { u"view"_s, QJsonArray{ canvas->width(), canvas->height() } },
+             { u"cards"_s, drawn },
+             { u"eligible"_s, eligible },
+             { u"nodes"_s, nodes },
+             { u"labels"_s, labelsOf(canvas) },
+             { u"layers"_s, QJsonArray::fromStringList(canvas->layers()) },
+             { u"textures"_s, cards.textureCount() },
+             { u"texture_bytes"_s, cards.textureBytes() },
+             { u"texture_nodes"_s, textureNodes } };
+}
+
+// Drags the graph by `by` pixels from the canvas's middle, in steps over about `ms`.
+void dragBy(const UiHarness &ui, GraphCanvas *canvas, QPointF by, int ms)
+{
+    const QPointF from = canvas->mapToScene(QPointF(canvas->width() / 2, canvas->height() / 2));
+    const int steps = std::max(1, ms / 25);
+    QTest::mousePress(ui.window(), Qt::LeftButton, Qt::NoModifier, from.toPoint());
+    for (int k = 1; k <= steps; ++k) {
+        QTest::qWait(ms / steps);
+        QTest::mouseMove(ui.window(), (from + by * k / steps).toPoint());
+    }
+    QTest::mouseRelease(ui.window(), Qt::LeftButton, Qt::NoModifier, (from + by).toPoint());
+}
+
+// Opens `folder` in the graph of a window started on an empty folder, with the settings the
+// environment names (previews `previews` when it names none), so no other view asks for
+// thumbnails. Returns the canvas, or null.
+GraphCanvas *openGraph(UiHarness &ui, const QString &folder, const QString &previews)
+{
+    if (!ui.start({ ui.root() }) || !QTest::qWaitFor([&] { return ui.view(u"list"_s); }, 20000))
+        return nullptr;
+    Preferences &prefs = *ui.browser().prefs();
+    prefs.setValue(u"graphPreviews"_s, previews);
+    applyGateSettings(prefs);
+    ui.press(Qt::Key_4, Qt::ControlModifier);
+    if (!QTest::qWaitFor([&] { return ui.view(u"graph"_s); }, 20000))
+        return nullptr;
+    Browser &browser = ui.browser();
+    browser.open(folder);
+    Faira::GraphBuilder *graph = browser.graph();
+    if (!QTest::qWaitFor(
+                [&] {
+                    return browser.folder() == folder && !graph->isRunning() && graph->count() > 1;
+                },
+                120000))
+        return nullptr;
+    static_cast<void>(QTest::qWaitFor([&] { return canvasOf(ui) != nullptr; }, 20000));
+    return canvasOf(ui);
+}
+
+} // namespace
+
+// Preview cards on the files nearest the camera (Previews in the 3D graph: "Tooltip and
+// cards"): none at the opening view; zoomed in, at most 40 at once, pictures only, above their
+// node, then gone at the opening view again; a card is its node to the pointer; a removed file
+// loses its card. Every frame is written to FAIRA_GATE_OUT when it names a file, in phases: open,
+// zoomed (the wheel, a drag, then the graph left to turn), pointer, tour (turns and zooms),
+// missing, out.
+void GraphUiTests::gateNodeCards()
+{
+    UiHarness ui;
+    QString folder = qEnvironmentVariable("FAIRA_GATE_FOLDER");
+    const bool given = !folder.isEmpty();
+    QSet<QString> pictures;
+    if (!given) {
+        folder = ui.scratch() + u"/cards"_s;
+        int seed = 0;
+        // Six folders of fifty pictures, wide and tall in turn, and a note in each.
+        for (int group = 0; group < 6; ++group) {
+            for (int k = 0; k < 50; ++k) {
+                const QString name = u"g%1/img%2.png"_s.arg(group).arg(k, 2, 10, QLatin1Char('0'));
+                QVERIFY(makePicture(folder + u'/' + name,
+                                    k % 2 == 0 ? QSize(300, 200) : QSize(200, 300), ++seed));
+                pictures.insert(folder + u'/' + name);
+            }
+            QFile text(folder + u"/g%1/notes.txt"_s.arg(group));
+            QVERIFY(text.open(QIODevice::WriteOnly) && text.write("not a picture\n") > 0);
+        }
+    }
+    folder = QFileInfo(folder).absoluteFilePath();
+    GraphCanvas *canvas = openGraph(ui, folder, u"nodes"_s);
+    QVERIFY(canvas);
+    Browser &browser = ui.browser();
+
+    QElapsedTimer clock;
+    clock.start();
+    QString phase;
+    // What the test checks itself: the most cards drawn at once, cards seen once zoomed in,
+    // cards at the opening view, cards of files that are not pictures.
+    int most = 0;
+    int zoomedCards = 0;
+    int openingCards = 0;
+    QStringList notPictures;
+    const auto made = connect(canvas, &GraphCanvas::advanced, canvas, [&] {
+        if (phase.isEmpty())
+            return;
+        writeRecord(frameRecord(canvas, phase, clock.elapsed()));
+        int shown = 0;
+        for (const GraphCards::Card &card : canvas->cards().cards()) {
+            shown += card.opacity > 0;
+            if (!given && !pictures.contains(card.path))
+                notPictures.append(card.path);
+        }
+        most = std::max(most, shown);
+        if (phase == u"zoomed"_s)
+            zoomedCards += shown;
+        if (phase == u"open"_s)
+            openingCards += shown;
+    });
+
+    // 1. The opening view.
+    phase = u"open"_s;
+    QTest::qWait(1000);
+
+    // 2. Eight notches in over half a second, a drag of 400 px over 2 s, then 3 s more.
+    phase = u"zoomed"_s;
+    for (int notch = 0; notch < 8; ++notch) {
+        wheelNotches(ui, canvas, 1);
+        QTest::qWait(60);
+    }
+    dragBy(ui, canvas, QPointF(400, 0), 2000);
+    QTest::qWait(3000);
+
+    // 3. The pointer on up to three cards, away from their node's disc and every other card and
+    // node: the card is its node, hovered and then clicked.
+    // Its frames belong to the zoomed recording, which goes on meanwhile.
+    const auto offEverythingElse = [canvas](const GraphCards::Card &card, QPointF at) {
+        const Faira::GraphFrame &frame = canvas->frame();
+        for (const GraphCards::Card &other : canvas->cards().cards()) {
+            const double w = GraphCards::BorderWidth;
+            if (other.node != card.node && other.box.adjusted(-w, -w, w, w).contains(at))
+                return false;
+        }
+        for (int node = 0; node < frame.nodeCount(); ++node) {
+            if (frame.drawn(node)
+                && QLineF(at, frame.pointOf(node)).length()
+                        <= frame.radiusOf(node) + Faira::GraphFrame::PickSlack + 1)
+                return false;
+        }
+        return true;
+    };
+    // In the view, clear of its edges, the tooltip and the button below.
+    const auto inView = [canvas](QPointF at) {
+        return at.x() > 4 && at.y() > 4 && at.x() < canvas->width() - 4
+                && at.y() < canvas->height() - 70 && !canvas->tooltipRect().contains(at);
+    };
+    int pointed = 0;
+    QSet<int> pointedAt;
+    for (int tries = 0; tries < 40 && pointed < 3; ++tries) {
+        const QList<GraphCards::Card> cards = canvas->cards().cards();
+        std::optional<std::pair<GraphCards::Card, QPointF>> target;
+        for (qsizetype k = cards.size() - 1; k >= 0 && !target; --k) {
+            const GraphCards::Card &card = cards.at(k);
+            if (!card.inSet || card.opacity < 0.99 || pointedAt.contains(card.node))
+                continue;
+            for (int gy = 1; gy < 5 && !target; ++gy) {
+                for (int gx = 1; gx < 5 && !target; ++gx) {
+                    const QPointF at(card.box.left() + card.box.width() * gx / 5,
+                                     card.box.top() + card.box.height() * gy / 5);
+                    if (inView(at) && offEverythingElse(card, at))
+                        target = std::make_pair(card, at);
+                }
+            }
+        }
+        if (!target) {
+            QTest::qWait(100);
+            continue;
+        }
+        const auto &[card, at] = *target;
+        const QPointF centre = canvas->frame().pointOf(card.node);
+        const QPoint inWindow = canvas->mapToScene(at).toPoint();
+        QTest::mouseMove(ui.window(), inWindow);
+        QCoreApplication::processEvents();
+        const int hovered = browser.graphHover();
+        QTest::mouseClick(ui.window(), Qt::LeftButton, Qt::NoModifier, inWindow);
+        QCoreApplication::processEvents();
+        const int selected = browser.graphNode();
+        writeRecord({ { u"kind"_s, u"pointer"_s },
+                      { u"node"_s, card.node },
+                      { u"box"_s, boxOf(card.box) },
+                      { u"point"_s, QJsonArray{ at.x(), at.y() } },
+                      { u"node_info"_s,
+                        QJsonObject{ { u"point"_s, QJsonArray{ centre.x(), centre.y() } },
+                                     { u"radius"_s, canvas->frame().radiusOf(card.node) } } },
+                      { u"hovered"_s, hovered },
+                      { u"selected"_s, selected } });
+        if (!given) {
+            QCOMPARE(hovered, card.node);
+            QCOMPARE(selected, card.node);
+        }
+        ++pointed;
+        pointedAt.insert(card.node);
+        QTest::qWait(100);
+    }
+    QTest::mouseMove(ui.window(), QPoint(1, 1));
+
+    // 4. A tour: twelve turns of 30 degrees, the zoom going between 2.5 and 6, for at least 6 s.
+    phase = u"tour"_s;
+    QElapsedTimer tour;
+    tour.start();
+    const double turn = qDegreesToRadians(30.0) / Faira::GraphMotion::DragTurnPerPx;
+    // Sideways, down, sideways, up: round the graph and over it, each pause letting the cards
+    // settle.
+    const QList<QPointF> ways{ { turn, 0 }, { 0, turn }, { turn, 0 }, { 0, -turn } };
+    // The zoom goes between 2.5 and 6 by the wheel, a notch every 80 ms, as a hand turns it.
+    const double perNotch = 120 * Faira::GraphMotion::WheelPerUnit;
+    for (int k = 0; k < 12; ++k) {
+        const double zoom = k % 2 == 0 ? 6.0 : 2.5;
+        const int notches =
+                int(std::lround(std::log(zoom / canvas->motion().zoomTarget()) / perNotch));
+        for (int notch = 0; notch < std::abs(notches); ++notch) {
+            wheelNotches(ui, canvas, notches > 0 ? 1 : -1);
+            QTest::qWait(80);
+        }
+        dragBy(ui, canvas, ways.at(k % ways.size()), 400);
+        QTest::qWait(250);
+    }
+    if (tour.elapsed() < 6000)
+        QTest::qWait(int(6000 - tour.elapsed()));
+
+    // 5. The file of a card shown is removed: its card goes.
+    // Its frames belong to the tour's recording, which goes on meanwhile.
+    QString removed;
+    for (const GraphCards::Card &card : canvas->cards().cards()) {
+        if (card.inSet && card.opacity >= 0.99) {
+            removed = card.path;
+            break;
+        }
+    }
+    if (!removed.isEmpty()) {
+        QVERIFY(QFile::remove(removed));
+        QTest::qWait(2000);
+        bool after = false;
+        for (const GraphCards::Card &card : canvas->cards().cards())
+            after = after || card.path == removed;
+        writeRecord({ { u"kind"_s, u"missing"_s },
+                      { u"path"_s, removed },
+                      { u"card_after"_s, after } });
+        if (!given)
+            QVERIFY2(!after, qPrintable(removed));
+    }
+
+    // 6. Back at the opening zoom.
+    phase = u"out"_s;
+    canvas->motion().zoomBy(1.0 / canvas->motion().zoomTarget());
+    QTest::qWait(2000);
+    const int atTheEnd = int(canvas->cards().cards().size());
+    phase.clear();
+    disconnect(made);
+
+    // 7. The end.
+    const bool uiThreadUsed = ui.thumbnailer().workThreads().contains(QThread::currentThreadId());
+    QStringList warnings = ui.qmlWarnings();
+    {
+        QMutexLocker locker(&messagesLock);
+        warnings += warningsSeen;
+    }
+    writeRecord({ { u"kind"_s, u"end"_s },
+                  { u"ui_thread_used"_s, uiThreadUsed },
+                  { u"warnings"_s, QJsonArray::fromStringList(warnings) } });
+    if (!given) {
+        QCOMPARE(openingCards, 0);
+        QVERIFY(zoomedCards > 0);
+        QVERIFY2(most <= GraphCards::MostShown, qPrintable(QString::number(most)));
+        QVERIFY2(notPictures.isEmpty(), qPrintable(notPictures.join(u", "_s)));
+        QCOMPARE(atTheEnd, 0);
+        QVERIFY(pointed > 0);
+        QVERIFY(!uiThreadUsed);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(u'\n')));
+    }
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
+}
+
+// The graph of 2,600 nodes (600 of them pictures) with cards on, zoomed in until they show, keeps
+// drawing as graphDrawsFast measures it, and writes what it saw to FAIRA_GATE_OUT when it names
+// a file. The previews and the look come from the environment (by default cards and Neon Grid).
+void GraphUiTests::gateCardsDrawFast()
+{
+    UiHarness ui;
+    QString folder = qEnvironmentVariable("FAIRA_GATE_FOLDER");
+    const bool given = !folder.isEmpty();
+    if (!given) {
+        folder = ui.scratch() + u"/speed"_s;
+        int made = 0;
+        for (int d = 0; d < 100; ++d) {
+            for (int k = 0; k < 25 && made < 2499; ++k, ++made) {
+                const QString name = u"%1/d%2/f%3"_s.arg(folder)
+                                             .arg(d, 3, 10, QLatin1Char('0'))
+                                             .arg(k, 2, 10, QLatin1Char('0'));
+                if (k < 6) {
+                    QVERIFY(makePicture(name + u".png"_s, { 320, 240 }, made));
+                } else {
+                    QVERIFY(QDir().mkpath(QFileInfo(name).absolutePath()));
+                    QFile text(name + u".txt"_s);
+                    QVERIFY(text.open(QIODevice::WriteOnly));
+                }
+            }
+        }
+        if (qEnvironmentVariableIsEmpty("FAIRA_GATE_LOOK"))
+            qputenv("FAIRA_GATE_LOOK", "neon-grid");
+    }
+    folder = QFileInfo(folder).absoluteFilePath();
+    GraphCanvas *canvas = openGraph(ui, folder, u"nodes"_s);
+    if (!given)
+        qunsetenv("FAIRA_GATE_LOOK");
+    QVERIFY(canvas);
+    QCOMPARE(ui.browser().graph()->count(), 2600);
+
+    // Zoomed in until cards show: five notches, then more if needed.
+    wheelNotches(ui, canvas, 5);
+    QTRY_VERIFY(canvas->zoom() > 2.3);
+    for (int notch = 0;
+         notch < 4 && !QTest::qWaitFor([&] { return !canvas->cards().cards().isEmpty(); }, 30000);
+         ++notch)
+        wheelNotches(ui, canvas, 1);
+    QVERIFY(!canvas->cards().cards().isEmpty());
+
+    int cardsMost = 0;
+    const auto counted = connect(canvas, &GraphCanvas::advanced, canvas, [&] {
+        cardsMost = std::max(cardsMost, int(canvas->cards().cards().size()));
+    });
+    QElapsedTimer clock;
+    clock.start();
+    QMutex swapsLock;
+    QList<qint64> swaps;
+    const auto swapped = connect(
+            ui.window(), &QQuickWindow::frameSwapped, ui.window(),
+            [&] {
+                QMutexLocker locker(&swapsLock);
+                swaps.append(clock.nsecsElapsed());
+            },
+            Qt::DirectConnection);
+    canvas->clearPrepareTimes();
+    QTRY_VERIFY_WITH_TIMEOUT(canvas->prepareTimes().size() >= 120, 120000);
+    disconnect(swapped);
+    disconnect(counted);
+
+    QMutexLocker locker(&swapsLock);
+    QList<double> gaps;
+    for (qsizetype k = 5; k < swaps.size(); ++k)
+        gaps.append(double(swaps.at(k) - swaps.at(k - 1)) / 1e6);
+    std::sort(gaps.begin(), gaps.end());
+    const double p95 = gaps.isEmpty() ? 0 : gaps.at(qsizetype(std::ceil(gaps.size() * 0.95)) - 1);
+    const double longest = gaps.isEmpty() ? 0 : gaps.last();
+    writeRecord({ { u"kind"_s, u"speed"_s },
+                  { u"nodes"_s, ui.browser().graph()->count() },
+                  { u"previews"_s, ui.browser().prefs()->graphPreviews() },
+                  { u"edges"_s, canvas->graphEdges() },
+                  { u"pulses"_s, canvas->graphPulses() },
+                  { u"cards_max"_s, cardsMost },
+                  { u"frames"_s, int(swaps.size()) },
+                  { u"p95"_s, p95 },
+                  { u"longest"_s, longest } });
+    qInfo().noquote() << u"with cards: %1 frames, 95th percentile %2 ms, longest %3 ms, up to %4 "
+                         u"cards"_s.arg(swaps.size())
+                                 .arg(p95)
+                                 .arg(longest)
+                                 .arg(cardsMost);
+    // How fast it draws is checked where the machine is known to be quiet (graphDrawsFast here);
+    // this checks that it drew, with cards.
+    QVERIFY(cardsMost >= 1);
+    QVERIFY2(swaps.size() >= 60, qPrintable(QString::number(swaps.size())));
+    locker.unlock();
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }
 

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "graphbuilder.h"
+#include "graphcards.h"
 #include "graphframe.h"
 #include "graphgrowth.h"
 #include "graphmotion.h"
@@ -58,6 +59,9 @@ class GraphCanvas : public QQuickItem
     // Held still (Faira::GraphMotion::setStill): no turning of its own, no inertia, the zoom at
     // once. For tests and pictures that need the graph where they left it.
     Q_PROPERTY(bool still READ still WRITE setStill NOTIFY stillChanged)
+    // Preview cards on the files nearest the camera (GraphCards), drawn over the nodes and under
+    // the labels.
+    Q_PROPERTY(bool cardsShown READ cardsShown WRITE setCardsShown NOTIFY cardsShownChanged)
     // "Watch it grow": whether it runs, the month it is at ("2020-03"), the nodes it has shown.
     Q_PROPERTY(bool growing READ growing NOTIFY growthChanged)
     Q_PROPERTY(QString growthCaption READ growthCaption NOTIFY growthChanged)
@@ -120,6 +124,13 @@ public:
     int previewRequests() const { return m_tooltipPicture ? m_tooltipPicture->requests() : 0; }
     bool still() const { return m_motion.still(); }
     void setStill(bool still);
+    bool cardsShown() const { return m_cards.enabled(); }
+    void setCardsShown(bool shown);
+    // For tests: the cards of the last frame, and what is drawn, in drawing order: sky or floor,
+    // edges, pulses and nodes as the frame has them, then the cards (while they are on) and
+    // the labels.
+    const GraphCards &cards() const { return m_cards; }
+    QStringList layers() const;
     bool growing() const { return m_growth.running(); }
     QString growthCaption() const { return m_growth.caption(); }
     int shownCount() const;
@@ -174,7 +185,7 @@ public:
     Q_INVOKABLE void advance(double ms);
     // Where a node is drawn in this item, (-1, -1) for none.
     Q_INVOKABLE QPointF screenPointOf(int node) const;
-    // The node drawn under (x, y) of this item, or -1.
+    // The node drawn under (x, y) of this item, or -1; a card is its node.
     Q_INVOKABLE int nodeAt(qreal x, qreal y) const;
     // A label's width in the label font, as the labels are placed with.
     Q_INVOKABLE double labelWidth(const QString &text) { return measure(text); }
@@ -194,6 +205,9 @@ signals:
     void selectedChanged();
     void tooltipChanged();
     void stillChanged();
+    void cardsShownChanged();
+    // Time moved on and a frame was made (advance()).
+    void advanced();
     void growthChanged();
     void framed();
     void paletteChanged();
@@ -267,4 +281,5 @@ private:
     bool m_trunkInEdge = false;
     QFont m_labelFont;
     QHash<QString, std::shared_ptr<QTextLayout>> m_layouts;
+    GraphCards m_cards;
 };

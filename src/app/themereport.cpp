@@ -56,7 +56,8 @@ QByteArray ThemeReport::json(const Appearance &appearance)
     graph.insert(QLatin1String("style"), Faira::graphStyleName(palette.style));
     graph.insert(QLatin1String("pulses"), Faira::graphPulsesName(palette.pulses));
     graph.insert(QLatin1String("edges"), Faira::graphEdgesName(palette.edges));
-    // Pictures of files in the graph: "tooltip" or "off" (also off while thumbnails are).
+    // Pictures of files in the graph: "tooltip", "nodes" (cards too) or "off" (also off while
+    // thumbnails are).
     graph.insert(QLatin1String("previews"), appearance.graphPreviews());
     graph.insert(QLatin1String("stars"), palette.stars());
     graph.insert(QLatin1String("grid"), palette.grid());

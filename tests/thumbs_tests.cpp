@@ -78,6 +78,7 @@ private slots:
     void thumbnailsUseInstalledThumbnailers();
     void hugePictureFailsQuietly();
     void waitingRequestsCanBeDropped();
+    void cutShortPicturesFail();
 
 private:
     QTemporaryDir m_dir;
@@ -301,6 +302,30 @@ void ThumbsTests::waitingRequestsCanBeDropped()
     QVERIFY(!answered.contains(paths.last()));
     QVERIFY(!thumbnailer.cancelWaiting(tickets.first()));
     QVERIFY(thumbnailer.peakRunning() <= Thumbnailer::maxRunning());
+}
+
+void ThumbsTests::cutShortPicturesFail()
+{
+    // A JPEG and a PNG cut short (the first half of whole ones) fail, with a fail entry;
+    // the whole ones are made.
+    QImage picture(300, 900, QImage::Format_RGB32);
+    for (int y = 0; y < picture.height(); ++y)
+        for (int x = 0; x < picture.width(); ++x)
+            picture.setPixel(x, y, qRgb((x * 5 + y) % 256, (y * 3) % 256, (x ^ y) % 256));
+    Thumbnailer thumbnailer;
+    for (const char *format : { "jpg", "png" }) {
+        const QString whole = m_dir.filePath(u"whole."_s + QLatin1String(format));
+        const QString cut = m_dir.filePath(u"cut."_s + QLatin1String(format));
+        QVERIFY(picture.save(whole));
+        QFile source(whole);
+        QVERIFY(source.open(QIODevice::ReadOnly));
+        QVERIFY(source.size() > 4096);
+        QVERIFY(writeText(cut, source.read(source.size() / 2)));
+        QCOMPARE(ask(thumbnailer, whole, 256).status, Thumbnail::Status::Made);
+        QVERIFY2(ask(thumbnailer, cut, 256).status == Thumbnail::Status::Failed, format);
+        QVERIFY(QFileInfo::exists(m_dir.filePath(u"cache/thumbnails/fail/faira/"_s)
+                                  + md5Name(cut)));
+    }
 }
 
 QTEST_GUILESS_MAIN(ThumbsTests)

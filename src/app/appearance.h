@@ -76,7 +76,7 @@ class Appearance : public QObject
     Q_PROPERTY(QString treeMarkHover READ treeMarkHover NOTIFY changed)
     Q_PROPERTY(QStringList graphLookIds READ graphLookIds NOTIFY changed)
     // Previews in the 3D graph as faira.conf has them ([graph] previews, after [appearance]
-    // thumbnails): "tooltip" or "off" (Preferences::graphPreviewsFor).
+    // thumbnails): "tooltip", "nodes" or "off" (Preferences::graphPreviewsFor).
     Q_PROPERTY(QString graphPreviews READ graphPreviews NOTIFY changed)
 
 public:

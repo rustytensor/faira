@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(faira
-    VERSION 0.16.0
+    VERSION 0.16.1
     DESCRIPTION "A file manager for Omarchy and any Linux desktop"
     LANGUAGES CXX)
 
@@ -39,7 +39,6 @@ add_subdirectory(src/core)
 add_subdirectory(src/changes)
 add_subdirectory(src/index)
 add_subdirectory(src/thumbs)
-add_subdirectory(src/graph)
 add_subdirectory(src/app)
 
 if(BUILD_TESTING)

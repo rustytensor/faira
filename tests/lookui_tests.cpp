@@ -198,7 +198,7 @@ class LookUiTests : public QObject
 
 private slots:
     void themeFollowsOmarchy();
-    void sizesAndGraphFollowTheTheme();
+    void sizesFollowTheTheme();
     void noColoursOutsideTheTheme();
     void scalesOnHiDPI();
     void startsQuickly();
@@ -276,7 +276,7 @@ void LookUiTests::themeFollowsOmarchy()
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }
 
-void LookUiTests::sizesAndGraphFollowTheTheme()
+void LookUiTests::sizesFollowTheTheme()
 {
     UiHarness ui;
     const QString current = ui.scratch() + u"/state/omarchy/current"_s;
@@ -302,18 +302,11 @@ void LookUiTests::sizesAndGraphFollowTheTheme()
     QCOMPARE(theme->property("fontSmall").toInt(), 18);
     QCOMPARE(theme->property("fontTitle").toInt(), 30);
 
-    // The graph's sky is the theme's background, dark or light, and its ramp the theme's own
-    // colours, kept readable on it.
-    QCOMPARE(colourOf(theme, "graphBackground"), u"#202020"_s);
-    QCOMPARE(colourOf(theme, "graphRampStart"), colourOf(theme, "cyan"));
+    // The colours switch with the theme's mode, live, beside the sizes.
+    QCOMPARE(colourOf(theme, "background"), u"#202020"_s);
     QVERIFY(writeFile(current + u"/theme/colors.toml"_s, "mode = \"light\"\n"));
-    QTRY_COMPARE_WITH_TIMEOUT(colourOf(theme, "graphBackground"),
+    QTRY_COMPARE_WITH_TIMEOUT(colourOf(theme, "background"),
                               QString::fromLatin1(builtinLightBackground), 2000);
-    // Catppuccin Latte's yellow (#df8e1d) is too faint on its background, so the ramp's end is
-    // that yellow darkened toward the text colour just enough to read at 3.5 : 1, the floor on a
-    // light sky.
-    QCOMPARE(colourOf(theme, "yellow"), u"#df8e1d"_s);
-    QCOMPARE(colourOf(theme, "graphRampEnd"), u"#a7763a"_s);
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }
 

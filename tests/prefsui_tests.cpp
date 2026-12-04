@@ -13,6 +13,7 @@
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QStyleHints>
 #include <QTest>
@@ -137,6 +138,7 @@ private slots:
     void paneWidthsFixedAndProportional();
     void paneWidthsDragAndReset();
     void lineStyleAgreesInEveryPlace();
+    void oldGraphSettingsIgnored();
 };
 
 void PrefsUiTests::optionsPanelSavesAndApplies()
@@ -385,6 +387,46 @@ void PrefsUiTests::lineStyleAgreesInEveryPlace()
     QCOMPARE(ui.browser().lineStyle(), u"quiet"_s);
 
     QCOMPARE(ui.qmlWarnings(), QStringList());
+}
+
+void PrefsUiTests::oldGraphSettingsIgnored()
+{
+    // A settings file from a version with the graph view: its look and previews chosen, and the
+    // graph the view last used. The window opens on the list, says nothing about them, and
+    // leaves the old keys as they are.
+    QTest::failOnWarning(
+            QRegularExpression(u"\\bgraph"_s, QRegularExpression::CaseInsensitiveOption));
+    UiHarness ui;
+    QVERIFY(ui.makeTreeFixture());
+    const QString conf = ui.settingsFile();
+    {
+        QSettings old(conf, QSettings::IniFormat);
+        old.setValue(u"browse/view"_s, u"graph"_s);
+        old.beginGroup(u"graph"_s);
+        old.setValue(u"look"_s, u"neon-grid"_s);
+        old.setValue(u"previews"_s, u"nodes"_s);
+    }
+    QVERIFY(ui.start({ ui.root() }));
+    QCOMPARE(ui.browser().view(), Browser::List);
+    QCOMPARE(ui.browser().viewName(), u"list"_s);
+    QTRY_COMPARE(UiHarness::shownNames(ui.view(u"list"_s)),
+                 (QStringList{ u"Alpha"_s, u"Zeta"_s, u"e.txt"_s }));
+
+    // Ctrl+4 shows no other view, and the Preferences offer nothing for the old keys.
+    ui.press(Qt::Key_4, Qt::ControlModifier);
+    QCOMPARE(ui.browser().view(), Browser::List);
+    ui.press(Qt::Key_Comma, Qt::ControlModifier);
+    QTRY_VERIFY(ui.view(u"preferences"_s));
+    QVERIFY(!ui.view(u"prefChoice_graphLook_Neon Grid"_s));
+    QVERIFY(!ui.view(u"prefChoice_graphPreviews_Off"_s));
+    ui.press(Qt::Key_Escape);
+    ui.stop();
+
+    QSettings kept(conf, QSettings::IniFormat);
+    kept.beginGroup(u"graph"_s);
+    QCOMPARE(kept.value(u"look"_s).toString(), u"neon-grid"_s);
+    QCOMPARE(kept.value(u"previews"_s).toString(), u"nodes"_s);
+    QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }
 
 QTEST_MAIN(PrefsUiTests)

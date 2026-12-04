@@ -42,7 +42,6 @@ class Preferences : public QAbstractListModel
     Q_PROPERTY(int thumbnailSize READ thumbnailSize NOTIFY valuesChanged)
     Q_PROPERTY(bool themeIcons READ themeIcons NOTIFY valuesChanged)
     Q_PROPERTY(bool thumbnails READ thumbnails NOTIFY valuesChanged)
-    Q_PROPERTY(QString graphPreviews READ graphPreviews NOTIFY valuesChanged)
 
 public:
     enum Kind { Toggle, Choice, Text, Info, Button, Item };
@@ -95,8 +94,6 @@ public:
     int addPage(const QString &title);
     // Every option of `page` replaced by these (a list that grew or shrank).
     void setPageOptions(int page, const QList<Option> &options);
-    // New labels and values for a choice (the graph looks, as look files come and go).
-    void setChoices(const QString &id, const QStringList &labels, const QStringList &values);
 
     // A value, as kept: "true"/"false" for a switch, the chosen value for a choice.
     QString value(const QString &id) const;
@@ -118,11 +115,6 @@ public:
     bool themeIcons() const { return isOn(QStringLiteral("themeIcons")); }
     // Pictures of files are shown as their icons (Show thumbnails), in every view.
     bool thumbnails() const { return isOn(QStringLiteral("thumbnails")); }
-    // Previews in the 3D graph: "tooltip", "nodes" (the tooltip and cards on the nodes) or "off",
-    // and "off" whatever is chosen while
-    // thumbnails are off (graphPreviewsFor(), of the values as kept).
-    QString graphPreviews() const;
-    static QString graphPreviewsFor(const QString &previews, const QString &thumbnails);
 
     // The panel's controls.
     Q_INVOKABLE void toggle(int row);

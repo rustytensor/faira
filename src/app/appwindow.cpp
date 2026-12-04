@@ -56,12 +56,6 @@ bool AppWindow::load(const QStringList &locations)
     m_engine->setInitialProperties(
             { { QStringLiteral("tabs"), QVariant::fromValue(m_tabs.get()) } });
     m_engine->loadFromModule("Faira", "Main");
-    // The graph looks are read by Appearance, which watches their files and the choice; the
-    // browsers' Preferences and menus follow what it finds.
-    if (auto *appearance = m_engine->singletonInstance<Appearance *>("Faira", "Appearance")) {
-        QObject::connect(appearance, &Appearance::changed, m_tabs.get(),
-                         [appearance] { Browser::followGraphLooks(appearance->graphLooks()); });
-    }
     return window() != nullptr;
 }
 

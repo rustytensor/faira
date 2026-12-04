@@ -14,8 +14,8 @@ from the keyboard, with menus and an options panel for people who like to set th
   `mimeapps.list`, pinned folders in the GTK bookmarks file, icons from the installed icon theme,
   drives through `udisksctl` and network places through `gio`.
 - **Modular.** A core library with no interface (listing, file operations, places, search, apps,
-  snapshots), separate libraries for thumbnails, the search index and the graph, and the QML
-  interface on top.
+  snapshots), separate libraries for thumbnails and the search index, and the QML interface on
+  top.
 - **Every decision in C++.** QML lays things out and animates them; behaviour lives in C++ and is
   tested there.
 
@@ -30,4 +30,3 @@ from the keyboard, with menus and an options panel for people who like to set th
 - Drives, network places, the trash view and recent files.
 - Previous versions of files and folders from Btrfs snapshots.
 - The colours of the active Omarchy theme, translations, accessibility.
-- A 3D graph view of a folder tree.

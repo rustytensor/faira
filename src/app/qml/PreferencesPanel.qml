@@ -192,8 +192,6 @@ Rectangle {
                 required property string placeholder
                 required property bool removable
                 required property string button
-                // Past five values the segments would crowd the row: arrows step instead.
-                readonly property bool stepped: kind === Preferences.Choice && choices.length > 5
 
                 readonly property bool current: panel.prefs.cursor === index
 
@@ -295,7 +293,7 @@ Rectangle {
                     id: control
                     anchors { right: parent.right; rightMargin: Theme.spacing; verticalCenter: parent.verticalCenter }
                     width: row.kind === Preferences.Text ? Math.min(260, row.width * 0.45)
-                         : row.kind === Preferences.Choice ? (row.stepped ? stepper.width : segments.width)
+                         : row.kind === Preferences.Choice ? segments.width
                          : row.kind === Preferences.Toggle ? 40
                          : row.kind === Preferences.Button ? pressable.width
                          : row.kind === Preferences.Info ? info.implicitWidth : 0
@@ -379,61 +377,14 @@ Rectangle {
                         }
                     }
 
-                    // A choice of many (the graph's looks): the one chosen between two
-                    // arrows that step through them, as Left and Right do.
-                    Row {
-                        id: stepper
-                        visible: row.kind === Preferences.Choice && row.stepped
-                        spacing: 4
-
-                        Repeater {
-                            model: row.kind === Preferences.Choice && row.stepped ? [-1, 0, 1] : []
-
-                            delegate: Rectangle {
-                                id: step
-
-                                required property int modelData
-                                readonly property bool middle: modelData === 0
-                                readonly property int count: row.choices.length
-
-                                objectName: "prefStep_" + row.optionId + "_" + (middle ? "chosen" : modelData > 0 ? "next" : "previous")
-                                Accessible.role: middle ? Accessible.StaticText : Accessible.Button
-                                Accessible.name: middle ? (row.choices[row.choice] ?? "") : (modelData > 0 ? qsTr("Next") : qsTr("Previous"))
-                                Accessible.onPressAction: if (!middle) panel.prefs.choose(row.index, (row.choice + modelData + count) % count)
-                                width: middle ? Math.max(stepText.implicitWidth + Theme.spacing * 1.5, 120) : height
-                                height: control.height
-                                radius: Theme.radius
-                                color: middle ? Theme.accentSoft : (stepMouse.containsMouse ? Theme.buttonHover : Theme.button)
-                                border.color: middle ? Theme.accent : Theme.none
-                                border.width: 1
-
-                                Text {
-                                    id: stepText
-                                    anchors.centerIn: parent
-                                    text: step.middle ? (row.choices[row.choice] ?? "") : (step.modelData > 0 ? "\u203a" : "\u2039")
-                                    color: Theme.text
-                                    font.pixelSize: Theme.fontSmall
-                                }
-
-                                MouseArea {
-                                    id: stepMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    enabled: !step.middle
-                                    onClicked: panel.prefs.choose(row.index, (row.choice + step.modelData + step.count) % step.count)
-                                }
-                            }
-                        }
-                    }
-
                     // A choice: one segment per value.
                     Row {
                         id: segments
-                        visible: row.kind === Preferences.Choice && !row.stepped
+                        visible: row.kind === Preferences.Choice
                         spacing: 4
 
                         Repeater {
-                            model: row.kind === Preferences.Choice && !row.stepped ? row.choices : []
+                            model: row.kind === Preferences.Choice ? row.choices : []
 
                             delegate: Rectangle {
                                 id: segment

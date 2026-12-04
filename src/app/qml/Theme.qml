@@ -12,7 +12,7 @@ import QtQuick
 // own colors.toml, else the current Omarchy theme, else Faira's built-in palette (Omarchy's
 // Tokyo Night when dark, Catppuccin Latte when light), switched live. The theme's colours are
 // mapped onto the window's roles in one place, the "Roles" section, and every other colour is
-// made from them, the 3D graph's included.
+// made from them.
 QtObject {
     id: theme
 
@@ -125,44 +125,6 @@ QtObject {
     function categoryColor(category) {
         return categoryColors[category] ?? categoryColors.file
     }
-
-    // The 3D graph, worked out from the theme by the graph library (GraphLook::paletteFor) and
-    // read here from Appearance, so the window and `--print-theme` show the same colours: the
-    // theme's background as its sky; its nodes, and the edges into them, coloured by top-level
-    // folder along a ramp of the theme's cyan, magenta and yellow, each kept readable on the sky;
-    // its stars bright on a dark sky and faint on a light one; labels in the theme's text colours.
-    // A theme may set the graph's own keys (graph_background, graph_ramp_*, graph_edge,
-    // graph_glow, graph_label, graph_style), which come first.
-    readonly property var graphColours: Appearance.graph
-    readonly property color graphBackground: graphColours.background
-    readonly property color graphRampStart: graphColours.rampStart
-    readonly property color graphRampMiddle: graphColours.rampMiddle
-    readonly property color graphRampEnd: graphColours.rampEnd
-    // Edges of the folder walked, and how strongly all edges are drawn.
-    readonly property color graphEdge: graphColours.edge
-    readonly property real graphEdgeAlpha: graphColours.edgeAlpha
-    // Whether the edges to the top-level folders are drawn in graphEdge too (graph_edge given).
-    readonly property bool graphTrunkInEdge: graphColours.trunkInEdge
-    // The grid style's floor lines: the edge colour, lifted where it would not show.
-    readonly property color graphFloor: graphColours.floor
-    // Pulses along the edges, a flashing node's glow, and how strongly the glow under a pulse
-    // is drawn.
-    readonly property color graphPulse: graphColours.pulse
-    readonly property real graphGlowAlpha: graphColours.glowAlpha
-    // Stars and shooting stars.
-    readonly property color graphStar: graphColours.star
-    readonly property color graphLabel: graphColours.labelBright
-    readonly property color graphLabelDim: graphColours.labelDim
-    // The ring round the chosen node: the accent, as everything chosen in the window.
-    readonly property color graphSelection: graphColours.selection
-    // "galaxy" or "grid", as the theme's graph_style says.
-    readonly property string graphStyle: graphColours.style
-    // "dots", "trails" or "off", as graph_pulses says.
-    readonly property string graphPulses: graphColours.pulses
-    // "straight", "curved" or "circuit", as graph_edges says.
-    readonly property string graphEdges: graphColours.edges
-    // The tooltip and the button that floats over the graph.
-    readonly property color graphPanel: lighterBackground
 
     // ---- Sizes, in logical pixels (Qt scales them for the screen).
     // The spacing scale: every gap and margin is one of these or a step of `spacing`.

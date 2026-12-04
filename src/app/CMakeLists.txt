@@ -10,12 +10,9 @@
 qt_add_library(faira-ui SHARED
     actions.h actions.cpp
     browser.h browser.cpp browseractions.cpp browserlocation.cpp browserprefs.cpp browserapps.cpp browsersearch.cpp
-    browserplaces.cpp browserversions.cpp browsergraph.cpp browserreadme.cpp
+    browserplaces.cpp browserversions.cpp browserreadme.cpp
     browserindex.cpp
     readme.h readme.cpp
-    graphcanvas.h graphcanvas.cpp
-    graphtooltippicture.h graphtooltippicture.cpp
-    graphcards.h graphcards.cpp
     chooser.h chooser.cpp
     iconprovider.h iconprovider.cpp
     themeicons.h themeicons.cpp
@@ -32,8 +29,6 @@ qt_add_library(faira-ui SHARED
     details.h details.cpp
     preview.h preview.cpp
     appearance.h appearance.cpp
-    graphlooks.h graphlooks.cpp
-    graphsample.h graphsample.cpp
     hyprlandrounding.h hyprlandrounding.cpp
     palette.h palette.cpp
     themecolors.h themecolors.cpp
@@ -78,8 +73,6 @@ set(rf_qml_files
     qml/PlaceRow.qml
     qml/VersionsView.qml
     qml/ConnectDialog.qml
-    qml/GraphView.qml
-    qml/GraphScene.qml
 )
 
 # Theme is one shared object, so every part of the window reads the same colours.
@@ -103,7 +96,7 @@ qt_add_qml_module(faira-ui
 target_include_directories(faira-ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(faira-ui
-    PUBLIC faira-core faira-thumbs faira-graph faira-index Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus
+    PUBLIC faira-core faira-thumbs faira-index Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus
     PRIVATE faira_warnings)
 
 set_target_properties(faira-ui PROPERTIES
@@ -115,7 +108,7 @@ set_target_properties(faira-ui PROPERTIES
 # first. `cmake --build build --target update_translations` brings the catalogs up to date with
 # the sources.
 qt_add_translations(
-    TARGETS faira-ui faira-core faira-thumbs faira-graph
+    TARGETS faira-ui faira-core faira-thumbs
     TS_FILE_DIR ${PROJECT_SOURCE_DIR}/i18n
     TS_FILE_BASE faira
     LUPDATE_OPTIONS -locations none

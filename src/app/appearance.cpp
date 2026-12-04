@@ -3,7 +3,6 @@
 
 #include "appearance.h"
 
-#include "preferences.h"
 #include "themecolors.h"
 #include "themeicons.h"
 
@@ -18,8 +17,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
-#include <utility>
 
 namespace {
 
@@ -85,6 +82,53 @@ Palette::Mode modeFromScheme(const QVariant &answer)
     return ok && scheme == 2 ? Palette::Mode::Light : Palette::Mode::Dark;
 }
 
+// A colour as its three channels, 0 to 255.
+struct Rgb
+{
+    int r = 0;
+    int g = 0;
+    int b = 0;
+
+    // "#rrggbb", as the palette keeps colours (ThemeColors and Palette make sure of it).
+    static Rgb of(const QString &name)
+    {
+        const auto channel = [&name](int at) { return name.mid(at, 2).toInt(nullptr, 16); };
+        return { channel(1), channel(3), channel(5) };
+    }
+    QString name() const
+    {
+        return QStringLiteral("#%1%2%3")
+                .arg(r, 2, 16, QLatin1Char('0'))
+                .arg(g, 2, 16, QLatin1Char('0'))
+                .arg(b, 2, 16, QLatin1Char('0'));
+    }
+};
+
+// `from` moved toward `to` by `share` (0 to 1), each channel rounded.
+Rgb mix(const Rgb &from, const Rgb &to, double share)
+{
+    const auto channel = [share](int a, int b) { return int(std::lround(a + (b - a) * share)); };
+    return { channel(from.r, to.r), channel(from.g, to.g), channel(from.b, to.b) };
+}
+
+// WCAG relative luminance.
+double luminance(const Rgb &colour)
+{
+    const auto linear = [](int channel) {
+        const double c = channel / 255.0;
+        return c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(colour.r) + 0.7152 * linear(colour.g) + 0.0722 * linear(colour.b);
+}
+
+// WCAG contrast ratio, 1 to 21.
+double contrast(const Rgb &a, const Rgb &b)
+{
+    const double la = luminance(a);
+    const double lb = luminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
 } // namespace
 
 Appearance::Appearance(QObject *parent)
@@ -95,9 +139,7 @@ Appearance::Appearance(QObject *parent)
       m_omarchyFile(m_stateHome + QStringLiteral("/omarchy/current/theme/colors.toml")),
       m_userShell(m_configHome + QStringLiteral("/omarchy/shell.toml")),
       m_themeShell(m_stateHome + QStringLiteral("/omarchy/current/theme/shell.toml")),
-      m_iconsFile(m_stateHome + QStringLiteral("/omarchy/current/theme/icons.theme")),
-      m_settingsFile(GraphLooks::settingsFile(m_configHome)),
-      m_looksFolder(GraphLooks::folder(m_configHome))
+      m_iconsFile(m_stateHome + QStringLiteral("/omarchy/current/theme/icons.theme"))
 {
     desktopIconTheme();
     for (const QString &key : Palette::keys())
@@ -133,17 +175,6 @@ Appearance::Appearance(QObject *parent)
     reload();
 }
 
-const QStringList &Appearance::graphKeys()
-{
-    static const QStringList keys{
-        QStringLiteral("graph_background"),  QStringLiteral("graph_ramp_start"),
-        QStringLiteral("graph_ramp_middle"), QStringLiteral("graph_ramp_end"),
-        QStringLiteral("graph_edge"),        QStringLiteral("graph_glow"),
-        QStringLiteral("graph_label"),
-    };
-    return keys;
-}
-
 QVariantMap Appearance::colors() const
 {
     QVariantMap map;
@@ -152,85 +183,19 @@ QVariantMap Appearance::colors() const
     return map;
 }
 
-Faira::GraphPalette Appearance::graphPalette() const
-{
-    // The colours are always "#rrggbb" (ThemeColors and Palette make sure of it).
-    const auto rgbOf = [](const QString &name) {
-        const auto channel = [&name](int at) { return name.mid(at, 2).toInt(nullptr, 16); };
-        return Faira::GraphRgb{ channel(1), channel(3), channel(5) };
-    };
-    const auto rgb = [this, &rgbOf](const char *key) { return rgbOf(colour(QLatin1String(key))); };
-    const auto given = [this, &rgbOf](const char *key) -> std::optional<Faira::GraphRgb> {
-        const QString name = m_graphColours.value(QLatin1String(key));
-        if (name.isEmpty())
-            return std::nullopt;
-        return rgbOf(name);
-    };
-    Faira::GraphTheme theme;
-    theme.background = rgb("background");
-    theme.foreground = rgb("foreground");
-    theme.brightForeground = rgb("bright_foreground");
-    theme.accent = rgb("accent");
-    theme.cyan = rgb("cyan");
-    theme.magenta = rgb("magenta");
-    theme.yellow = rgb("yellow");
-    theme.light = m_mode == Palette::Mode::Light;
-    theme.graphBackground = given("graph_background");
-    theme.graphRampStart = given("graph_ramp_start");
-    theme.graphRampMiddle = given("graph_ramp_middle");
-    theme.graphRampEnd = given("graph_ramp_end");
-    theme.graphEdge = given("graph_edge");
-    theme.graphGlow = given("graph_glow");
-    theme.graphLabel = given("graph_label");
-    theme.style = Faira::graphStyleNamed(m_graphStyle);
-    theme.pulses = Faira::graphPulsesNamed(m_graphPulses);
-    theme.edges = Faira::graphEdgesNamed(m_graphEdges);
-    return Faira::GraphLook::paletteFor(theme);
-}
-
-QVariantMap Appearance::graph() const
-{
-    const Faira::GraphPalette palette = graphPalette();
-    return {
-        { QStringLiteral("background"), palette.background.name() },
-        { QStringLiteral("rampStart"), palette.rampStart.name() },
-        { QStringLiteral("rampMiddle"), palette.rampMiddle.name() },
-        { QStringLiteral("rampEnd"), palette.rampEnd.name() },
-        { QStringLiteral("edge"), palette.edge.name() },
-        { QStringLiteral("edgeAlpha"), palette.edgeAlpha },
-        { QStringLiteral("glowAlpha"), palette.glowAlpha },
-        { QStringLiteral("pulse"), palette.pulse.name() },
-        { QStringLiteral("star"), palette.star.name() },
-        { QStringLiteral("labelBright"), palette.labelBright.name() },
-        { QStringLiteral("labelDim"), palette.labelDim.name() },
-        { QStringLiteral("selection"), palette.selection.name() },
-        { QStringLiteral("style"), Faira::graphStyleName(palette.style) },
-        { QStringLiteral("pulses"), Faira::graphPulsesName(palette.pulses) },
-        { QStringLiteral("edges"), Faira::graphEdgesName(palette.edges) },
-        { QStringLiteral("trunkInEdge"), palette.trunkInEdge },
-        { QStringLiteral("floor"), palette.floor.name() },
-    };
-}
-
 QString Appearance::treeMark() const
 {
-    using Faira::GraphLook::contrast;
-    using Faira::GraphLook::mix;
-    const auto rgbOf = [this](const char *key) {
-        const QString name = colour(QLatin1String(key));
-        const auto channel = [&name](int at) { return name.mid(at, 2).toInt(nullptr, 16); };
-        return Faira::GraphRgb{ channel(1), channel(3), channel(5) };
-    };
-    const Faira::GraphRgb muted = rgbOf("muted");
-    const Faira::GraphRgb foreground = rgbOf("foreground");
-    const Faira::GraphRgb background = rgbOf("background");
-    const Faira::GraphRgb selection = rgbOf("selection");
+    const auto rgbOf = [this](const char *key) { return Rgb::of(colour(QLatin1String(key))); };
+    const Rgb muted = rgbOf("muted");
+    const Rgb foreground = rgbOf("foreground");
+    const Rgb background = rgbOf("background");
+    const Rgb selection = rgbOf("selection");
     // The weakest of its two contrasts decides; where no step reaches it, the step that comes
     // closest, which is never louder than the names themselves.
-    Faira::GraphRgb best = muted;
+    Rgb best = muted;
     double bestLeast = -1;
     for (int step = 0; step <= 100; ++step) {
-        const Faira::GraphRgb mark = mix(muted, foreground, step / 100.0);
+        const Rgb mark = mix(muted, foreground, step / 100.0);
         const double least = std::min(contrast(mark, background), contrast(mark, selection));
         if (least >= TreeMarkContrast)
             return mark.name();
@@ -314,10 +279,6 @@ void Appearance::reload()
 
     Palette::Mode mode = m_portalMode;
     QHash<QString, QString> colours;
-    QHash<QString, QString> themeGraphColours;
-    QString themeGraphStyle;
-    QString themeGraphPulses;
-    QString themeGraphEdges;
     if (path.isEmpty()) {
         for (const QString &key : Palette::keys())
             colours.insert(key, Palette::builtin(mode, key));
@@ -325,39 +286,6 @@ void Appearance::reload()
         const ThemeColors::File file = ThemeColors::parse(readSome(path));
         mode = file.parsed ? file.mode : Palette::Mode::Dark;
         colours = ThemeColors::resolve(file);
-        for (const QString &key : graphKeys()) {
-            const QString value = file.colours.value(key);
-            if (!value.isEmpty())
-                themeGraphColours.insert(key, value);
-        }
-        themeGraphStyle = file.graphStyle;
-        themeGraphPulses = file.graphPulses;
-        themeGraphEdges = file.graphEdges;
-    }
-
-    // The graph look: the theme's own keys, or the chosen look's in their place.
-    const QList<GraphLooks::Look> looks = GraphLooks::available(m_looksFolder);
-    // Read from the file itself, not through QSettings: its cache in this process is read again
-    // only when the file's size or time changes, so a choice rewritten quickly with a name of the
-    // same length could be missed.
-    const QString wanted = ThemeColors::value(readSome(m_settingsFile), QStringLiteral("graph"),
-                                              QStringLiteral("look"));
-    const GraphLooks::Look look = GraphLooks::chosen(looks, wanted);
-    const QByteArray settings = readSome(m_settingsFile);
-    const QString previews = Preferences::graphPreviewsFor(
-            ThemeColors::value(settings, QStringLiteral("graph"), QStringLiteral("previews")),
-            ThemeColors::value(settings, QStringLiteral("appearance"),
-                               QStringLiteral("thumbnails")));
-    QHash<QString, QString> graphColours = themeGraphColours;
-    QString graphStyle = themeGraphStyle;
-    QString graphPulses = themeGraphPulses;
-    QString graphEdges = themeGraphEdges;
-    if (look.id != GraphLooks::ThemeId) {
-        GraphLooks::Keys keys = GraphLooks::keysOf(look);
-        graphColours = std::move(keys.colours);
-        graphStyle = std::move(keys.style);
-        graphPulses = std::move(keys.pulses);
-        graphEdges = std::move(keys.edges);
     }
 
     double base = baseSizeIn(m_userShell);
@@ -370,26 +298,15 @@ void Appearance::reload()
     if (QFile file(m_iconsFile); file.open(QIODevice::ReadOnly | QIODevice::Text))
         icons = QString::fromUtf8(file.readLine(1024)).trimmed();
 
-    // The look's file is watched from here on, even when nothing else changed.
-    const bool sameLook = look == m_look;
-    m_look = look;
     watchAgain();
-    if (sameLook && looks == m_looks && source == m_source && path == m_path && mode == m_mode
-        && colours == m_colours && graphColours == m_graphColours && graphStyle == m_graphStyle
-        && graphPulses == m_graphPulses && graphEdges == m_graphEdges && base == m_baseSize
-        && icons == m_iconTheme && previews == m_graphPreviews)
+    if (source == m_source && path == m_path && mode == m_mode && colours == m_colours
+        && base == m_baseSize && icons == m_iconTheme)
         return;
     const bool iconsChanged = icons != m_iconTheme;
     m_source = source;
     m_path = path;
     m_mode = mode;
     m_colours = colours;
-    m_graphColours = graphColours;
-    m_graphStyle = graphStyle;
-    m_graphPulses = graphPulses;
-    m_graphEdges = graphEdges;
-    m_graphPreviews = previews;
-    m_looks = looks;
     m_baseSize = base;
     m_iconTheme = icons;
     if (iconsChanged)
@@ -438,11 +355,6 @@ void Appearance::watchAgain()
     chain(m_omarchyFile, m_stateHome);
     chain(m_themeShell, m_stateHome);
     chain(m_iconsFile, m_stateHome);
-    // The choice, the looks' folder (a look made or removed) and the look in use (edited).
-    chain(m_settingsFile, m_configHome);
-    chain(m_looksFolder, m_configHome);
-    if (!m_look.path.isEmpty())
-        chain(m_look.path, m_configHome);
     paths.removeDuplicates();
     if (!paths.isEmpty())
         m_watcher.addPaths(paths);

@@ -109,19 +109,6 @@ void Thumbnailer::cancel(quint64 ticket)
     }
 }
 
-bool Thumbnailer::cancelWaiting(quint64 ticket)
-{
-    QMutexLocker locker(&m_lock);
-    for (auto it = m_pending.begin(); it != m_pending.end(); ++it) {
-        if (it->ticket == ticket) {
-            m_pending.erase(it);
-            m_live.remove(ticket);
-            return true;
-        }
-    }
-    return false;
-}
-
 void Thumbnailer::waitForDone()
 {
     m_pool.waitForDone();

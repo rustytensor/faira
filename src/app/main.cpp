@@ -6,15 +6,12 @@
 #include "browser.h"
 #include "tabs.h"
 #include "commandline.h"
-#include "graphsample.h"
 #include "themereport.h"
 #include "translations.h"
 #include "uicheck.h"
 
-#include <QEventLoop>
 #include <QGuiApplication>
 
-#include <cstdio>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -33,30 +30,6 @@ int main(int argc, char *argv[])
     // The words of --help are already in the person's language.
     Translations::install();
     const CommandLine line = CommandLine::parse(QGuiApplication::arguments());
-
-    if (line.graphSample) {
-        // Bad input says so on one line and prints nothing else.
-        const std::optional<double> position = GraphSample::positionFrom(line.samplePosition);
-        const std::optional<double> zoom =
-                line.sampleZoomGiven ? GraphSample::zoomFrom(line.sampleZoom) : 1.0;
-        if (!position || !zoom) {
-            std::fputs(!position ? "faira: the position must be a number from 0 to 1\n"
-                                 : "faira: the zoom factor must be a number above 0\n",
-                       stderr);
-            return 2;
-        }
-        // The look is the one the window would show once the desktop's answers are in.
-        Appearance appearance;
-        if (!appearance.settled()) {
-            QEventLoop wait;
-            QObject::connect(&appearance, &Appearance::settledChanged, &wait, &QEventLoop::quit);
-            wait.exec();
-        }
-        const QByteArray sample = GraphSample::json(appearance, *position, *zoom);
-        std::fwrite(sample.constData(), 1, size_t(sample.size()), stdout);
-        std::fputc('\n', stdout);
-        return 0;
-    }
 
     if (line.printTheme || line.watchTheme) {
         Appearance appearance;

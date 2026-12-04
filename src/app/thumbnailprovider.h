@@ -31,10 +31,6 @@ public:
     QQuickImageResponse *requestImageResponse(const QString &id,
                                               const QSize &requestedSize) override;
 
-    // The thumbnailer behind it, for items that ask for thumbnails themselves (the graph's
-    // tooltip), so every view shares one queue and one cache.
-    std::shared_ptr<Faira::Thumbnailer> thumbnailer() const { return m_thumbnailer; }
-
 private:
     std::shared_ptr<Faira::Thumbnailer> m_thumbnailer;
 };

@@ -77,17 +77,4 @@ QString builtin(Mode mode, const QString &key)
     return (mode == Mode::Light ? light() : dark()).value(key);
 }
 
-QHash<QString, QString> neonGridGraph()
-{
-    return {
-        { QStringLiteral("graph_background"), QStringLiteral("#050a11") },
-        { QStringLiteral("graph_ramp_start"), QStringLiteral("#19e3ff") },
-        { QStringLiteral("graph_ramp_middle"), QStringLiteral("#a07bff") },
-        { QStringLiteral("graph_ramp_end"), QStringLiteral("#ff8a1f") },
-        { QStringLiteral("graph_edge"), QStringLiteral("#13b5d6") },
-        { QStringLiteral("graph_glow"), QStringLiteral("#ff8a1f") },
-        { QStringLiteral("graph_label"), QStringLiteral("#e6fbff") },
-    };
-}
-
 } // namespace Palette

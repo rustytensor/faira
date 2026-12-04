@@ -67,7 +67,6 @@ public:
         QString label; // the submenu's label, or a one-off item's
         std::function<void()> run; // a one-off item's, made when the menu opens (an app ...)
         bool enabled = true; // a one-off item's
-        int checked = -1; // a one-off item's: -1 not a switch, else whether it is on
         QList<Entry> children; // a submenu's; see setSubmenuFill for ones made on opening
 
         static Entry action(const QString &id);
@@ -75,8 +74,6 @@ public:
         static Entry submenu(const QString &id, const QString &label,
                              const QList<Entry> &children = { });
         static Entry oneOff(const QString &label, std::function<void()> run, bool enabled = true);
-        // A one-off item that is one of a choice, shown on or off (the graph's looks).
-        static Entry choice(const QString &label, std::function<void()> run, bool on);
     };
 
     explicit Actions(QObject *parent = nullptr);

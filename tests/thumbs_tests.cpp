@@ -13,7 +13,6 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QMutex>
-#include <QSet>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimeZone>
@@ -77,7 +76,6 @@ private slots:
     void thumbnailsFollowTheSpec();
     void thumbnailsUseInstalledThumbnailers();
     void hugePictureFailsQuietly();
-    void waitingRequestsCanBeDropped();
     void cutShortPicturesFail();
 
 private:
@@ -269,39 +267,6 @@ void ThumbsTests::hugePictureFailsQuietly()
     QVERIFY(QFileInfo::exists(m_dir.filePath(u"cache/thumbnails/fail/faira/"_s) + md5Name(huge)));
     QMutexLocker locker(&warningsLock);
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(u'\n')));
-}
-
-void ThumbsTests::waitingRequestsCanBeDropped()
-{
-    // Twenty pictures asked for at once: four are worked on, the rest wait. The last one is
-    // dropped while it waits (its answer never comes); a request already answered is not.
-    QImage picture(1600, 1200, QImage::Format_RGB32);
-    for (int y = 0; y < picture.height(); ++y)
-        for (int x = 0; x < picture.width(); ++x)
-            picture.setPixel(x, y, qRgb((x * 7 + y) % 256, (y * 3) % 256, (x ^ y) % 256));
-    QVERIFY(QDir().mkpath(m_dir.filePath(u"many"_s)));
-    QStringList paths;
-    for (int k = 0; k < 20; ++k) {
-        paths.append(m_dir.filePath(u"many/p%1.png"_s.arg(k)));
-        QVERIFY(picture.save(paths.last(), "png"));
-    }
-    Thumbnailer thumbnailer;
-    QMutex lock;
-    QSet<QString> answered;
-    QList<quint64> tickets;
-    for (const QString &path : std::as_const(paths)) {
-        tickets.append(thumbnailer.request(path, 256, [&](const Thumbnail &t) {
-            QMutexLocker locker(&lock);
-            answered.insert(t.path);
-        }));
-    }
-    QVERIFY(thumbnailer.cancelWaiting(tickets.last()));
-    thumbnailer.waitForDone();
-    QMutexLocker locker(&lock);
-    QCOMPARE(answered.size(), 19);
-    QVERIFY(!answered.contains(paths.last()));
-    QVERIFY(!thumbnailer.cancelWaiting(tickets.first()));
-    QVERIFY(thumbnailer.peakRunning() <= Thumbnailer::maxRunning());
 }
 
 void ThumbsTests::cutShortPicturesFail()

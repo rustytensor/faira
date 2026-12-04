@@ -13,10 +13,8 @@
 #include "drives.h"
 #include "filesearch.h"
 #include "foldermodel.h"
-#include "graphlooks.h"
 #include "indexerclient.h"
 #include "indexsettings.h"
-#include "graphbuilder.h"
 #include "networkplaces.h"
 #include "panewidths.h"
 #include "pinnedfolders.h"
@@ -71,16 +69,6 @@ class Browser : public QObject
     Q_PROPERTY(QList<QObject *> columns READ columns NOTIFY columnsChanged)
     Q_PROPERTY(int activeColumn READ activeColumn NOTIFY activeColumnChanged)
     Q_PROPERTY(FileOps *ops READ ops CONSTANT)
-
-    // The graph view (Ctrl+4): the folder shown and everything below it, built off the UI thread
-    // while the view is shown. graphNode is the node the keys are on (0, the folder itself, when
-    // a graph is built; -1 before), graphHover the one under the mouse (-1 for none), and
-    // graphLabel what is said about the hovered node, or else the selected one, "a · 1 file".
-    Q_PROPERTY(Faira::GraphBuilder *graph READ graph CONSTANT)
-    Q_PROPERTY(int graphNode READ graphNode NOTIFY graphNodeChanged)
-    Q_PROPERTY(int graphHover READ graphHover NOTIFY graphNodeChanged)
-    Q_PROPERTY(int graphLabelNode READ graphLabelNode NOTIFY graphNodeChanged)
-    Q_PROPERTY(QString graphLabel READ graphLabel NOTIFY graphNodeChanged)
 
     // The sidebar: places, then pinned folders. The keyboard is in it or in the files (Tab).
     // Its cursor counts the places first, then the pinned folders after them.
@@ -182,7 +170,7 @@ class Browser : public QObject
     Q_PROPERTY(QVariantList crumbs READ crumbs NOTIFY folderChanged)
 
 public:
-    enum View { List, Grid, Columns, Graph };
+    enum View { List, Grid, Columns };
     Q_ENUM(View)
 
     // Reads and keeps its choices in `settingsFile` (an INI file), or when it is empty in
@@ -407,25 +395,8 @@ public:
 
     View view() const { return m_view; }
     void setView(View view);
-    // "list", "grid", "columns" or "graph": also the objectName of the item that shows the view.
+    // "list", "grid" or "columns": also the objectName of the item that shows the view.
     QString viewName() const;
-
-    // The graph view (browsergraph.cpp).
-    Faira::GraphBuilder *graph() const { return m_graph.get(); }
-    int graphNode() const { return m_graphNode; }
-    int graphHover() const { return m_graphHover; }
-    int graphLabelNode() const { return m_graphHover >= 0 ? m_graphHover : m_graphNode; }
-    QString graphLabel() const;
-    // The mouse over a node of the graph (-1: over none), a click on one (the keys go there) and
-    // a double-click (it opens, as Return does).
-    Q_INVOKABLE void hoverGraphNode(int node);
-    Q_INVOKABLE void clickGraphNode(int node);
-    Q_INVOKABLE void openGraphNode(int node);
-    // Whether the graph can be drawn in `window` (a QQuickWindow): its scene graph draws through a
-    // graphics API (OpenGL, Vulkan, ...), not in software, which cannot draw the graph's
-    // triangles. FAIRA_NO_3D set in the environment says no, so the view's other face can
-    // be seen and tested.
-    Q_INVOKABLE bool graphCanDraw(QObject *window) const;
 
     // Folders open in place in the list view. Off by default; turning it off closes them.
     bool tree() const { return m_tree; }
@@ -434,14 +405,6 @@ public:
     QString lineStyle() const { return m_lineStyle; }
     // Opens the menu of the four line styles at x, y in the window (the header's button).
     Q_INVOKABLE void openLinesMenu(qreal x, qreal y);
-
-    // The 3D graph's look, one setting for every tab and window (GraphLooks): the id chosen,
-    // read as "theme" when it names no look offered, and choosing one.
-    QString graphLook() const;
-    Q_INVOKABLE void chooseGraphLook(const QString &id);
-    // The looks offered changed or another browser chose one: every browser's Preferences shows
-    // them again (Appearance, which reads the same files, says when).
-    static void followGraphLooks(const QList<GraphLooks::Look> &looks);
 
     bool showHidden() const;
     void setShowHidden(bool show);
@@ -528,9 +491,6 @@ signals:
     void placeChanged();
     void placeRowChanged();
     void connectShownChanged();
-    void graphNodeChanged();
-    // G in the graph view: "Watch it grow" from the start.
-    void graphGrowAsked();
     void readmeChanged();
 
     // Asks for what the window, not the browser, does: another window on `folder`, and closing
@@ -561,9 +521,6 @@ private:
     bool listKey(int key, Qt::KeyboardModifiers mods);
     bool gridKey(int key);
     bool columnsKey(int key);
-    bool graphKey(int key);
-    void startGraph();
-    void setGraphNode(int node);
     bool columnsRight();
     bool columnsLeft();
     void previewUnderCursor();
@@ -594,8 +551,6 @@ private:
     // The line style: read again from the settings and, when it changed, told to the window
     // and to every other browser on the same settings file (browserprefs.cpp).
     void followLineStyle(bool tellOthers);
-    void setGraphLooks(const QList<GraphLooks::Look> &looks);
-    QList<Actions::Entry> graphLookEntries();
     // Joins and leaves the program's browsers that share the line style.
     void registerBrowser();
     void unregisterBrowser();
@@ -678,17 +633,11 @@ private:
     View m_view = List;
     bool m_tree = false;
     QString m_lineStyle = QStringLiteral("off");
-    QList<GraphLooks::Look> m_graphLooks;
     int m_pageRows = 10;
     int m_gridColumns = 1;
 
     QList<FolderColumn *> m_columns; // the first one shows m_model
     int m_activeColumn = 0;
-
-    std::unique_ptr<Faira::GraphBuilder> m_graph;
-    int m_graphNode = -1;
-    int m_graphHover = -1;
-    QString m_graphPath; // the path the graph's keys are on, kept when the graph is built again
 
     QString m_findText;
     QElapsedTimer m_findTimer;

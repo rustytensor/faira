@@ -161,21 +161,6 @@ int Preferences::thumbnailSize() const
     return size > 0 ? size : 44;
 }
 
-QString Preferences::graphPreviews() const
-{
-    return graphPreviewsFor(value(QStringLiteral("graphPreviews")),
-                            value(QStringLiteral("thumbnails")));
-}
-
-QString Preferences::graphPreviewsFor(const QString &previews, const QString &thumbnails)
-{
-    // Kept values as the file holds them: anything but "nodes" and "off" is the default, the
-    // tooltip, and anything but "false" leaves thumbnails on.
-    if (thumbnails == QLatin1String("false") || previews == QLatin1String("off"))
-        return QStringLiteral("off");
-    return previews == QLatin1String("nodes") ? previews : QStringLiteral("tooltip");
-}
-
 QStringList Preferences::sections() const
 {
     QStringList list;
@@ -383,21 +368,6 @@ bool Preferences::key(int key, Qt::KeyboardModifiers mods)
         break;
     }
     return true;
-}
-
-void Preferences::setChoices(const QString &id, const QStringList &labels,
-                             const QStringList &values)
-{
-    const int option = optionOf(id);
-    if (option < 0)
-        return;
-    Option &o = m_options[option];
-    if (o.choiceLabels == labels && o.choiceValues == values)
-        return;
-    o.choiceLabels = labels;
-    o.choiceValues = values;
-    refresh(id);
-    emit valuesChanged();
 }
 
 void Preferences::refresh()

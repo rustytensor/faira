@@ -12,7 +12,7 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 
 // The tabs of one window, left to right. Each tab is a browser of its own, with its own folder,
-// history, view, cursor, hidden files, search and graph; the window shows the active one. The
+// history, view, cursor, hidden files and search; the window shows the active one. The
 // browsers ask for what only the tabs can do (a new tab, closing, going to another) through
 // their signals, and the decisions about it are made here.
 class Tabs : public QAbstractListModel

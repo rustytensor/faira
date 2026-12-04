@@ -4,6 +4,19 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.16.1] - 2026-12-04
+
+### Removed
+
+- The 3D graph view is taken out for now, so Faira stays a file manager people already know how
+  to use; it may come back later. With it go View > Graph (`Ctrl+4`), View > Graph Look, the
+  Preferences 3D graph look and Previews in the 3D graph, `--print-graph-sample` and
+  `--graph-sample-zoom`, the `graph` object of `--print-theme`, and look files in
+  `~/.config/faira/graph-looks/`. Old settings for it are ignored: a `faira.conf` with `[graph]`
+  keys, or a tab last left in the graph, opens in the list view, and `graph_*` keys in a theme
+  are read past without a warning. Show thumbnails and the tree lines' Git graph style stay.
+- The tests no longer need Mesa's EGL or Qt's private headers.
+
 ## [0.16.0] - 2026-12-03
 
 ### Added

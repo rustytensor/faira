@@ -286,14 +286,6 @@
         <translation>Spalten</translation>
     </message>
     <message>
-        <source>Graph</source>
-        <translation>Graph</translation>
-    </message>
-    <message>
-        <source>Graph Look</source>
-        <translation>Graph-Aussehen</translation>
-    </message>
-    <message>
         <source>Tree</source>
         <translation>Baum</translation>
     </message>
@@ -619,20 +611,12 @@
         <translation>Vorschaubilder zeigen</translation>
     </message>
     <message>
-        <source>Pictures of files in the list, the grid and the 3D graph</source>
-        <translation>Bilder der Dateien in der Liste, im Raster und im 3D-Graphen</translation>
+        <source>Pictures of files in the list and the grid</source>
+        <translation>Bilder der Dateien in der Liste und im Raster</translation>
     </message>
     <message>
         <source>Tree lines</source>
         <translation>Baumlinien</translation>
-    </message>
-    <message>
-        <source>3D graph look</source>
-        <translation>Aussehen des 3D-Graphen</translation>
-    </message>
-    <message>
-        <source>The graph&apos;s colours and style, whatever the desktop theme</source>
-        <translation>Farben und Stil des Graphen, unabhängig vom Desktop-Thema</translation>
     </message>
     <message>
         <source>No lines</source>
@@ -645,26 +629,6 @@
     <message>
         <source>Lines that join folders opened in place (L, Shift+L)</source>
         <translation>Linien, die an Ort und Stelle geöffnete Ordner verbinden (L, Umschalt+L)</translation>
-    </message>
-    <message>
-        <source>Previews in the 3D graph</source>
-        <translation>Vorschauen im 3D-Graphen</translation>
-    </message>
-    <message>
-        <source>A file&apos;s picture in its tooltip, and cards on the nearest files when zoomed in; off while thumbnails are off</source>
-        <translation>Das Bild einer Datei in ihrem Tooltip und Karten auf den nächsten Dateien, wenn hineingezoomt; aus, solange Vorschaubilder aus sind</translation>
-    </message>
-    <message>
-        <source>In the tooltip</source>
-        <translation>Im Tooltip</translation>
-    </message>
-    <message>
-        <source>Tooltip and cards</source>
-        <translation>Tooltip und Karten</translation>
-    </message>
-    <message>
-        <source>Off</source>
-        <translation>Aus</translation>
     </message>
     <message>
         <source>Icons from the icon theme</source>
@@ -1018,22 +982,6 @@
         <translation>Wie --print-theme, gibt dann bei jeder Änderung eine weitere Zeile aus, bis es beendet wird.</translation>
     </message>
     <message>
-        <source>Print the 3D graph of a fixed sample tree in the current look, with a pulse at &lt;position&gt; (0 to 1) of every edge, as one JSON object, then exit.</source>
-        <translation>Gibt den 3D-Graphen eines festen Beispielbaums im aktuellen Aussehen als ein JSON-Objekt aus, mit einem Impuls bei &lt;position&gt; (0 bis 1) jeder Kante, und beendet sich dann.</translation>
-    </message>
-    <message>
-        <source>position</source>
-        <translation>Position</translation>
-    </message>
-    <message>
-        <source>With --print-graph-sample: multiply the zoom by &lt;factor&gt;.</source>
-        <translation>Mit --print-graph-sample: den Zoom mit &lt;factor&gt; multiplizieren.</translation>
-    </message>
-    <message>
-        <source>factor</source>
-        <translation>Faktor</translation>
-    </message>
-    <message>
         <source>Folders to open.</source>
         <translation>Zu öffnende Ordner.</translation>
     </message>
@@ -1161,6 +1109,97 @@
     <message>
         <source>“%1” is unmounted, but it could not be powered off: %2</source>
         <translation>„%1“ ist ausgehängt, konnte aber nicht ausgeschaltet werden: %2</translation>
+    </message>
+</context>
+<context>
+    <name>Faira::FileSearch</name>
+    <message>
+        <source>Showing the first %1 results.</source>
+        <translation>Die ersten %1 Treffer werden angezeigt.</translation>
+    </message>
+    <message>
+        <source>Searching inside files needs ripgrep (rg).</source>
+        <translation>Die Suche in Dateien benötigt ripgrep (rg).</translation>
+    </message>
+    <message>
+        <source>ripgrep (rg) could not be started.</source>
+        <translation>ripgrep (rg) konnte nicht gestartet werden.</translation>
+    </message>
+</context>
+<context>
+    <name>Faira::FolderModel</name>
+    <message>
+        <source>now</source>
+        <translation>jetzt</translation>
+    </message>
+    <message>
+        <source>1 minute ago</source>
+        <translation>vor 1 Minute</translation>
+    </message>
+    <message>
+        <source>%1 minutes ago</source>
+        <translation>vor %1 Minuten</translation>
+    </message>
+    <message>
+        <source>1 hour ago</source>
+        <translation>vor 1 Stunde</translation>
+    </message>
+    <message>
+        <source>%1 hours ago</source>
+        <translation>vor %1 Stunden</translation>
+    </message>
+    <message>
+        <source>yesterday</source>
+        <translation>gestern</translation>
+    </message>
+    <message>
+        <source>%1 days ago</source>
+        <translation>vor %1 Tagen</translation>
+    </message>
+    <message>
+        <source>1 week ago</source>
+        <translation>vor 1 Woche</translation>
+    </message>
+    <message>
+        <source>%1 weeks ago</source>
+        <translation>vor %1 Wochen</translation>
+    </message>
+    <message>
+        <source>1 folder</source>
+        <translation>1 Ordner</translation>
+    </message>
+    <message>
+        <source>%1 folders</source>
+        <translation>%1 Ordner</translation>
+    </message>
+    <message>
+        <source>1 file</source>
+        <translation>1 Datei</translation>
+    </message>
+    <message>
+        <source>%1 files</source>
+        <translation>%1 Dateien</translation>
+    </message>
+    <message>
+        <source>No items</source>
+        <translation>Keine Objekte</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <comment>between the parts of a folder&apos;s summary</comment>
+        <translation>, </translation>
+    </message>
+    <message>
+        <source>Today %1</source>
+        <translation>Heute %1</translation>
+    </message>
+    <message>
+        <source>Yesterday %1</source>
+        <translation>Gestern %1</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Ordner</translation>
     </message>
 </context>
 <context>
@@ -1501,35 +1540,6 @@
     </message>
 </context>
 <context>
-    <name>GraphLooks</name>
-    <message>
-        <source>Desktop theme</source>
-        <translation>Desktop-Thema</translation>
-    </message>
-    <message>
-        <source>Galaxy</source>
-        <translation>Galaxie</translation>
-    </message>
-    <message>
-        <source>Neon Grid</source>
-        <translation>Neon-Gitter</translation>
-    </message>
-</context>
-<context>
-    <name>GraphScene</name>
-    <message>
-        <source>Watch it grow</source>
-        <translation>Sieh es wachsen</translation>
-    </message>
-</context>
-<context>
-    <name>GraphView</name>
-    <message>
-        <source>The graph needs 3D graphics.</source>
-        <translation>Der Graph braucht 3D-Grafik.</translation>
-    </message>
-</context>
-<context>
     <name>HeaderBar</name>
     <message>
         <source>Tree Lines</source>
@@ -1744,14 +1754,6 @@
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
-    <message>
-        <source>Next</source>
-        <translation>Weiter</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation>Zurück</translation>
-    </message>
 </context>
 <context>
     <name>PreviewOverlay</name>
@@ -1836,112 +1838,6 @@
     </message>
 </context>
 <context>
-    <name>Faira::FileSearch</name>
-    <message>
-        <source>Showing the first %1 results.</source>
-        <translation>Die ersten %1 Treffer werden angezeigt.</translation>
-    </message>
-    <message>
-        <source>Searching inside files needs ripgrep (rg).</source>
-        <translation>Die Suche in Dateien benötigt ripgrep (rg).</translation>
-    </message>
-    <message>
-        <source>ripgrep (rg) could not be started.</source>
-        <translation>ripgrep (rg) konnte nicht gestartet werden.</translation>
-    </message>
-</context>
-<context>
-    <name>Faira::FolderModel</name>
-    <message>
-        <source>now</source>
-        <translation>jetzt</translation>
-    </message>
-    <message>
-        <source>1 minute ago</source>
-        <translation>vor 1 Minute</translation>
-    </message>
-    <message>
-        <source>%1 minutes ago</source>
-        <translation>vor %1 Minuten</translation>
-    </message>
-    <message>
-        <source>1 hour ago</source>
-        <translation>vor 1 Stunde</translation>
-    </message>
-    <message>
-        <source>%1 hours ago</source>
-        <translation>vor %1 Stunden</translation>
-    </message>
-    <message>
-        <source>yesterday</source>
-        <translation>gestern</translation>
-    </message>
-    <message>
-        <source>%1 days ago</source>
-        <translation>vor %1 Tagen</translation>
-    </message>
-    <message>
-        <source>1 week ago</source>
-        <translation>vor 1 Woche</translation>
-    </message>
-    <message>
-        <source>%1 weeks ago</source>
-        <translation>vor %1 Wochen</translation>
-    </message>
-    <message>
-        <source>1 folder</source>
-        <translation>1 Ordner</translation>
-    </message>
-    <message>
-        <source>%1 folders</source>
-        <translation>%1 Ordner</translation>
-    </message>
-    <message>
-        <source>1 file</source>
-        <translation>1 Datei</translation>
-    </message>
-    <message>
-        <source>%1 files</source>
-        <translation>%1 Dateien</translation>
-    </message>
-    <message>
-        <source>No items</source>
-        <translation>Keine Objekte</translation>
-    </message>
-    <message>
-        <source>, </source>
-        <comment>between the parts of a folder&apos;s summary</comment>
-        <translation>, </translation>
-    </message>
-    <message>
-        <source>Today %1</source>
-        <translation>Heute %1</translation>
-    </message>
-    <message>
-        <source>Yesterday %1</source>
-        <translation>Gestern %1</translation>
-    </message>
-    <message>
-        <source>Folder</source>
-        <translation>Ordner</translation>
-    </message>
-</context>
-<context>
-    <name>Faira::GraphBuilder</name>
-    <message>
-        <source>Showing folders only (%1 files).</source>
-        <translation>Nur Ordner werden angezeigt (%1 Dateien).</translation>
-    </message>
-    <message>
-        <source>%1 · 1 file</source>
-        <translation>%1 · 1 Datei</translation>
-    </message>
-    <message>
-        <source>%1 · %2 files</source>
-        <translation>%1 · %2 Dateien</translation>
-    </message>
-</context>
-<context>
     <name>SearchResults</name>
     <message>
         <source>Nothing matches “%1”.</source>
@@ -2006,6 +1902,24 @@
     <message>
         <source>Snapshots can&apos;t be changed.</source>
         <translation>Schnappschüsse können nicht geändert werden.</translation>
+    </message>
+</context>
+<context>
+    <name>TabStrip</name>
+    <message>
+        <source>Tabs</source>
+        <translation>Tabs</translation>
+    </message>
+    <message>
+        <source>Close “%1”</source>
+        <translation>„%1“ schließen</translation>
+    </message>
+</context>
+<context>
+    <name>Tabs</name>
+    <message>
+        <source>Home</source>
+        <translation>Persönlicher Ordner</translation>
     </message>
 </context>
 <context>
@@ -2232,24 +2146,6 @@
     <message>
         <source>folder</source>
         <translation>Ordner</translation>
-    </message>
-</context>
-<context>
-    <name>Tabs</name>
-    <message>
-        <source>Home</source>
-        <translation>Persönlicher Ordner</translation>
-    </message>
-</context>
-<context>
-    <name>TabStrip</name>
-    <message>
-        <source>Tabs</source>
-        <translation>Tabs</translation>
-    </message>
-    <message>
-        <source>Close “%1”</source>
-        <translation>„%1“ schließen</translation>
     </message>
 </context>
 </TS>

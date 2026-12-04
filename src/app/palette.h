@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <QHash>
 #include <QString>
 #include <QStringList>
 
@@ -11,8 +10,8 @@
 
 // Faira's built-in palette: the colours the window uses when no theme gives them. Dark is
 // Omarchy's Tokyo Night, light is Omarchy's Catppuccin Latte, copied in so Faira looks at home
-// without Omarchy installed. Also the colours of the built-in Neon Grid graph look. This file and
-// Theme.qml are the only places that hold literal colours.
+// without Omarchy installed. This file and Theme.qml are the only places that hold literal
+// colours.
 namespace Palette {
 
 // "dark" or "light", as a colors.toml's mode says.
@@ -44,9 +43,5 @@ QStringList keys();
 // The built-in value ("#rrggbb") of a key for a mode, or an empty string for a key that is not
 // one of Keys.
 QString builtin(Mode mode, const QString &key);
-
-// The graph keys of the built-in Neon Grid look (see GraphLooks), each "#rrggbb": the values of
-// the Neon Grid desktop theme.
-QHash<QString, QString> neonGridGraph();
 
 } // namespace Palette

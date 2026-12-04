@@ -24,7 +24,6 @@ QMutex warningsLock;
 QStringList warnings;
 QtMessageHandler previousHandler = nullptr;
 int harnesses = 0;
-bool openGL = false;
 
 bool isQmlCategory(const char *category)
 {
@@ -93,9 +92,8 @@ UiHarness::UiHarness()
     // Drawn in software, so the tests need no GPU or display. Set once: the choice holds for
     // the whole run.
     static const bool software = [] {
-        if (!openGL)
-            QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
-        return !openGL;
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+        return true;
     }();
     Q_UNUSED(software);
     if (harnesses++ == 0) {
@@ -134,12 +132,6 @@ UiHarness::UiHarness()
     // The window's corners follow Hyprland's rounding when it runs; the tests keep the default
     // radius, whatever desktop runs them.
     qunsetenv("HYPRLAND_INSTANCE_SIGNATURE");
-}
-
-void UiHarness::drawWithOpenGL()
-{
-    openGL = true;
-    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 }
 
 UiHarness::~UiHarness()

@@ -10,7 +10,11 @@ a name clash is always asked about.
 It has list, grid and column views, tabs, a sidebar with places, drives and network places, a
 details pane with previews, search by name and inside files, previous versions from Btrfs
 snapshots. Pictures show as thumbnails in the list and the grid, unless Preferences > Show
-thumbnails is off (`[appearance]`, `thumbnails=false` in `faira.conf`). It is written in C++20
+thumbnails is off (`[appearance]`, `thumbnails=false` in `faira.conf`); Preferences > Thumbnail
+size makes the grid's pictures 64, 96 or 128 px (`thumbnailSize=small`, `medium` or `large`).
+Shift with the arrow keys selects a range, and dates read the same everywhere: "12 min ago",
+"14:02", "Yesterday", "Wed", "27 Nov", "31 Dec 2025", with the exact date under the pointer and
+in the details. It is written in C++20
 and Qt 6, with a QML interface on top of libraries that hold all the behaviour.
 
 ## Building
@@ -45,6 +49,14 @@ Pass `-DBUILD_TESTING=OFF` to skip the tests. `faira --check-ui` loads the main 
 which is handy for checking a build on a machine without a display
 (`QT_QPA_PLATFORM=offscreen faira --check-ui`). With `--screenshot <file.png>` it also shows the
 window at 1200x800 and saves what it shows as a PNG image.
+
+`faira --ui-session <script>` runs the real window with no display (software drawing), driven by
+a file of JSON lines, one step each, or by the standard input with `-`: `open`, `size`, `key`,
+`type`, `move`, `click`, `rclick`, `dclick`, `hover`, `clickname`, `rclickname`, `wait`, `now`
+(the clock dates are written against) and `progress` act on the window; `items`, `pixels`,
+`roles`, `texts` and `shot` print what it shows as one JSON line each (items by name with their
+place and properties, colours drawn, the theme's colours, every text with its contrast) or save a
+picture. `faira --print-dates <now> <time>...` prints how the window writes each time.
 
 ## Tree lines
 
@@ -89,6 +101,11 @@ palette's value for the file's mode.
 
 Keys Faira does not use are ignored without a warning.
 
+Secondary text is not taken from the theme as it is: it is the background moved toward the text
+by the least share, from 60 %, that reads at 4.5 : 1 on every surface of the window, so it can be
+read in every theme. A selected row is the background with 22 % of the accent (20 % in a light
+theme).
+
 Everything follows changes as they happen, without a restart: an edit, an Omarchy theme switch, a
 theme of your own made or removed, and Omarchy installed later.
 
@@ -96,8 +113,8 @@ theme of your own made or removed, and Omarchy installed later.
   reloads its configuration); elsewhere the radius is 8.
 - Text sizes follow Omarchy's `[font] base-size`, from `~/.config/omarchy/shell.toml` or else the
   theme's `shell.toml`, scaled from 12.
-- File and place icons use the icon theme the Omarchy theme names in `icons.theme`, else the
-  desktop's.
+- File icons use the icon theme the Omarchy theme names in `icons.theme`, else the desktop's.
+  The header, the sidebar and the menus draw their own icons, in one thin line style.
 
 `faira --print-theme` prints what Faira found as one JSON object (source, path, mode, the 18
 colours, radius, rounding source, normal text size, icon theme, and the colours of the tree's

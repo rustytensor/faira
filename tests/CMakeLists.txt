@@ -162,6 +162,17 @@ add_test(NAME lookui_tests COMMAND lookui_tests)
 set_tests_properties(lookui_tests PROPERTIES ENVIRONMENT
     "LANG=en_US.UTF-8;QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")
 
+# The drawing and the type of the window: chosen items drawn, the panels over the window never
+# cut off, secondary text that reads on every surface, the grid's thumbnail sizes, the chrome's
+# drawn icons and the one date format.
+add_executable(polishui_tests polishui_tests.cpp uiharness.h uiharness.cpp)
+target_link_libraries(polishui_tests PRIVATE faira-ui faira_warnings Qt6::Test)
+
+add_test(NAME polishui_tests COMMAND polishui_tests)
+# No session bus, so the built-in palette is the dark one whatever the desktop prefers.
+set_tests_properties(polishui_tests PROPERTIES ENVIRONMENT
+    "LANG=en_GB.UTF-8;QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")
+
 # The window in German and French from the system's language, catalogs that translate every
 # string the sources mark (checked with Qt's own lupdate against the sources), and every control
 # in the window and its dialogs named for assistive technology and reached with Tab.

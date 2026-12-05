@@ -89,11 +89,11 @@ int columnWidth(UiHarness &ui)
     return list && list->parentItem() ? int(list->parentItem()->width()) : -1;
 }
 
-void choosePaneWidths(UiHarness &ui, const QString &label)
+void choosePaneWidths(UiHarness &ui, const QString &value)
 {
     ui.press(Qt::Key_Comma, Qt::ControlModifier);
     QTRY_VERIFY(ui.view(u"preferences"_s));
-    QQuickItem *choice = ui.view(u"prefChoice_paneWidths_"_s + label);
+    QQuickItem *choice = ui.view(u"prefChoice_paneWidths_"_s + value);
     QVERIFY(choice);
     click(ui, choice);
     ui.press(Qt::Key_Escape);
@@ -167,7 +167,7 @@ void PrefsUiTests::optionsPanelSavesAndApplies()
     QCOMPARE(sections, (QStringList{ u"General"_s, u"Appearance"_s, u"Behaviour"_s }));
 
     // Default view: Columns, kept in the program's settings file at once.
-    QQuickItem *columns = ui.view(u"prefChoice_defaultView_Columns"_s);
+    QQuickItem *columns = ui.view(u"prefChoice_defaultView_columns"_s);
     QVERIFY(columns);
     click(ui, columns);
     const QString conf = ui.scratch() + u"/config/faira/faira.conf"_s;
@@ -234,7 +234,7 @@ void PrefsUiTests::paneWidthsFixedAndProportional()
     QCOMPARE(columnWidth(ui), 260);
 
     // Proportional: the fixed width x window width / 1280, rounded, then limited.
-    choosePaneWidths(ui, u"Proportional"_s);
+    choosePaneWidths(ui, u"proportional"_s);
     ui.window()->setWidth(2560);
     QTRY_COMPARE(int(ui.window()->width()), 2560);
     QTRY_COMPARE(widthOf(ui, u"sidebar"_s), 400);
@@ -255,7 +255,7 @@ void PrefsUiTests::paneWidthsFixedAndProportional()
     QCOMPARE(columnWidth(ui), 180);
 
     // Back to fixed, whatever the window's width.
-    choosePaneWidths(ui, u"Fixed"_s);
+    choosePaneWidths(ui, u"fixed"_s);
     QTRY_COMPARE(widthOf(ui, u"sidebar"_s), 200);
     QCOMPARE(widthOf(ui, u"details"_s), 300);
     QCOMPARE(columnWidth(ui), 260);
@@ -352,7 +352,7 @@ void PrefsUiTests::lineStyleAgreesInEveryPlace()
     // Chosen in the Preferences: both menus check it.
     ui.press(Qt::Key_Comma, Qt::ControlModifier);
     QTRY_VERIFY(ui.view(u"preferences"_s));
-    QQuickItem *quiet = ui.view(u"prefChoice_lineStyle_Quiet"_s);
+    QQuickItem *quiet = ui.view(u"prefChoice_lineStyle_quiet"_s);
     QVERIFY(quiet);
     click(ui, quiet);
     QTRY_COMPARE(browser.lineStyle(), u"quiet"_s);
@@ -417,8 +417,8 @@ void PrefsUiTests::oldGraphSettingsIgnored()
     QCOMPARE(ui.browser().view(), Browser::List);
     ui.press(Qt::Key_Comma, Qt::ControlModifier);
     QTRY_VERIFY(ui.view(u"preferences"_s));
-    QVERIFY(!ui.view(u"prefChoice_graphLook_Neon Grid"_s));
-    QVERIFY(!ui.view(u"prefChoice_graphPreviews_Off"_s));
+    QVERIFY(!ui.view(u"prefChoice_graphLook_neon-grid"_s));
+    QVERIFY(!ui.view(u"prefChoice_graphPreviews_off"_s));
     ui.press(Qt::Key_Escape);
     ui.stop();
 

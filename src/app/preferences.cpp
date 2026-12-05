@@ -117,7 +117,8 @@ QString Preferences::valueOf(int option) const
         return o.get();
     if (o.key.isEmpty())
         return o.fallback;
-    const QString kept = m_settings->value(o.key, o.fallback).toString();
+    QString kept = m_settings->value(o.key, o.fallback).toString();
+    kept = o.oldValues.value(kept, kept);
     // A value the file holds that is not one of the choices reads as the default.
     if (o.kind == Choice && !o.choiceValues.contains(kept))
         return o.fallback;
@@ -155,10 +156,40 @@ void Preferences::store(int option, const QString &value)
     emit changed(o.id, value);
 }
 
+namespace {
+
+// The grid's sizes for each Thumbnail size: the pictures' box, the other icons, a tile's width.
+struct TileSizes
+{
+    int picture;
+    int icon;
+    int width;
+};
+
+TileSizes tileSizesFor(const QString &size)
+{
+    if (size == QLatin1String("large"))
+        return { 128, 80, 168 };
+    if (size == QLatin1String("medium"))
+        return { 96, 64, 136 };
+    return { 64, 48, 112 };
+}
+
+} // namespace
+
 int Preferences::thumbnailSize() const
 {
-    const int size = value(QStringLiteral("thumbnailSize")).toInt();
-    return size > 0 ? size : 44;
+    return tileSizesFor(value(QStringLiteral("thumbnailSize"))).picture;
+}
+
+int Preferences::thumbnailIconSize() const
+{
+    return tileSizesFor(value(QStringLiteral("thumbnailSize"))).icon;
+}
+
+int Preferences::tileWidth() const
+{
+    return tileSizesFor(value(QStringLiteral("thumbnailSize"))).width;
 }
 
 QStringList Preferences::sections() const
@@ -426,6 +457,8 @@ QVariant Preferences::data(const QModelIndex &index, int role) const
         return int(o.kind);
     case ChoicesRole:
         return o.choiceLabels;
+    case ChoiceValuesRole:
+        return o.choiceValues;
     case ChoiceRole:
         return int(o.choiceValues.indexOf(valueOf(option)));
     case OnRole:
@@ -446,11 +479,18 @@ QVariant Preferences::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> Preferences::roleNames() const
 {
     return {
-        { SectionRole, "section" },     { IdRole, "optionId" },
-        { LabelRole, "label" },         { HintRole, "hint" },
-        { KindRole, "kind" },           { ChoicesRole, "choices" },
-        { ChoiceRole, "choice" },       { OnRole, "on" },
-        { TextRole, "value" },          { PlaceholderRole, "placeholder" },
-        { RemovableRole, "removable" }, { ButtonRole, "button" },
+        { SectionRole, "section" },
+        { IdRole, "optionId" },
+        { LabelRole, "label" },
+        { HintRole, "hint" },
+        { KindRole, "kind" },
+        { ChoicesRole, "choices" },
+        { ChoiceValuesRole, "choiceValues" },
+        { ChoiceRole, "choice" },
+        { OnRole, "on" },
+        { TextRole, "value" },
+        { PlaceholderRole, "placeholder" },
+        { RemovableRole, "removable" },
+        { ButtonRole, "button" },
     };
 }

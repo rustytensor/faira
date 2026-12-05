@@ -6,6 +6,7 @@ import QtQuick
 // The strip along the top: back, forward and up, then the folder's name and where it is.
 Rectangle {
     id: bar
+    objectName: "header"
 
     required property Browser browser
 
@@ -15,7 +16,7 @@ Rectangle {
     component NavButton: Rectangle {
         id: button
 
-        property string glyph
+        property string icon
         property string name
         property bool active: true
         signal clicked()
@@ -30,11 +31,10 @@ Rectangle {
         color: mouse.containsMouse && button.active ? Theme.hoverRow : Theme.none
         Behavior on color { ColorAnimation { duration: Theme.quick } }
 
-        Text {
+        ChromeIcon {
             anchors.centerIn: parent
-            text: button.glyph
+            name: button.icon
             color: button.active ? Theme.text : Theme.textFaint
-            font.pixelSize: Theme.fontLarge
         }
 
         MouseArea {
@@ -52,13 +52,16 @@ Rectangle {
         spacing: 2
 
         NavButton {
-            glyph: "‹"; name: qsTr("Back"); active: bar.browser.canGoBack; onClicked: bar.browser.goBack()
+            objectName: "backButton"
+            icon: "back"; name: qsTr("Back"); active: bar.browser.canGoBack; onClicked: bar.browser.goBack()
         }
         NavButton {
-            glyph: "›"; name: qsTr("Forward"); active: bar.browser.canGoForward; onClicked: bar.browser.goForward()
+            objectName: "forwardButton"
+            icon: "forward"; name: qsTr("Forward"); active: bar.browser.canGoForward; onClicked: bar.browser.goForward()
         }
         NavButton {
-            glyph: "↑"; name: qsTr("Up to the folder that holds this one"); active: bar.browser.canGoUp
+            objectName: "upButton"
+            icon: "up"; name: qsTr("Up to the folder that holds this one"); active: bar.browser.canGoUp
             onClicked: bar.browser.goUp()
         }
     }
@@ -123,18 +126,51 @@ Rectangle {
                     readonly property bool last: index === bar.browser.crumbs.length - 1
 
 
-                    // Between two parts; none after the root, which is a "/" itself.
-                    Text {
-                        visible: crumb.index > 0 && bar.browser.crumbs[crumb.index - 1].path !== "/"
+                    // Between two parts, a small drawn chevron.
+                    Item {
+                        visible: crumb.index > 0
                         anchors.verticalCenter: parent.verticalCenter
-                        text: " / "
-                        color: Theme.textFaint
-                        font.pixelSize: Theme.fontLarge
+                        width: 24
+                        height: 16
+
+                        ChromeIcon {
+                            anchors.centerIn: parent
+                            name: "chevron"
+                            color: Theme.textFaint
+                        }
+                    }
+
+                    // The root of the file system is a drawn drive, not a lone "/".
+                    readonly property bool isRoot: crumb.modelData.path === "/"
+
+                    Item {
+                        visible: crumb.isRoot
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 24
+                        height: 24
+                        Accessible.role: Accessible.Link
+                        Accessible.name: qsTr("Go to the root folder")
+                        Accessible.onPressAction: bar.browser.open("/")
+
+                        ChromeIcon {
+                            anchors.centerIn: parent
+                            name: "drive"
+                            color: rootMouse.containsMouse ? Theme.link
+                                                           : crumb.last ? Theme.text : Theme.textMuted
+                        }
+                        MouseArea {
+                            id: rootMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: bar.browser.open("/")
+                        }
                     }
 
                     Text {
                         id: part
                         objectName: "crumb" + crumb.index
+                        visible: !crumb.isRoot
                         anchors.verticalCenter: parent.verticalCenter
                         text: crumb.modelData.name
                         color: crumb.last ? Theme.text : (partMouse.containsMouse ? Theme.link : Theme.textMuted)
@@ -441,13 +477,10 @@ Rectangle {
             Behavior on color { ColorAnimation { duration: Theme.quick } }
 
             // A guide with two items off it.
-            Item {
+            ChromeIcon {
                 anchors.centerIn: parent
-                width: 14
-                height: 14
-                Rectangle { x: 2; y: 1; width: 1.5; height: 10; color: linesButton.mark }
-                Rectangle { x: 2; y: 5; width: 10; height: 1.5; color: linesButton.mark }
-                Rectangle { x: 2; y: 11; width: 10; height: 1.5; color: linesButton.mark }
+                name: "lines"
+                color: linesButton.mark
             }
 
             MouseArea {
@@ -476,22 +509,10 @@ Rectangle {
             color: on ? Theme.accentSoft : (detailsMouse.containsMouse ? Theme.hoverRow : Theme.none)
             Behavior on color { ColorAnimation { duration: Theme.quick } }
 
-            Rectangle {
+            ChromeIcon {
                 anchors.centerIn: parent
-                width: 16
-                height: 16
-                radius: width / 2
-                color: Theme.none
-                border.width: 1.5
-                border.color: detailsButton.on ? Theme.accent : Theme.textMuted
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "i"
-                    color: detailsButton.on ? Theme.accent : Theme.textMuted
-                    font.pixelSize: Theme.fontSmall
-                    font.weight: Font.Bold
-                }
+                name: "details"
+                color: detailsButton.on ? Theme.accent : Theme.textMuted
             }
 
             MouseArea {

@@ -138,14 +138,6 @@ QString Browser::themeIconSource(const QString &path, bool isDir, int revision) 
     return IconProvider::sourceFor(ThemeIcons::instance().fileFor(path, isDir));
 }
 
-QString Browser::placeIconSource(const QString &icon, int revision) const
-{
-    Q_UNUSED(revision);
-    if (!m_prefs->themeIcons())
-        return { };
-    return IconProvider::sourceFor(ThemeIcons::instance().placeFileFor(icon));
-}
-
 void Browser::changeIcon(const QString &path)
 {
     if (path.isEmpty())

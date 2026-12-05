@@ -275,10 +275,8 @@ void PlacesUiTests::trashViewListsAndRestores()
     QVERIFY(files.startsWith(ui.scratch()));
 
     // a.txt and dir/b.txt go to the trash.
-    const QDateTime before = QDateTime::currentDateTime().addSecs(-1);
     QVERIFY(Faira::Trash::put(root + u"/a.txt"_s));
     QVERIFY(Faira::Trash::put(root + u"/dir/b.txt"_s));
-    const QDateTime after = QDateTime::currentDateTime().addSecs(1);
 
     QVERIFY(ui.start({ root }));
     QQuickItem *places = ui.view(u"places"_s);
@@ -297,9 +295,8 @@ void PlacesUiTests::trashViewListsAndRestores()
              root + u"/dir"_s);
     for (int row = 0; row < 2; ++row) {
         const QString text = UiHarness::delegateAt(trash, row)->property("deletedText").toString();
-        const QDateTime when = QDateTime::fromString(text, u"yyyy-MM-dd hh:mm"_s);
-        QVERIFY2(when.isValid(), qPrintable(text));
-        QVERIFY2(when >= before.addSecs(-60) && when <= after, qPrintable(text));
+        // Deleted a moment ago, in the window's one date format.
+        QVERIFY2(text == u"Just now"_s || text == u"1 min ago"_s, qPrintable(text));
     }
     QCOMPARE(ui.browser().placeRow(), 0);
 

@@ -3,12 +3,13 @@
 
 import QtQuick
 
-// The main window: the menu bar and a header across the top, the tabs under it when there are two
-// or more, the sidebar on the left, the folder in the middle,
-// the details pane on the right when it is shown, and along the bottom the messages and the
-// progress of file operations. The preview, when open, lies over all of it. Every key goes to the
-// browser, which decides what it does; only a name being edited takes the typing. Everything shows
-// the active tab's browser, and follows it when another tab becomes active.
+// The main window: the menu bar and a header across the top, the tabs under it when there are
+// two or more, the sidebar on the left, the folder in the middle, the details pane on the right
+// when it is shown, and along the bottom the messages and the progress of file operations. The
+// preview, the Preferences, the shortcuts and the dialogs, when open, lie over all of it, the
+// menu bar and the header included; an open menu lies over them. Every key goes to the browser,
+// which decides what it does; only a name being edited takes the typing. Everything shows the
+// active tab's browser, and follows it when another tab becomes active.
 Window {
     id: root
 
@@ -153,37 +154,44 @@ Window {
 
         PreviewOverlay {
             anchors.fill: parent
+            z: 4
             browser: root.browser
         }
 
         ClashDialog {
             anchors.fill: parent
+            z: 4
             ops: root.browser.ops
         }
 
         ShortcutsOverlay {
             anchors.fill: parent
+            z: 4
             browser: root.browser
         }
 
         PreferencesPanel {
             id: preferences
             anchors.fill: parent
+            z: 4
             browser: root.browser
         }
 
         QuestionDialog {
             anchors.fill: parent
+            z: 4
             browser: root.browser
         }
 
         ChooserDialog {
             anchors.fill: parent
+            z: 4
             browser: root.browser
         }
 
         ConnectDialog {
             anchors.fill: parent
+            z: 4
             browser: root.browser
         }
 
@@ -201,7 +209,7 @@ Window {
 
         MenuPopups {
             anchors.fill: parent
-            z: 3
+            z: 5
             actions: root.browser.actions
             menuBar: menuBar
             keyboardPoint: Qt.point(content.x + content.width / 3, content.y + Theme.rowHeight * 2)

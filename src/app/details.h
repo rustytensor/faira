@@ -57,7 +57,7 @@ public:
     static QString itemsTextFor(qint64 items);
     // "rw-r--r--" for mode 0644.
     static QString permissionsTextFor(const QString &path);
-    // The date and time as the pane shows it, in local time: "1 January 2020, 12:00".
+    // The date and time as the pane shows it, in local time: "2020-01-01 12:00" (Dates::exact).
     static QString dateTextFor(const QDateTime &when);
     // "image", "audio", "video", "text", "folder" ... from the MIME type (like the icons).
     static QString categoryFor(const QString &mimeName, bool isDir);

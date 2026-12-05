@@ -64,18 +64,24 @@ QtObject {
     readonly property color header: darkBackground
     readonly property color divider: mix(background, foreground, 0.11)
 
-    // Text.
+    // Text. Secondary text is made from the background and the text so that it reads (4.5 : 1)
+    // on every surface; the fainter one only for text of 14 px and more and capital headings.
     readonly property color text: foreground
-    readonly property color textMuted: darkForeground
-    readonly property color textFaint: muted
+    readonly property color textMuted: Appearance.textMuted
+    readonly property color textFaint: Appearance.textFaint
     // Text on the accent colour (a chosen button).
     readonly property color onAccent: light ? lighterBackground : darkerBackground
 
     // The one colour that marks what is active or chosen, and a soft wash of it.
     readonly property color accentSoft: mix(background, accent, 0.2)
 
-    // Rows: the one under the cursor, and the one under the mouse.
+    // Rows: the one under the cursor (menus, lists of choices), and the one under the mouse.
     readonly property color cursorRow: selection
+    // The files: a selected row, tile or column row, and the cursor's, filled alike, with a
+    // stripe on the left (a ring on the cursor's inside a selection of two or more).
+    readonly property color selectedRow: Appearance.selectedRow
+    readonly property color selectedStripe: Appearance.selectedStripe
+    readonly property color selectedText: Appearance.selectedText
     // The tree's open and close mark: seen on any row, quieter than the names; the accent under
     // the pointer.
     readonly property color treeMark: Appearance.treeMark
@@ -161,10 +167,9 @@ QtObject {
     property int dateColumn: 150
     // The README's text is at most this wide, as on a page.
     property int readableWidth: 860
-    // Grid tiles and the columns view's columns.
+    // The narrowest grid tile (the grid's own sizes follow Thumbnail size), used as the least
+    // width of names and columns.
     property int tileWidth: 112
-    property int tileHeight: 104
-    property int tileIcon: 44
     // The sidebar's, the details pane's and the columns' widths come from the browser
     // (PaneWidths); this is how wide the grip on their dividers is.
     property int dividerGrip: 7

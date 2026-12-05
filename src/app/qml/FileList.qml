@@ -6,7 +6,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 
 // The list view, laid out as a repository page: one outlined table whose top band sums up the
-// folder, then one row per item with its icon, name and how long ago it changed; under it, when
+// folder (or, while anything is chosen, how much of it), then one row per item with its icon,
+// name and when it changed; under it, when
 // the folder has a README, a second outlined box shows it. With the tree on, folders open in
 // place below their row, inside the table.
 Item {
@@ -66,7 +67,7 @@ Item {
                     verticalCenter: parent.verticalCenter
                 }
                 spacing: Theme.spacing * 1.5
-                width: Math.max(0, band.width - Theme.spacing * 4.5 - summaryText.implicitWidth)
+                width: Math.max(0, band.width - Theme.spacing * 4.5 - (selectionText.visible ? selectionText.implicitWidth : summaryText.implicitWidth))
                 clip: true
 
                 Text {
@@ -112,9 +113,30 @@ Item {
                 }
             }
 
+            // While anything is chosen, how much of the folder it is: "3 of 8 selected".
+            Text {
+                id: selectionText
+                objectName: "selectionCount"
+                visible: list.browser.model.selectedCount > 0
+                anchors {
+                    left: parent.left; leftMargin: Theme.spacing * 1.5
+                    right: parent.right; rightMargin: Theme.spacing * 1.5
+                    verticalCenter: parent.verticalCenter
+                }
+                horizontalAlignment: band.inRepository ? Text.AlignRight : Text.AlignLeft
+                text: qsTr("%1 of %2 selected").arg(list.browser.model.selectedCount).arg(rowsView.count)
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+                elide: Text.ElideRight
+                color: Theme.text
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.DemiBold
+            }
+
             Text {
                 id: summaryText
                 objectName: "tableSummary"
+                visible: !selectionText.visible
                 anchors {
                     left: parent.left; leftMargin: Theme.spacing * 1.5
                     right: parent.right; rightMargin: Theme.spacing * 1.5

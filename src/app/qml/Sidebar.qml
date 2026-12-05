@@ -71,12 +71,11 @@ Rectangle {
             color: Theme.accent
         }
 
-        SidebarIcon {
+        ChromeIcon {
             id: glyph
             anchors { left: parent.left; leftMargin: Theme.spacing; verticalCenter: parent.verticalCenter }
-            icon: row.icon
-            source: sidebar.browser.placeIconSource(row.icon, sidebar.browser.iconsRevision)
-            tint: row.marked ? Theme.accent : Theme.textMuted
+            name: ["home", "trash", "drive", "recent", "network"].indexOf(row.icon) >= 0 ? row.icon : "folder"
+            color: row.marked || row.current ? Theme.text : Theme.textMuted
         }
 
         Text {
@@ -172,7 +171,7 @@ Rectangle {
                 rightPadding: Theme.spacing * 1.5
                 text: qsTr("Ctrl+D pins the folder you are in.")
                 wrapMode: Text.Wrap
-                color: Theme.textFaint
+                color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
             }
 
@@ -199,20 +198,26 @@ Rectangle {
                     markedRow: sidebar.browser.markedDrive
                     rightSpace: eject.width + Theme.spacing / 2
 
-                    Text {
+                    // Eject: a drawn mark in a 24 px square to hit.
+                    Item {
                         id: eject
                         objectName: "eject"
-                        anchors { right: parent.right; rightMargin: Theme.spacing; verticalCenter: parent.verticalCenter }
-                        text: "⏏"
-                        color: ejectMouse.containsMouse ? Theme.text : Theme.textFaint
+                        anchors { right: parent.right; rightMargin: Theme.spacing - 4; verticalCenter: parent.verticalCenter }
+                        width: 24
+                        height: 24
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("Eject “%1”").arg(driveRow.name)
                         Accessible.onPressAction: sidebar.browser.ejectDrive(driveRow.index)
-                        font.pixelSize: Theme.fontNormal
+
+                        ChromeIcon {
+                            anchors.centerIn: parent
+                            name: "eject"
+                            color: ejectMouse.containsMouse ? Theme.accent : Theme.textMuted
+                        }
 
                         MouseArea {
                             id: ejectMouse
-                            anchors { fill: parent; margins: -4 }
+                            anchors.fill: parent
                             hoverEnabled: true
                             onClicked: sidebar.browser.ejectDrive(driveRow.index)
                         }

@@ -9,6 +9,8 @@ add_library(faira-core SHARED
     entryorder.h entryorder.cpp
     folderlisting.h folderlisting.cpp
     foldermodel.h foldermodel.cpp
+    # dates.h: the one way a date is written for a person.
+    dates.h dates.cpp
     # The repository look: gitlog.h reads what git says about a folder, off the UI thread.
     gitlog.h gitlog.cpp
     # File operations: jobs run off the UI thread by a queue. filejob.h is the

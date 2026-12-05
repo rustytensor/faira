@@ -331,8 +331,8 @@ void IndexUiTests::uiIndexPanel()
     QCOMPARE(rowLabels(ui, u"indexExclude:"_s),
              (QStringList{ u".cache"_s, u"node_modules"_s, u".git"_s, u"build"_s, u"target"_s,
                            u"__pycache__"_s }));
-    QVERIFY(ui.view(u"prefChoice_indexLimit_1 MB"_s));
-    QVERIFY(ui.view(u"prefChoice_indexLimit_1 MB"_s)->property("chosen").toBool());
+    QVERIFY(ui.view(u"prefChoice_indexLimit_1048576"_s));
+    QVERIFY(ui.view(u"prefChoice_indexLimit_1048576"_s)->property("chosen").toBool());
     QVERIFY(ui.view(u"pref_indexTextOnly"_s)->property("on").toBool());
 
     // Add a folder: Docs, typed.
@@ -370,7 +370,7 @@ void IndexUiTests::uiIndexPanel()
                               10000);
 
     // The size limit: 4 MB.
-    click(ui, ui.view(u"prefChoice_indexLimit_4 MB"_s));
+    click(ui, ui.view(u"prefChoice_indexLimit_4194304"_s));
     QTRY_COMPARE(QSettings(ui.settingsFile(), QSettings::IniFormat)
                          .value(u"index/contentLimit"_s)
                          .toString(),

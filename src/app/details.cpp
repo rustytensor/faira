@@ -3,8 +3,8 @@
 
 #include "details.h"
 
+#include "dates.h"
 #include "foldermodel.h"
-#include "translations.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -82,10 +82,8 @@ QString FileDetails::permissionsTextFor(const QString &path)
 
 QString FileDetails::dateTextFor(const QDateTime &when)
 {
-    if (!when.isValid())
-        return { };
-    // The order of day, month and year follows the language of the words; the month names come with it.
-    return Translations::locale().toString(when.toLocalTime(), tr("d MMMM yyyy, HH:mm"));
+    // The exact form: the details are where the whole date is read.
+    return Faira::Dates::exact(when);
 }
 
 QString FileDetails::categoryFor(const QString &mimeName, bool isDir)

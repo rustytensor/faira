@@ -304,8 +304,6 @@ public:
     // while the themes are still being walked. A chosen icon and a thumbnail are shown before
     // it; the program's own drawing when it is empty.
     Q_INVOKABLE QString themeIconSource(const QString &path, bool isDir, int revision = 0) const;
-    // The same for a sidebar place by its icon role (home, documents, trash, drive, ...).
-    Q_INVOKABLE QString placeIconSource(const QString &icon, int revision = 0) const;
     // What a file holds, by its name, for its icon ("folder" for a folder); the rows outside the
     // folder (search results, the trash, the recent files) use it.
     Q_INVOKABLE QString categoryOf(const QString &name, bool isDir) const
@@ -519,6 +517,12 @@ private:
     void followRows();
 
     bool listKey(int key, Qt::KeyboardModifiers mods);
+    // Shift with a key that moves the cursor: the cursor moves as without Shift, and the rows from
+    // the anchor (where the cursor was when the range began) to it become the selection.
+    bool extendSelection(int key);
+    // A plain move or a click: the selection gives way to the cursor, and the next range starts
+    // where the cursor is.
+    void dropSelection();
     bool gridKey(int key);
     bool columnsKey(int key);
     bool columnsRight();
@@ -621,6 +625,9 @@ private:
     std::unique_ptr<FileOps> m_ops;
 
     int m_cursor = -1;
+    // Where a range chosen with Shift starts (a row of m_anchorModel), or -1 until one starts.
+    int m_anchor = -1;
+    const Faira::FolderModel *m_anchorModel = nullptr;
     QString m_cursorPath; // the path the cursor is on, or is waiting for
     bool m_cursorWaiting = false;
     bool m_rootLoaded = false;

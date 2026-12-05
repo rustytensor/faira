@@ -27,11 +27,14 @@ Rectangle {
         onClicked: overlay.browser.shortcutsShown = false
     }
 
+    // As tall as the list, at most the window less 24 px above and below; the list scrolls
+    // inside it when it does not fit.
     Rectangle {
         id: card
+        objectName: "shortcutsPanel"
         anchors.centerIn: parent
-        width: Math.min(parent.width - Theme.spacing * 4, 760)
-        height: Math.min(parent.height - Theme.spacing * 4, content.height + title.height + Theme.spacing * 3)
+        width: Math.min(parent.width - Theme.spaceHuge * 2, 760)
+        height: Math.min(parent.height - Theme.spaceHuge * 2, content.height + title.height + Theme.spacing * 3)
         radius: Theme.radius
         color: Theme.card
         border.color: Theme.cardBorder
@@ -45,6 +48,7 @@ Rectangle {
 
         Text {
             id: title
+            objectName: "shortcutsTitle"
             x: Theme.spacing * 1.5
             y: Theme.spacing
             text: qsTr("Keyboard Shortcuts")
@@ -54,6 +58,7 @@ Rectangle {
         }
 
         Flickable {
+            id: list
             anchors {
                 top: title.bottom; topMargin: Theme.spacing
                 left: parent.left; leftMargin: Theme.spacing * 1.5
@@ -86,11 +91,29 @@ Rectangle {
                         width: (content.width - Theme.spacing) / 2
                         height: Theme.menuRowHeight
 
-                        Text {
+                        // The menu it is in, a small chevron, and its name.
+                        Row {
                             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                            text: row.menu + " › " + row.label
-                            color: Theme.text
-                            font.pixelSize: Theme.fontNormal
+                            spacing: 2
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: row.menu
+                                color: Theme.textMuted
+                                font.pixelSize: Theme.fontNormal
+                            }
+                            ChromeIcon {
+                                objectName: "menuChevron"
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "chevron"
+                                color: Theme.textMuted
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: row.label
+                                color: Theme.text
+                                font.pixelSize: Theme.fontNormal
+                            }
                         }
                         Text {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -101,6 +124,12 @@ Rectangle {
                     }
                 }
             }
+        }
+
+        PanelScrollBar {
+            objectName: "shortcutsScrollBar"
+            flickable: list
+            anchors { top: list.top; bottom: list.bottom; left: list.right; leftMargin: Theme.spacing / 2 }
         }
     }
 }

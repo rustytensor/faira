@@ -59,12 +59,30 @@ class Appearance : public QObject
     // selected row, quieter than the file names; and under the pointer, the accent.
     Q_PROPERTY(QString treeMark READ treeMark NOTIFY changed)
     Q_PROPERTY(QString treeMarkHover READ treeMarkHover NOTIFY changed)
+    // Secondary text, "#rrggbb": the background moved toward the foreground by the least share
+    // (see mutedShare()) that reads at MutedContrast on every surface the window has; and a
+    // fainter one, 0.08 less, only for large text and headings in capitals.
+    Q_PROPERTY(QString textMuted READ textMuted NOTIFY changed)
+    Q_PROPERTY(QString textFaint READ textFaint NOTIFY changed)
+    // A selected row, tile or column row, "#rrggbb": the background with a wash of the accent
+    // (0.22 in a dark theme, 0.20 in a light one), and the stripe along its left edge, the accent
+    // or, where the accent does not stand out from the fill, the accent moved toward the text.
+    Q_PROPERTY(QString selectedRow READ selectedRow NOTIFY changed)
+    Q_PROPERTY(QString selectedStripe READ selectedStripe NOTIFY changed)
+    // Text on a selected row: the foreground, moved toward white in a dark theme (black in a
+    // light one) by the least step of 0.05 that reads at SelectedTextContrast on selectedRow.
+    Q_PROPERTY(QString selectedText READ selectedText NOTIFY changed)
 
 public:
     // Omarchy's default text size, the one Faira's sizes are drawn for.
     static constexpr double DesignBaseSize = 12;
     // How far the tree's mark stands out from the background and from a selected row (WCAG).
     static constexpr double TreeMarkContrast = 3.0;
+    // How far secondary text stands out from each surface, and the stripe of a selected row
+    // from its fill (WCAG).
+    static constexpr double MutedContrast = 4.5;
+    static constexpr double StripeContrast = 3.0;
+    static constexpr double SelectedTextContrast = 7.0;
 
     explicit Appearance(QObject *parent = nullptr);
 
@@ -90,6 +108,15 @@ public:
     // from both background and selection.
     QString treeMark() const;
     QString treeMarkHover() const { return colour(QStringLiteral("accent")); }
+    // The share of the way from background to foreground secondary text takes: the least whole
+    // hundredth from 0.60 that reads at MutedContrast on dark_background, background, selection
+    // and lighter_background; 1 when none does.
+    double mutedShare() const;
+    QString textMuted() const;
+    QString textFaint() const;
+    QString selectedRow() const;
+    QString selectedStripe() const;
+    QString selectedText() const;
 
     // Whether the first answers that come later (Hyprland's rounding, the desktop's colour
     // preference) are in, so what is reported is what will be shown.

@@ -3,6 +3,7 @@
 
 #include "fileops.h"
 
+#include "dates.h"
 #include "filejobs.h"
 #include "filenames.h"
 #include "trashjobs.h"
@@ -76,7 +77,7 @@ QString describe(const QString &path)
     }
     const QDateTime modified = info.lastModified();
     return QCoreApplication::translate("FileOps", "%1, modified %2")
-            .arg(what, QLocale::system().toString(modified, QLocale::ShortFormat));
+            .arg(what, Faira::Dates::exact(modified));
 }
 
 } // namespace
@@ -416,10 +417,22 @@ FileJob *FileOps::runningJob() const
     return m_running && !m_running->isFinished() ? m_running.data() : nullptr;
 }
 
+void FileOps::showProgressAt(qint64 bytesDone, qint64 bytesTotal, qint64 itemsDone,
+                             qint64 itemsTotal, int secondsLeft)
+{
+    m_shown = ShownProgress{ bytesDone, bytesTotal, itemsDone, itemsTotal, secondsLeft };
+    m_showProgress = true;
+    emit progressChanged();
+}
+
 void FileOps::updateProgress()
 {
     const FileJob *job = runningJob();
     bool show = false;
+    if (job)
+        m_shown.reset();
+    if (!job && m_shown)
+        show = true;
     if (job) {
         show = m_showProgress || m_runningFor.elapsed() >= progressDelayMs
                 || job->filesTotal() >= bigJobFiles || job->bytesTotal() >= bigJobBytes;
@@ -431,6 +444,9 @@ void FileOps::updateProgress()
 QString FileOps::progressTitle() const
 {
     const FileJob *job = runningJob();
+    if (!job && m_shown)
+        return m_shown->itemsTotal == 1 ? tr("Copying 1 item")
+                                        : tr("Copying %1 items").arg(count(m_shown->itemsTotal));
     if (!job)
         return { };
     // How many: "1 item", "3 items", or just "items" while they are still being counted.
@@ -485,6 +501,13 @@ QString FileOps::progressTitle() const
 QString FileOps::progressDetail() const
 {
     const FileJob *job = runningJob();
+    if (!job && m_shown) {
+        QString text = tr("%1 of %2").arg(count(m_shown->itemsDone), count(m_shown->itemsTotal));
+        if (m_shown->bytesTotal > 0)
+            text += QStringLiteral("  ·  ")
+                    + tr("%1 of %2").arg(bytes(m_shown->bytesDone), bytes(m_shown->bytesTotal));
+        return text;
+    }
     if (!job)
         return { };
     if (job->stopRequested())
@@ -499,6 +522,8 @@ QString FileOps::progressDetail() const
 double FileOps::progressFraction() const
 {
     const FileJob *job = runningJob();
+    if (!job && m_shown && m_shown->bytesTotal > 0)
+        return std::clamp(double(m_shown->bytesDone) / double(m_shown->bytesTotal), 0.0, 1.0);
     if (!job)
         return 0.0;
     if (job->bytesTotal() > 0)

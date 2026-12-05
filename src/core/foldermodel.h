@@ -73,7 +73,7 @@ public:
         SizeRole, // bytes, qint64
         SizeTextRole, // "4.2 KB"; empty for folders
         ModifiedRole, // QDateTime
-        ModifiedTextRole, // "Today 14:03", or the date and time
+        ModifiedTextRole, // the exact date and time, "2026-12-02 10:00" (Dates::exact)
         ExtensionRole, // "txt"; empty for folders and names without one
         KindTextRole, // "Folder", "plain text document", ...
         CategoryRole, // folder, image, audio, video, text, code, document, archive, file
@@ -82,7 +82,7 @@ public:
         OpenRole, // a folder row whose contents are shown below it
         LinesRole, // tree guide: one character per level, e.g. "│└"; empty at depth 0
         SelectedRole,
-        AgeTextRole, // how long ago it was modified: "now", "2 days ago", ... (see ageText);
+        AgeTextRole, // when it was modified, in a few letters: "12 min ago", "Wed" (Dates::cell);
         // in a git repository, how long ago its last commit was made
         CommitSubjectRole, // in a git repository: the subject of the last commit that touched it
     };
@@ -105,10 +105,6 @@ public:
     static QString categoryOf(const QMimeType &mime);
     // The same for a file name (by its extension), or "folder".
     static QString categoryOfName(const QString &name, bool isDir);
-    // How long before `now` the time `when` was, for a person: "now" (under a minute, or in the
-    // future), "N minutes ago", "N hours ago", "yesterday", "N days ago", "N weeks ago" (under
-    // 30 days), then the date in the locale's short format.
-    static QString ageText(const QDateTime &when, const QDateTime &now);
     // "2 folders, 2 files", "1 folder", "No items".
     static QString summaryText(int folders, int files);
 
@@ -195,6 +191,9 @@ public:
     Q_INVOKABLE void selectRange(int from, int to);
     Q_INVOKABLE void selectAll();
     Q_INVOKABLE void clearSelection();
+
+    // The dates the rows show are written again (the clock they are written against moved).
+    void refreshTimes();
 
     // Every thread a folder was read on. A test can check that the main thread is never among them.
     QSet<Qt::HANDLE> listingThreads() const;

@@ -3,6 +3,8 @@
 
 #include "versionmodel.h"
 
+#include "dates.h"
+
 #include <QMetaObject>
 #include <QMutexLocker>
 #include <QThread>
@@ -28,7 +30,7 @@ int VersionModel::rowCount(const QModelIndex &parent) const
 
 QString VersionModel::dateText(const QDateTime &date)
 {
-    return date.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+    return Dates::exact(date);
 }
 
 QVariant VersionModel::data(const QModelIndex &index, int role) const

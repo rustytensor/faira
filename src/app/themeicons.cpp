@@ -80,7 +80,6 @@ void ThemeIcons::checkEnvironment()
     m_byType.clear();
     m_byFolder.clear();
     m_byDesktopFile.clear();
-    m_byPlace.clear();
 }
 
 std::shared_ptr<const IconIndex> ThemeIcons::index(bool wait)
@@ -175,35 +174,4 @@ QString ThemeIcons::fileFor(const QString &path, bool isDir, bool wait)
         at = m_byType.insert(key, firstIn(*found, FileIconNames::forType(mime)));
     }
     return at.value();
-}
-
-QString ThemeIcons::placeFileFor(const QString &place, bool wait)
-{
-    checkEnvironment();
-    const auto found = index(wait);
-    if (!found)
-        return { };
-    auto at = m_byPlace.constFind(place);
-    if (at != m_byPlace.cend())
-        return at.value();
-    static const QHash<QString, QStringList> names = {
-        { QStringLiteral("home"), { QStringLiteral("user-home"), QStringLiteral("folder") } },
-        { QStringLiteral("desktop"), { QStringLiteral("user-desktop"), QStringLiteral("folder") } },
-        { QStringLiteral("documents"),
-          { QStringLiteral("folder-documents"), QStringLiteral("folder") } },
-        { QStringLiteral("downloads"),
-          { QStringLiteral("folder-download"), QStringLiteral("folder") } },
-        { QStringLiteral("music"), { QStringLiteral("folder-music"), QStringLiteral("folder") } },
-        { QStringLiteral("pictures"),
-          { QStringLiteral("folder-pictures"), QStringLiteral("folder") } },
-        { QStringLiteral("videos"), { QStringLiteral("folder-videos"), QStringLiteral("folder") } },
-        { QStringLiteral("trash"), { QStringLiteral("user-trash") } },
-        { QStringLiteral("recent"), { QStringLiteral("document-open-recent") } },
-        { QStringLiteral("drive"), { QStringLiteral("drive-harddisk") } },
-        { QStringLiteral("network"),
-          { QStringLiteral("network-server"), QStringLiteral("folder-remote") } },
-        { QStringLiteral("folder"), { QStringLiteral("folder") } },
-    };
-    const QStringList wanted = names.value(place, { QStringLiteral("folder") });
-    return m_byPlace.insert(place, firstIn(*found, wanted)).value();
 }

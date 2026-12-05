@@ -31,9 +31,11 @@ Rectangle {
         onClicked: overlay.browser.handleKey(Qt.Key_Escape, Qt.NoModifier, "")
     }
 
+    // The card: the window less 24 px all round, so its name is never under anything.
     Rectangle {
         id: card
-        anchors { fill: parent; margins: Theme.spacing * 3 }
+        objectName: "previewPanel"
+        anchors { fill: parent; margins: Theme.spaceHuge }
         radius: Theme.radius
         color: Theme.card
         border.color: Theme.cardBorder
@@ -56,8 +58,8 @@ Rectangle {
             id: hint
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.spacing }
             horizontalAlignment: Text.AlignHCenter
-            text: qsTr("↑ ↓ ← → other files · Space or Escape closes")
-            color: Theme.textFaint
+            text: qsTr("The arrow keys go to the other files · Space or Escape closes")
+            color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
         }
 

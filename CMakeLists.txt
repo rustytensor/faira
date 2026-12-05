@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(faira
-    VERSION 0.16.1
+    VERSION 0.16.2
     DESCRIPTION "A file manager for Omarchy and any Linux desktop"
     LANGUAGES CXX)
 
@@ -15,10 +15,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(GNUInstallDirs)
 include(CTest)   # defines BUILD_TESTING (on by default) and enables ctest
 
-set(rf_qt_components Core Gui Qml Quick DBus LinguistTools)
-if(BUILD_TESTING)
-    list(APPEND rf_qt_components Test)
-endif()
+# Test: QTest drives the window for --ui-session, and the tests.
+set(rf_qt_components Core Gui Qml Quick DBus LinguistTools Test)
 find_package(Qt6 6.8 REQUIRED COMPONENTS ${rf_qt_components})
 
 # Turns on automoc and the Qt 6.8 policies (QML modules under /qt/qml, and so on).

@@ -265,7 +265,11 @@ void Browser::addActions()
             tr("Select All"),
             key(Qt::Key_A, ctrl),
             { },
-            [this] { activeModel()->selectAll(); },
+            [this] {
+                // A range chosen after this starts again from the cursor.
+                m_anchor = -1;
+                activeModel()->selectAll();
+            },
             [this] { return activeModel()->count() > 0; },
             { } });
     a.add({ u"find"_s,

@@ -4,6 +4,47 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.16.2] - 2026-12-04
+
+### Fixed
+
+- Selected items are drawn: every selected row (list and tree), tile and column row, and the
+  cursor's, is filled with the accent washed into the background (22 % in dark themes, 20 % in
+  light ones), with a 2 px stripe on its left that stands out at 3 : 1 (the accent, or the accent
+  moved toward the text where it does not) and text that reads at 7 : 1 on it. Inside a selection
+  of two or more the cursor's row also has a thin ring, and a selected tile a thin accent border.
+  While anything is selected, the band over the list says how much: "3 of 8 selected".
+- Shift with the arrow keys, Home, End, Page Up and Page Down selects the range from where it
+  started to the cursor, in every view; a plain move selects nothing again.
+- Preferences, Keyboard Shortcuts and the preview are drawn over the menu bar and the header,
+  never under them. Each is at most the window's height less 48 px, in the middle of the window,
+  and the Preferences and the shortcuts scroll inside it with a thin scroll bar when they do not
+  fit.
+- Secondary text reads in every theme: it is made from the background and the text so that it
+  stands out at 4.5 : 1 or more on every surface of the window, and the faint one is kept for
+  headings in capitals and larger text. Descriptions, hints, menu shortcuts and dates use it.
+- The Large thumbnail size works, and the sizes are larger: pictures 64, 96 and 128 px (Small,
+  Medium, Large), other icons 48, 64 and 80 px, in tiles 112, 136 and 168 px wide. A picture is
+  shown whole in a thin rounded frame, and a name takes up to two lines, the second shortened in
+  its middle. `appearance/thumbnailSize` keeps `small`, `medium` or `large`; the sizes in pixels
+  an older Faira kept are read as these.
+
+### Changed
+
+- One date format everywhere, through one function: "Just now", "12 min ago", the time for
+  today, "Yesterday", the weekday for the last six days, "27 Nov" this year and "31 Dec 2025"
+  before, with the month and day names of the language. The list, the trash and the recent
+  files use it; the exact date and time (`2026-12-02 10:00`) is the tooltip of a list's date, the
+  Modified line of the details and the date in the questions about a taken name.
+- The header, the sidebar and the menus draw their icons in one thin line style, 16 px, in place
+  of text characters and filled shapes: back, forward and up, the path's separators and its
+  root, eject, the sidebar's places and the menus' submenu marks. Folders keep their icons.
+- The Preferences' choices are named by the value they keep, the same in every language.
+- `faira --ui-session <script>` runs the window with no display, driven by a script of JSON
+  steps (keys, the pointer, waits), and prints what the steps ask to see: items by name,
+  colours drawn, the theme's colours and every text shown with its contrast. `faira
+  --print-dates <now> <time>...` prints how the window writes each time.
+
 ## [0.16.1] - 2026-12-04
 
 ### Removed

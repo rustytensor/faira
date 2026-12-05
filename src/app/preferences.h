@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QHash>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -39,7 +40,11 @@ class Preferences : public QAbstractListModel
 
     // What the window reads to apply them.
     Q_PROPERTY(bool singleClick READ singleClick NOTIFY valuesChanged)
+    // The grid's sizes for Thumbnail size: the pictures' box, the other icons and a tile's
+    // width, in pixels (64, 48, 112 small; 96, 64, 136 medium; 128, 80, 168 large).
     Q_PROPERTY(int thumbnailSize READ thumbnailSize NOTIFY valuesChanged)
+    Q_PROPERTY(int thumbnailIconSize READ thumbnailIconSize NOTIFY valuesChanged)
+    Q_PROPERTY(int tileWidth READ tileWidth NOTIFY valuesChanged)
     Q_PROPERTY(bool themeIcons READ themeIcons NOTIFY valuesChanged)
     Q_PROPERTY(bool thumbnails READ thumbnails NOTIFY valuesChanged)
 
@@ -54,6 +59,7 @@ public:
         HintRole,
         KindRole,
         ChoicesRole, // the labels of a choice
+        ChoiceValuesRole, // the values kept for them, which name their controls
         ChoiceRole, // the index of the value chosen
         OnRole, // a switch's state
         TextRole, // a text row's value; an Info row's text
@@ -84,6 +90,8 @@ public:
         std::function<void()> remove = { };
         // A hint that changes (the index's state); otherwise `hint`.
         std::function<QString()> getHint = { };
+        // Values an older Faira kept, and the choice each now reads as.
+        QHash<QString, QString> oldValues = { };
     };
 
     explicit Preferences(QSettings *settings, QObject *parent = nullptr);
@@ -111,6 +119,8 @@ public:
 
     bool singleClick() const { return isOn(QStringLiteral("singleClick")); }
     int thumbnailSize() const;
+    int thumbnailIconSize() const;
+    int tileWidth() const;
     // Files and places show the icon theme's icons (else the program's own drawings).
     bool themeIcons() const { return isOn(QStringLiteral("themeIcons")); }
     // Pictures of files are shown as their icons (Show thumbnails), in every view.

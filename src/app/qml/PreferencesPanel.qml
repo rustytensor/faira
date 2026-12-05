@@ -57,11 +57,14 @@ Rectangle {
         Accessible.ignored: true
     }
 
+    // The card: as tall as what it holds, at most the window less 24 px above and below, in the
+    // middle of the window; the rows scroll inside it when they do not fit.
     Rectangle {
         id: card
+        objectName: "preferencesPanel"
         anchors.centerIn: parent
-        width: Math.min(parent.width - Theme.spacing * 4, 680)
-        height: Math.min(parent.height - Theme.spacing * 4,
+        width: Math.min(parent.width - Theme.spaceHuge * 2, 680)
+        height: Math.min(parent.height - Theme.spaceHuge * 2,
                          rows.contentHeight + title.height + pageBar.height + Theme.spacing * 5)
         radius: Theme.radius
         color: Theme.card
@@ -76,6 +79,7 @@ Rectangle {
 
         Text {
             id: title
+            objectName: "preferencesTitle"
             x: Theme.spacing * 2
             y: Theme.spacing * 1.5
             text: qsTr("Preferences")
@@ -86,8 +90,8 @@ Rectangle {
 
         Text {
             anchors { right: parent.right; rightMargin: Theme.spacing * 2; baseline: title.baseline }
-            text: qsTr("↑ ↓ or Tab choose · ← → change · Space turns · Esc closes")
-            color: Theme.textFaint
+            text: qsTr("Up, Down or Tab choose · Left, Right change · Space turns · Esc closes")
+            color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
         }
 
@@ -186,6 +190,7 @@ Rectangle {
                 required property string hint
                 required property int kind
                 required property var choices
+                required property var choiceValues
                 required property int choice
                 required property bool on
                 required property string value
@@ -252,7 +257,7 @@ Rectangle {
                         visible: row.hint.length > 0
                         text: row.hint
                         elide: Text.ElideRight
-                        color: Theme.textFaint
+                        color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                     }
                 }
@@ -393,7 +398,8 @@ Rectangle {
                                 required property int index
                                 readonly property bool chosen: row.choice === index
 
-                                objectName: "prefChoice_" + row.optionId + "_" + modelData
+                                // Named by the value kept, the same in every language.
+                                objectName: "prefChoice_" + row.optionId + "_" + (row.choiceValues[index] ?? modelData)
                                 Accessible.role: Accessible.RadioButton
                                 Accessible.name: modelData
                                 Accessible.checkable: true
@@ -439,7 +445,7 @@ Rectangle {
                             visible: !input.activeFocus && row.value.length === 0
                             verticalAlignment: Text.AlignVCenter
                             text: row.placeholder
-                            color: Theme.textFaint
+                            color: Theme.textMuted
                             font.pixelSize: Theme.fontSmall
                         }
 
@@ -481,6 +487,12 @@ Rectangle {
                     }
                 }
             }
+        }
+
+        PanelScrollBar {
+            objectName: "preferencesScrollBar"
+            flickable: rows
+            anchors { top: rows.top; bottom: rows.bottom; left: rows.right; leftMargin: Theme.spacing - 2 }
         }
     }
 }

@@ -139,16 +139,27 @@ Item {
                             visible: !entry.separator
                             anchors { left: parent.left; leftMargin: Theme.spacing * 2; verticalCenter: parent.verticalCenter }
                             text: entry.label
-                            color: entry.usable ? Theme.text : Theme.textFaint
+                            enabled: entry.usable
+                            color: entry.usable ? Theme.text : Theme.textMuted
+                            opacity: entry.usable ? 1 : 0.55
                             font.pixelSize: Theme.fontNormal
                         }
 
                         Text {
-                            visible: !entry.separator
+                            visible: !entry.separator && !entry.submenu
                             anchors { right: parent.right; rightMargin: Theme.spacing; verticalCenter: parent.verticalCenter }
-                            text: entry.submenu ? "›" : entry.shortcut
-                            color: Theme.textFaint
-                            font.pixelSize: entry.submenu ? Theme.fontNormal : Theme.fontSmall
+                            text: entry.shortcut
+                            enabled: entry.usable
+                            color: Theme.textMuted
+                            font.pixelSize: Theme.fontSmall
+                        }
+
+                        ChromeIcon {
+                            objectName: "submenuMark"
+                            visible: !entry.separator && entry.submenu
+                            anchors { right: parent.right; rightMargin: Theme.spacing - 4; verticalCenter: parent.verticalCenter }
+                            name: "chevron"
+                            color: Theme.textMuted
                         }
 
                         MouseArea {

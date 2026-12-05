@@ -30,7 +30,7 @@ public:
         OriginalPathRole, // the path it had, or empty when its info file is unreadable
         OriginalFolderRole, // the folder it was in
         DeletedRole, // its deletion date (local time)
-        DeletedTextRole, // the same, written for a person: "2026-11-13 14:05"
+        DeletedTextRole, // the same, written for a person (Dates::cell): "Just now", "Wed"
         IsDirRole,
     };
     Q_ENUM(Role)

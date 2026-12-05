@@ -19,9 +19,10 @@ Item {
         anchors { fill: parent; leftMargin: Theme.spacing; topMargin: Theme.spacing / 2 }
         clip: true
         model: grid.browser.model
-        // Larger thumbnails (Preferences) make larger tiles.
-        cellWidth: Math.max(Theme.tileWidth, grid.browser.prefs.thumbnailSize + 68)
-        cellHeight: Theme.tileHeight - Theme.tileIcon + grid.browser.prefs.thumbnailSize
+        // Larger thumbnails (Preferences) make larger tiles: the picture's box and 44 px for the
+        // name.
+        cellWidth: grid.browser.prefs.tileWidth
+        cellHeight: grid.browser.prefs.thumbnailSize + 44
         reuseItems: true
         boundsBehavior: Flickable.StopAtBounds
         // The browser moves the cursor; the view only follows it.

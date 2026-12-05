@@ -4,10 +4,11 @@
 import QtQuick
 import QtQuick.Shapes
 
-// One row of the list view's table: the icon, the name, and on the right how long ago it changed.
+// One row of the list view's table: the icon, the name, and on the right when it changed.
 // In a git repository, the subject of the last commit that touched it sits between the two.
 Rectangle {
     id: row
+    objectName: "fileRow"
 
     required property Browser browser
     required property int index
@@ -23,8 +24,14 @@ Rectangle {
     required property bool open
     required property string path
     required property var modified
+    required property bool selected
 
     readonly property bool current: ListView.isCurrentItem
+    // Chosen rows and the cursor's are filled alike; their text takes a colour made to read on
+    // the fill.
+    readonly property bool lit: selected || current
+    readonly property color primary: lit ? Theme.selectedText : Theme.text
+    readonly property color secondary: lit ? Theme.selectedText : Theme.textMuted
     // How far the row is pushed in by the tree; 0 with the tree off.
     readonly property int indent: browser.tree ? depth * Theme.indent : 0
     readonly property int textLeft: Theme.spacing * 1.5 + indent + (browser.tree ? Theme.indent : 0)
@@ -35,19 +42,35 @@ Rectangle {
     Accessible.name: name
     Accessible.description: (isDir ? [commitSubject, ageText] : [sizeText, commitSubject, ageText])
                                 .filter(s => s.length > 0).join(", ")
-    Accessible.selected: current
+    Accessible.selected: selected || current
     Accessible.onPressAction: browser.clickRow(index)
 
     height: Theme.rowHeight
-    color: current ? Theme.cursorRow : (mouse.containsMouse ? Theme.hoverRow : Theme.none)
+    color: mouse.containsMouse && !lit ? Theme.hoverRow : Theme.none
     Behavior on color { ColorAnimation { duration: Theme.quick } }
 
-    // The cursor's left edge, in the one colour that marks what is chosen.
+    // A chosen row (or the cursor's): the fill, and its left edge in the stripe colour.
     Rectangle {
+        objectName: "rowFill"
+        anchors.fill: parent
+        visible: row.lit
+        color: Theme.selectedRow
+    }
+    Rectangle {
+        objectName: "rowStripe"
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-        width: 2
-        visible: row.current
-        color: Theme.accent
+        width: Theme.stripe
+        visible: row.lit
+        color: Theme.selectedStripe
+    }
+    // The cursor inside a selection of two or more: a thin ring, so it shows among the others.
+    Rectangle {
+        objectName: "cursorRing"
+        anchors { fill: parent; leftMargin: Theme.stripe }
+        visible: row.current && row.browser.model.selectedCount >= 2
+        color: Theme.none
+        border.width: 1
+        border.color: Theme.focusRing
     }
 
     // The tree's open and close mark for folders: a drawn chevron, pointing right while the folder
@@ -147,7 +170,7 @@ Rectangle {
         // While the name is edited, the field over it shows it instead.
         visible: !(row.current && row.browser.ops.editing)
         elide: Text.ElideMiddle
-        color: row.hidden ? Theme.textMuted : Theme.text
+        color: row.hidden ? row.secondary : row.primary
         font.pixelSize: Theme.fontNormal
     }
 
@@ -160,7 +183,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideRight
         text: row.commitSubject
-        color: Theme.textMuted
+        color: row.secondary
         font.pixelSize: Theme.fontSmall
     }
 
@@ -172,8 +195,16 @@ Rectangle {
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideLeft
         text: row.ageText
-        color: Theme.textMuted
+        color: row.secondary
         font.pixelSize: Theme.fontSmall
+
+        // The exact date and time, under the pointer.
+        HoverHandler { id: ageHover }
+        HoverTip {
+            target: date
+            shown: ageHover.hovered
+            text: row.modifiedText
+        }
     }
 
     MouseArea {

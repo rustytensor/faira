@@ -3,6 +3,7 @@
 
 #include "foldermodel.h"
 
+#include "dates.h"
 #include "folderlisting.h"
 
 #include <QDate>
@@ -102,31 +103,6 @@ QString FolderModel::categoryOfName(const QString &name, bool isDir)
     return categoryOf(QMimeDatabase().mimeTypeForFile(name, QMimeDatabase::MatchExtension));
 }
 
-QString FolderModel::ageText(const QDateTime &when, const QDateTime &now)
-{
-    if (!when.isValid())
-        return QString();
-    const qint64 seconds = when.secsTo(now);
-    if (seconds < 60)
-        return tr("now");
-    const qint64 minutes = seconds / 60;
-    if (minutes < 60)
-        return minutes == 1 ? tr("1 minute ago") : tr("%1 minutes ago").arg(minutes);
-    const qint64 hours = minutes / 60;
-    if (hours < 24)
-        return hours == 1 ? tr("1 hour ago") : tr("%1 hours ago").arg(hours);
-    const qint64 days = hours / 24;
-    if (days == 1)
-        return tr("yesterday");
-    if (days < 7)
-        return tr("%1 days ago").arg(days);
-    if (days < 30) {
-        const qint64 weeks = days / 7;
-        return weeks == 1 ? tr("1 week ago") : tr("%1 weeks ago").arg(weeks);
-    }
-    return QLocale().toString(when.date(), QLocale::ShortFormat);
-}
-
 QString FolderModel::summaryText(int folders, int files)
 {
     QStringList parts;
@@ -219,19 +195,8 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
         return QLocale().formattedDataSize(e.size, 1, QLocale::DataSizeTraditionalFormat);
     case ModifiedRole:
         return e.modified;
-    case ModifiedTextRole: {
-        if (!e.modified.isValid())
-            return QString();
-        const QLocale locale;
-        const QDate day = e.modified.date();
-        const QDate today = QDate::currentDate();
-        const QString time = locale.toString(e.modified.time(), QLocale::ShortFormat);
-        if (day == today)
-            return tr("Today %1").arg(time);
-        if (day == today.addDays(-1))
-            return tr("Yesterday %1").arg(time);
-        return locale.toString(day, QLocale::ShortFormat) + QLatin1Char(' ') + time;
-    }
+    case ModifiedTextRole:
+        return Dates::exact(e.modified);
     case ExtensionRole:
         return e.isDir ? QString() : EntryOrder::extensionOf(e.name).toString();
     case KindTextRole:
@@ -252,9 +217,9 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
         if (m_git) {
             const auto commit = m_git->byPath.constFind(e.path);
             if (commit != m_git->byPath.cend() && commit->isValid())
-                return ageText(commit->when, QDateTime::currentDateTime());
+                return Dates::cell(commit->when);
         }
-        return ageText(e.modified, QDateTime::currentDateTime());
+        return Dates::cell(e.modified);
     }
     case CommitSubjectRole:
         return m_git ? m_git->byPath.value(e.path).subject : QString();
@@ -582,6 +547,14 @@ void FolderModel::clearSelection()
     settle();
 }
 
+void FolderModel::refreshTimes()
+{
+    if (count() > 0)
+        emit dataChanged(index(0), index(count() - 1), { AgeTextRole, ModifiedTextRole });
+    if (m_git)
+        emit gitChanged();
+}
+
 // ---- rows and nodes ------------------------------------------------------------------------
 
 FolderModel::Node *FolderModel::nodeAt(int row) const
@@ -648,7 +621,7 @@ void FolderModel::setGitEnabled(bool on)
 
 QString FolderModel::latestCommitAgeText() const
 {
-    return m_git ? ageText(m_git->latest.when, QDateTime::currentDateTime()) : QString();
+    return m_git ? Dates::cell(m_git->latest.when) : QString();
 }
 
 void FolderModel::forgetGit()

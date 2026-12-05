@@ -6,15 +6,56 @@
 #include "browser.h"
 #include "tabs.h"
 #include "commandline.h"
+#include "dates.h"
 #include "themereport.h"
 #include "translations.h"
 #include "uicheck.h"
+#include "uisession.h"
 
 #include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QQuickWindow>
+#include <QSGRendererInterface>
+
+#include <cstdio>
 
 #include <functional>
 #include <memory>
 #include <vector>
+
+namespace {
+
+// --print-dates <now> <time>...: one JSON line for each time, how a cell writes it against now and
+// the exact form. Exit status 2, with one line on stderr, for a time that cannot be read.
+int printDates(const QStringList &times)
+{
+    if (times.size() < 2) {
+        std::fputs("faira: --print-dates needs the time taken as now and at least one more\n",
+                   stderr);
+        return 2;
+    }
+    QList<QDateTime> read;
+    for (const QString &text : times) {
+        const QDateTime when = QDateTime::fromString(text, Qt::ISODate);
+        if (!when.isValid()) {
+            std::fprintf(stderr, "faira: cannot read the time \"%s\"\n",
+                         text.toLocal8Bit().constData());
+            return 2;
+        }
+        read.append(when);
+    }
+    for (qsizetype i = 1; i < read.size(); ++i) {
+        const QJsonObject line{ { QStringLiteral("cell"),
+                                  Faira::Dates::cell(read.at(i), read.first()) },
+                                { QStringLiteral("exact"), Faira::Dates::exact(read.at(i)) } };
+        std::printf("%s\n", QJsonDocument(line).toJson(QJsonDocument::Compact).constData());
+    }
+    std::fflush(stdout);
+    return 0;
+}
+
+} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -30,6 +71,16 @@ int main(int argc, char *argv[])
     // The words of --help are already in the person's language.
     Translations::install();
     const CommandLine line = CommandLine::parse(QGuiApplication::arguments());
+
+    if (line.printDates)
+        return printDates(line.locations);
+
+    if (!line.uiSession.isEmpty()) {
+        // Drawn in software, so it runs the same with no GPU and no display.
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+        UiSession session;
+        return session.run(line.uiSession);
+    }
 
     if (line.printTheme || line.watchTheme) {
         Appearance appearance;

@@ -3,6 +3,8 @@
 
 #include "trashmodel.h"
 
+#include "dates.h"
+
 #include <QDir>
 #include <QFileInfo>
 
@@ -37,9 +39,7 @@ QVariant TrashModel::data(const QModelIndex &index, int role) const
     case DeletedRole:
         return item.entry.deletedAt;
     case DeletedTextRole:
-        return item.entry.deletedAt.isValid()
-                ? item.entry.deletedAt.toString(QStringLiteral("yyyy-MM-dd hh:mm"))
-                : QString();
+        return Dates::cell(item.entry.deletedAt);
     case IsDirRole:
         return item.isDir;
     default:

@@ -13,7 +13,7 @@
 
 class QThread;
 
-// The icon theme's icons for files and for the sidebar's places, found in the installed themes
+// The icon theme's icons for files, found in the installed themes
 // (IconIndex) in the freedesktop way: the theme in use, the themes it inherits, hicolor. A
 // file's icon is its MIME type's (cached by type, so a folder of thousands of files asks once
 // for each kind), a folder's is its XDG user folder's, the home folder's or "folder", and a
@@ -35,10 +35,6 @@ public:
     // The image file of the theme's icon for the file or folder at `path`, or empty (the theme
     // has none, or the themes are still being walked). With `wait`, waits for the walk.
     QString fileFor(const QString &path, bool isDir, bool wait = false);
-    // The image file of the theme's icon for a sidebar place (PlacesModel's icon role: home,
-    // desktop, documents, downloads, music, pictures, videos, trash, recent, drive, network,
-    // folder), or empty.
-    QString placeFileFor(const QString &place, bool wait = false);
 
     // The icon theme in use changed: what was found is dropped and the rows ask again.
     void refresh();
@@ -64,6 +60,5 @@ private:
     QHash<QString, QString> m_byType;
     QHash<QString, QString> m_byFolder;
     QHash<QString, QString> m_byDesktopFile;
-    QHash<QString, QString> m_byPlace;
     QThread *m_walk = nullptr;
 };

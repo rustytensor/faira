@@ -42,7 +42,6 @@ set(rf_qml_files
     qml/HeaderBar.qml
     qml/TabStrip.qml
     qml/Sidebar.qml
-    qml/SidebarIcon.qml
     qml/ContentArea.qml
     qml/FileList.qml
     qml/FileRow.qml
@@ -54,6 +53,9 @@ set(rf_qml_files
     qml/ColumnPane.qml
     qml/ColumnRow.qml
     qml/RenameField.qml
+    qml/HoverTip.qml
+    qml/PanelScrollBar.qml
+    qml/ChromeIcon.qml
     qml/ProgressStrip.qml
     qml/MessageBar.qml
     qml/ClashDialog.qml
@@ -129,6 +131,7 @@ install(FILES ${rf_qm_files}
 qt_add_executable(faira
     main.cpp
     uicheck.h uicheck.cpp
+    uisession.h uisession.cpp
 )
 
 target_compile_definitions(faira-ui PRIVATE
@@ -137,8 +140,10 @@ target_compile_definitions(faira-ui PRIVATE
 target_compile_definitions(faira PRIVATE
     FAIRA_VERSION="${PROJECT_VERSION}")
 
+# --ui-session presses keys and points with QTest's functions, as a person would.
 target_link_libraries(faira PRIVATE
     faira-ui
+    Qt6::Test
     faira_warnings
 )
 

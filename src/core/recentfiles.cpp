@@ -3,6 +3,8 @@
 
 #include "recentfiles.h"
 
+#include "dates.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -204,7 +206,7 @@ QVariant RecentFiles::data(const QModelIndex &index, int role) const
     case ModifiedRole:
         return item.modified.toLocalTime();
     case ModifiedTextRole:
-        return item.modified.toLocalTime().toString(QStringLiteral("yyyy-MM-dd hh:mm"));
+        return Dates::cell(item.modified);
     case IsDirRole:
         return item.isDir;
     default:

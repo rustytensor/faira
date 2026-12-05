@@ -6,6 +6,7 @@
 // the folder's path in the header as parts to click.
 
 #include "browser.h"
+#include "dates.h"
 #include "foldermodel.h"
 #include "gitlog.h"
 #include "uiharness.h"
@@ -266,24 +267,17 @@ private slots:
 
 void RepoUiTests::repoTableShowsTheFolder()
 {
-    // How long ago, at each step of the scale.
-    const QDateTime now = QDateTime::currentDateTime();
+    // When, in the one date format, at each step of the scale (more in polishui_tests).
+    const QDateTime now(QDate(2026, 12, 4), QTime(15, 0));
     using Faira::FolderModel;
-    QCOMPARE(FolderModel::ageText(now, now), u"now"_s);
-    QCOMPARE(FolderModel::ageText(now.addSecs(-59), now), u"now"_s);
-    QCOMPARE(FolderModel::ageText(now.addSecs(30), now), u"now"_s);
-    QCOMPARE(FolderModel::ageText(now.addSecs(-60), now), u"1 minute ago"_s);
-    QCOMPARE(FolderModel::ageText(now.addSecs(-5 * 60), now), u"5 minutes ago"_s);
-    QCOMPARE(FolderModel::ageText(now.addSecs(-3600), now), u"1 hour ago"_s);
-    QCOMPARE(FolderModel::ageText(now.addSecs(-23 * 3600), now), u"23 hours ago"_s);
-    QCOMPARE(FolderModel::ageText(now.addSecs(-25 * 3600), now), u"yesterday"_s);
-    QCOMPARE(FolderModel::ageText(now.addDays(-2), now), u"2 days ago"_s);
-    QCOMPARE(FolderModel::ageText(now.addDays(-6), now), u"6 days ago"_s);
-    QCOMPARE(FolderModel::ageText(now.addDays(-7), now), u"1 week ago"_s);
-    QCOMPARE(FolderModel::ageText(now.addDays(-21), now), u"3 weeks ago"_s);
-    QCOMPARE(FolderModel::ageText(now.addDays(-29), now), u"4 weeks ago"_s);
-    const QDateTime old = now.addDays(-40);
-    QCOMPARE(FolderModel::ageText(old, now), QLocale().toString(old.date(), QLocale::ShortFormat));
+    namespace Dates = Faira::Dates;
+    QCOMPARE(Dates::cell(now, now), u"Just now"_s);
+    QCOMPARE(Dates::cell(now.addSecs(-59), now), u"Just now"_s);
+    QCOMPARE(Dates::cell(now.addSecs(-60), now), u"1 min ago"_s);
+    QCOMPARE(Dates::cell(now.addSecs(-5 * 60), now), u"5 min ago"_s);
+    QCOMPARE(Dates::cell(now.addSecs(-3600), now), u"14:00"_s);
+    QCOMPARE(Dates::cell(now.addDays(-1), now), u"Yesterday"_s);
+    QCOMPARE(Dates::exact(now), u"2026-12-04 15:00"_s);
     QCOMPARE(FolderModel::summaryText(2, 2), u"2 folders, 2 files"_s);
     QCOMPARE(FolderModel::summaryText(1, 0), u"1 folder"_s);
     QCOMPARE(FolderModel::summaryText(0, 1), u"1 file"_s);
@@ -337,7 +331,9 @@ void RepoUiTests::repoTableShowsTheFolder()
              tableTop.y() + table->height());
 
     // Each row: its icon, its name, and on the right how long ago it changed.
-    const QStringList ages{ u"now"_s, u"2 days ago"_s, u"3 weeks ago"_s, u"now"_s };
+    const QDateTime clock = QDateTime::currentDateTime();
+    const QStringList ages{ u"Just now"_s, Faira::Dates::cell(clock.addDays(-2)),
+                            Faira::Dates::cell(clock.addDays(-21)), u"Just now"_s };
     const QStringList categories{ u"folder"_s, u"folder"_s, u"text"_s, u"text"_s };
     for (int row = 0; row < 4; ++row) {
         QQuickItem *delegate = UiHarness::delegateAt(list, row);
@@ -595,8 +591,8 @@ void RepoUiTests::breadcrumbPath()
     QVERIFY(ui.start({ root.filePath(u"D/sub"_s) }));
     QQuickItem *crumbs = ui.view(u"breadcrumb"_s);
     QVERIFY(crumbs);
-    QTRY_COMPARE(shownTexts(crumbs).join(QString()), u"Home / root / D / sub"_s);
-    QVERIFY(shownTexts(crumbs).join(QString()).endsWith(u"root / D / sub"_s));
+    // The parts, with drawn chevrons between them.
+    QTRY_COMPARE(shownTexts(crumbs), (QStringList{ u"Home"_s, u"root"_s, u"D"_s, u"sub"_s }));
 
     // Each part can be clicked: "D" opens D.
     QQuickItem *d = nullptr;
@@ -609,7 +605,7 @@ void RepoUiTests::breadcrumbPath()
     QVERIFY(d);
     clickMiddle(ui, d);
     QTRY_COMPARE(ui.browser().folder(), root.filePath(u"D"_s));
-    QTRY_COMPARE(shownTexts(crumbs).join(QString()), u"Home / root / D"_s);
+    QTRY_COMPARE(shownTexts(crumbs), (QStringList{ u"Home"_s, u"root"_s, u"D"_s }));
     QTRY_COMPARE(UiHarness::shownNames(ui.view(u"list"_s)), QStringList{ u"sub"_s });
     clickMiddle(ui, child(crumbs, u"crumb1"_s));
     QTRY_COMPARE(ui.browser().folder(), root.path());
@@ -627,11 +623,12 @@ void RepoUiTests::breadcrumbPath()
     ui.type(root.filePath(u"D/sub"_s));
     ui.press(Qt::Key_Return);
     QTRY_COMPARE(ui.browser().folder(), root.filePath(u"D/sub"_s));
-    QTRY_COMPARE(shownTexts(ui.view(u"breadcrumb"_s)).join(QString()), u"Home / root / D / sub"_s);
+    QTRY_COMPARE(shownTexts(ui.view(u"breadcrumb"_s)),
+                 (QStringList{ u"Home"_s, u"root"_s, u"D"_s, u"sub"_s }));
 
-    // Outside the home folder the path starts at the root of the file system.
+    // Outside the home folder the path starts at the root of the file system, drawn as a drive.
     ui.browser().open(u"/usr"_s);
-    QTRY_COMPARE(shownTexts(ui.view(u"breadcrumb"_s)).join(QString()), u"/usr"_s);
+    QTRY_COMPARE(shownTexts(ui.view(u"breadcrumb"_s)), QStringList{ u"usr"_s });
     qputenv("HOME", homeBefore);
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }
@@ -657,14 +654,15 @@ void RepoUiTests::gitFolderShowsLastCommits()
     QVERIFY(list);
     QTRY_COMPARE(UiHarness::shownNames(list), (QStringList{ u"a.txt"_s, u"b.txt"_s }));
 
-    // Each row: the subject of its last commit, and how long ago that was.
+    // Each row: the subject of its last commit, and when that was.
     QTRY_COMPARE(textOf(child(rowNamed(list, u"a.txt"_s), u"commit"_s)), u"Add a"_s);
     QQuickItem *a = rowNamed(list, u"a.txt"_s);
     QVERIFY(child(a, u"commit"_s)->isVisible());
-    QCOMPARE(textOf(child(a, u"age"_s)), u"2 days ago"_s);
+    QCOMPARE(textOf(child(a, u"age"_s)),
+             Faira::Dates::cell(QDateTime::currentDateTime().addDays(-2)));
     QQuickItem *b = rowNamed(list, u"b.txt"_s);
     QCOMPARE(textOf(child(b, u"commit"_s)), u"Fix b"_s);
-    QCOMPARE(textOf(child(b, u"age"_s)), u"now"_s);
+    QCOMPARE(textOf(child(b, u"age"_s)), u"Just now"_s);
     // Between the name and the date.
     QQuickItem *commitA = child(a, u"commit"_s);
     QVERIFY(commitA->x() > 0 && commitA->x() + commitA->width() <= child(a, u"age"_s)->x());
@@ -678,7 +676,7 @@ void RepoUiTests::gitFolderShowsLastCommits()
     QVERIFY(ui.view(u"tableCommit"_s));
     QCOMPARE(textOf(ui.view(u"tableCommit"_s)), u"Fix b"_s);
     QCOMPARE(textOf(ui.view(u"tableCommitAuthor"_s)), u"Ada Tester"_s);
-    QCOMPARE(textOf(ui.view(u"tableCommitAge"_s)), u"now"_s);
+    QCOMPARE(textOf(ui.view(u"tableCommitAge"_s)), u"Just now"_s);
     const QStringList header = shownTexts(band);
     QVERIFY2(header.contains(u"main"_s) && header.contains(u"Fix b"_s),
              qPrintable(header.join(u" | "_s)));
@@ -706,7 +704,8 @@ void RepoUiTests::gitFolderShowsLastCommits()
     QVERIFY(!git(repo, { u"add"_s, u"D"_s }).isNull());
     QVERIFY(!git(repo, { u"commit"_s, u"-q"_s, u"-m"_s, u"Add c"_s }, 3600).isNull());
     QTRY_COMPARE(textOf(child(rowNamed(list, u"D"_s), u"commit"_s)), u"Add c"_s);
-    QCOMPARE(textOf(child(rowNamed(list, u"D"_s), u"age"_s)), u"1 hour ago"_s);
+    QCOMPARE(textOf(child(rowNamed(list, u"D"_s), u"age"_s)),
+             Faira::Dates::cell(QDateTime::currentDateTime().addSecs(-3600)));
     ui.browser().open(root.filePath(u"D"_s));
     QTRY_COMPARE(UiHarness::shownNames(list), QStringList{ u"sub"_s });
     QTRY_COMPARE(textOf(child(rowNamed(list, u"sub"_s), u"commit"_s)), u"Add c"_s);
@@ -802,7 +801,8 @@ void RepoUiTests::gitInfoStaysOffTheUiThread()
     QQuickItem *first = UiHarness::delegateAt(list, 0);
     QVERIFY(first);
     QTRY_COMPARE(textOf(child(first, u"commit"_s)), u"Add f0001"_s);
-    QCOMPARE(textOf(child(first, u"age"_s)), u"3 days ago"_s);
+    QCOMPARE(textOf(child(first, u"age"_s)),
+             Faira::Dates::cell(QDateTime::currentDateTime().addDays(-3)));
     QTRY_COMPARE(textOf(ui.view(u"tableCommit"_s)), u"Add f2000"_s);
 
     // git ran as itself, with arguments, and never on the UI thread.

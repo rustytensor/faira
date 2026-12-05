@@ -936,12 +936,12 @@
         <translation>Fusionner</translation>
     </message>
     <message>
-        <source>← → or Tab choose · Return answers · S, K, R, M · Merge puts its items into the folder already there, asking about each name taken</source>
-        <translation>← → ou Tab pour choisir · Entrée répond · S, K, R, M · Fusionner place le contenu dans le dossier déjà présent et demande pour chaque nom déjà pris</translation>
+        <source>Left, Right or Tab choose · Return answers · S, K, R, M · Merge puts its items into the folder already there, asking about each name taken</source>
+        <translation>Gauche, Droite ou Tab pour choisir · Entrée répond · S, K, R, M · Fusionner place le contenu dans le dossier déjà présent et demande pour chaque nom déjà pris</translation>
     </message>
     <message>
-        <source>← → or Tab choose · Return answers · S, K, R · Replace sends the old one to the trash</source>
-        <translation>← → ou Tab pour choisir · Entrée répond · S, K, R · Remplacer met l’ancien à la corbeille</translation>
+        <source>Left, Right or Tab choose · Return answers · S, K, R · Replace sends the old one to the trash</source>
+        <translation>Gauche, Droite ou Tab pour choisir · Entrée répond · S, K, R · Remplacer met l’ancien à la corbeille</translation>
     </message>
 </context>
 <context>
@@ -982,6 +982,18 @@
         <translation>Comme --print-theme, puis affiche une nouvelle ligne à chaque changement, jusqu’à l’arrêt.</translation>
     </message>
     <message>
+        <source>Run the window with no display, driven by the steps in &lt;script&gt;, one JSON object a line (- reads them from the standard input), printing what the steps ask to see.</source>
+        <translation>Lancer la fenêtre sans écran, menée par les étapes de &lt;script&gt;, un objet JSON par ligne (- les lit sur l’entrée standard), en affichant ce que les étapes demandent à voir.</translation>
+    </message>
+    <message>
+        <source>script</source>
+        <translation>script</translation>
+    </message>
+    <message>
+        <source>Print how the window writes each of the times given after the first, taken as now (ISO 8601 local times), one JSON object a line, then exit.</source>
+        <translation>Afficher comment la fenêtre écrit chacune des heures données après la première, prise comme maintenant (heures locales ISO 8601), un objet JSON par ligne, puis quitter.</translation>
+    </message>
+    <message>
         <source>Folders to open.</source>
         <translation>Dossiers à ouvrir.</translation>
     </message>
@@ -1007,6 +1019,24 @@
     <message>
         <source>sftp://server/folder</source>
         <translation>sftp://serveur/dossier</translation>
+    </message>
+</context>
+<context>
+    <name>Dates</name>
+    <message>
+        <source>Just now</source>
+        <translation>À l’instant</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n min ago</source>
+        <translation>
+            <numerusform>il y a %n min</numerusform>
+            <numerusform>il y a %n min</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Yesterday</source>
+        <translation>Hier</translation>
     </message>
 </context>
 <context>
@@ -1129,42 +1159,6 @@
 <context>
     <name>Faira::FolderModel</name>
     <message>
-        <source>now</source>
-        <translation>à l’instant</translation>
-    </message>
-    <message>
-        <source>1 minute ago</source>
-        <translation>il y a 1 minute</translation>
-    </message>
-    <message>
-        <source>%1 minutes ago</source>
-        <translation>il y a %1 minutes</translation>
-    </message>
-    <message>
-        <source>1 hour ago</source>
-        <translation>il y a 1 heure</translation>
-    </message>
-    <message>
-        <source>%1 hours ago</source>
-        <translation>il y a %1 heures</translation>
-    </message>
-    <message>
-        <source>yesterday</source>
-        <translation>hier</translation>
-    </message>
-    <message>
-        <source>%1 days ago</source>
-        <translation>il y a %1 jours</translation>
-    </message>
-    <message>
-        <source>1 week ago</source>
-        <translation>il y a 1 semaine</translation>
-    </message>
-    <message>
-        <source>%1 weeks ago</source>
-        <translation>il y a %1 semaines</translation>
-    </message>
-    <message>
         <source>1 folder</source>
         <translation>1 dossier</translation>
     </message>
@@ -1188,14 +1182,6 @@
         <source>, </source>
         <comment>between the parts of a folder&apos;s summary</comment>
         <translation>, </translation>
-    </message>
-    <message>
-        <source>Today %1</source>
-        <translation>Aujourd’hui %1</translation>
-    </message>
-    <message>
-        <source>Yesterday %1</source>
-        <translation>Hier %1</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -1227,10 +1213,6 @@
     <message>
         <source>%1 items</source>
         <translation>%1 éléments</translation>
-    </message>
-    <message>
-        <source>d MMMM yyyy, HH:mm</source>
-        <translation>d MMMM yyyy, HH:mm</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -1354,6 +1336,10 @@
 <context>
     <name>FileList</name>
     <message>
+        <source>%1 of %2 selected</source>
+        <translation>%1 sur %2 sélectionnés</translation>
+    </message>
+    <message>
         <source>Files in “%1”</source>
         <translation>Fichiers de «&#xa0;%1&#xa0;»</translation>
     </message>
@@ -1423,6 +1409,14 @@
     <message>
         <source>Moving “%1” to “%2”</source>
         <translation>Déplacement de «&#xa0;%1&#xa0;» vers «&#xa0;%2&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Copying 1 item</source>
+        <translation>Copie de 1 élément</translation>
+    </message>
+    <message>
+        <source>Copying %1 items</source>
+        <translation>Copie de %1 éléments</translation>
     </message>
     <message>
         <source>Copying 1 item to “%1”</source>
@@ -1572,6 +1566,10 @@
     <message>
         <source>Type a location</source>
         <translation>Saisir un emplacement</translation>
+    </message>
+    <message>
+        <source>Go to the root folder</source>
+        <translation>Aller au dossier racine</translation>
     </message>
     <message>
         <source>Folders</source>
@@ -1739,8 +1737,8 @@
         <translation>Préférences</translation>
     </message>
     <message>
-        <source>↑ ↓ or Tab choose · ← → change · Space turns · Esc closes</source>
-        <translation>↑ ↓ ou Tab pour choisir · ← → pour modifier · Espace bascule · Échap ferme</translation>
+        <source>Up, Down or Tab choose · Left, Right change · Space turns · Esc closes</source>
+        <translation>Haut, Bas ou Tab pour choisir · Gauche, Droite pour modifier · Espace bascule · Échap ferme</translation>
     </message>
     <message>
         <source>Pages</source>
@@ -1762,8 +1760,8 @@
         <translation>Aperçu de «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
-        <source>↑ ↓ ← → other files · Space or Escape closes</source>
-        <translation>↑ ↓ ← → autres fichiers · Espace ou Échap ferme</translation>
+        <source>The arrow keys go to the other files · Space or Escape closes</source>
+        <translation>Les flèches mènent aux autres fichiers · Espace ou Échap ferme</translation>
     </message>
     <message>
         <source>A folder</source>

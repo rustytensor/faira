@@ -15,6 +15,8 @@
 #include <QTimer>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include <optional>
+
 class QMimeData;
 
 // The window's file operations and every decision about them: what the keys copy, cut, paste,
@@ -105,6 +107,10 @@ public:
     // Stops the job running now and those waiting.
     Q_INVOKABLE void stop();
     bool busy() const { return m_queue.activeCount() > 0; }
+    // Shows the strip as a copy at this point would show it, with no job behind it, until a
+    // job runs: for pictures of the window, since a real copy is often over before a frame.
+    void showProgressAt(qint64 bytesDone, qint64 bytesTotal, qint64 itemsDone, qint64 itemsTotal,
+                        int secondsLeft);
 
     // A name clash the running job waits on.
     bool asking() const { return !m_asking.isNull(); }
@@ -174,6 +180,16 @@ private:
     QTimer m_cleanup;
     QPointer<Faira::FileJob> m_running;
     QElapsedTimer m_runningFor;
+    // What showProgressAt() set, shown while no job runs.
+    struct ShownProgress
+    {
+        qint64 bytesDone = 0;
+        qint64 bytesTotal = 0;
+        qint64 itemsDone = 0;
+        qint64 itemsTotal = 0;
+        int secondsLeft = -1;
+    };
+    std::optional<ShownProgress> m_shown;
     // A cut whose move is under way: once it is done, the clipboard is cleared if it still
     // holds that cut (the files are no longer where it says).
     QStringList m_cutPaths;

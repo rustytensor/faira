@@ -118,11 +118,17 @@ void Browser::addPreferences()
             tr("Icons and pictures in the grid"),
             Preferences::Choice,
             { tr("Small"), tr("Medium"), tr("Large") },
-            { u"44"_s, u"64"_s, u"96"_s },
+            { u"small"_s, u"medium"_s, u"large"_s },
             u"appearance/thumbnailSize"_s,
-            u"44"_s,
+            u"small"_s,
             { },
-            { } });
+            { },
+            0,
+            { },
+            { },
+            { },
+            // The sizes in pixels kept before the sizes had names.
+            { { u"44"_s, u"small"_s }, { u"64"_s, u"medium"_s }, { u"96"_s, u"large"_s } } });
     p.add({ appearance,
             u"thumbnails"_s,
             tr("Show thumbnails"),
@@ -259,6 +265,9 @@ void Browser::clickRow(int row)
 {
     if (row < 0 || row >= m_model->count())
         return;
+    // A click chooses the row alone, as a plain move of the cursor does.
+    if (m_activeColumn == 0)
+        dropSelection();
     setCursor(row);
     if (m_prefs->singleClick())
         activate(row);

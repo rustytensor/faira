@@ -553,11 +553,17 @@ bool Browser::handleKey(int key, int modifiers, const QString &text)
     if (!id.isEmpty() && !(typingKey && finding) && m_actions->trigger(id))
         return true;
 
+    if (mods == Qt::ShiftModifier && extendSelection(key))
+        return true;
     if (mods == Qt::NoModifier) {
         if (key == Qt::Key_Escape) {
             m_ops->dismissMessage();
             return true;
         }
+        if (key == Qt::Key_Up || key == Qt::Key_Down || key == Qt::Key_Home || key == Qt::Key_End
+            || key == Qt::Key_PageUp || key == Qt::Key_PageDown
+            || (m_view == Grid && (key == Qt::Key_Left || key == Qt::Key_Right)))
+            dropSelection();
         // Each view moves the cursor its own way.
         const bool used = m_view == Grid ? gridKey(key)
                 : m_view == Columns      ? columnsKey(key)
@@ -580,6 +586,8 @@ void Browser::show(const QString &path, const QString &cursorOn)
     m_ops->cancelRename();
     m_cursorPath = cursorOn;
     m_cursorWaiting = true;
+    m_anchor = -1;
+    m_anchorModel = nullptr;
     m_rootLoaded = false;
     m_findText.clear();
     closeColumnsAfter(0);
@@ -674,6 +682,50 @@ bool Browser::listKey(int key, Qt::KeyboardModifiers mods)
     default:
         return false;
     }
+}
+
+bool Browser::extendSelection(int key)
+{
+    switch (key) {
+    case Qt::Key_Up:
+    case Qt::Key_Down:
+    case Qt::Key_Home:
+    case Qt::Key_End:
+    case Qt::Key_PageUp:
+    case Qt::Key_PageDown:
+        break;
+    case Qt::Key_Left:
+    case Qt::Key_Right:
+        // Elsewhere they open and close folders, which is no range.
+        if (m_view != Grid)
+            return false;
+        break;
+    default:
+        return false;
+    }
+    FolderModel *model = activeModel();
+    if (model->count() == 0)
+        return true;
+    if (m_anchorModel != model || m_anchor < 0 || m_anchor >= model->count()) {
+        m_anchorModel = model;
+        m_anchor = std::max(activeCursor(), 0);
+    }
+    if (m_view == Grid)
+        gridKey(key);
+    else if (m_view == Columns)
+        columnsKey(key);
+    else
+        listKey(key, Qt::NoModifier);
+    model->clearSelection();
+    model->selectRange(m_anchor, std::max(activeCursor(), 0));
+    return true;
+}
+
+void Browser::dropSelection()
+{
+    m_anchor = -1;
+    m_anchorModel = nullptr;
+    activeModel()->clearSelection();
 }
 
 // Right in the tree: a closed folder opens in place; an open one takes the cursor to its first

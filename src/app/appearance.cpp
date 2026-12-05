@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace {
 
@@ -205,6 +206,72 @@ QString Appearance::treeMark() const
         }
     }
     return best.name();
+}
+
+double Appearance::mutedShare() const
+{
+    const auto rgbOf = [this](const char *key) { return Rgb::of(colour(QLatin1String(key))); };
+    const Rgb background = rgbOf("background");
+    const Rgb foreground = rgbOf("foreground");
+    const Rgb surfaces[] = { rgbOf("dark_background"), background, rgbOf("selection"),
+                             rgbOf("lighter_background") };
+    for (int step = 60; step <= 100; ++step) {
+        const Rgb text = mix(background, foreground, step / 100.0);
+        if (std::all_of(std::begin(surfaces), std::end(surfaces), [&text](const Rgb &surface) {
+                return contrast(text, surface) >= MutedContrast;
+            }))
+            return step / 100.0;
+    }
+    return 1.0;
+}
+
+QString Appearance::textMuted() const
+{
+    return mix(Rgb::of(colour(QStringLiteral("background"))),
+               Rgb::of(colour(QStringLiteral("foreground"))), mutedShare())
+            .name();
+}
+
+QString Appearance::textFaint() const
+{
+    return mix(Rgb::of(colour(QStringLiteral("background"))),
+               Rgb::of(colour(QStringLiteral("foreground"))), mutedShare() - 0.08)
+            .name();
+}
+
+QString Appearance::selectedRow() const
+{
+    const double wash = m_mode == Palette::Mode::Light ? 0.20 : 0.22;
+    return mix(Rgb::of(colour(QStringLiteral("background"))),
+               Rgb::of(colour(QStringLiteral("accent"))), wash)
+            .name();
+}
+
+QString Appearance::selectedStripe() const
+{
+    const Rgb fill = Rgb::of(selectedRow());
+    const Rgb accent = Rgb::of(colour(QStringLiteral("accent")));
+    const Rgb text = Rgb::of(colour(QStringLiteral("foreground")));
+    // Steps of 0.05 toward the text; the text itself when even it does not reach it.
+    for (int step = 0; step <= 20; ++step) {
+        const Rgb stripe = mix(accent, text, step / 20.0);
+        if (contrast(stripe, fill) >= StripeContrast)
+            return stripe.name();
+    }
+    return text.name();
+}
+
+QString Appearance::selectedText() const
+{
+    const Rgb fill = Rgb::of(selectedRow());
+    const Rgb text = Rgb::of(colour(QStringLiteral("foreground")));
+    const Rgb end = m_mode == Palette::Mode::Light ? Rgb{ 0, 0, 0 } : Rgb{ 255, 255, 255 };
+    for (int step = 0; step <= 20; ++step) {
+        const Rgb shown = mix(text, end, step / 20.0);
+        if (contrast(shown, fill) >= SelectedTextContrast)
+            return shown.name();
+    }
+    return end.name();
 }
 
 int Appearance::fontNormal() const

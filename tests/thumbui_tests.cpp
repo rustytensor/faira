@@ -32,6 +32,10 @@ private slots:
     void uiGridShowsThumbnails();
 };
 
+namespace {
+QQuickItem *childNamed(const QQuickItem *parent, const QString &name);
+} // namespace
+
 void ThumbUiTests::thumbnailsOffTheUiThread()
 {
     UiHarness ui;
@@ -86,12 +90,8 @@ void ThumbUiTests::thumbnailsOffTheUiThread()
         const QQuickItem *tile = UiHarness::delegateAt(grid, images - 1);
         if (!tile)
             return false;
-        const auto children = tile->childItems();
-        for (const QQuickItem *child : children) {
-            if (child->objectName() == u"thumbnail"_s)
-                return child->property("shown").toBool();
-        }
-        return false;
+        const QQuickItem *thumbnail = childNamed(tile, u"thumbnail"_s);
+        return thumbnail && thumbnail->property("shown").toBool();
     };
     QTRY_VERIFY_WITH_TIMEOUT(lastShown(), 20000);
     QTest::qWait(200);
@@ -127,7 +127,7 @@ void ThumbUiTests::thumbnailsOffTheUiThread()
 
 namespace {
 
-// The child of a grid tile or list row with this objectName.
+// The item below a grid tile or list row (at any depth) with this objectName.
 QQuickItem *childNamed(const QQuickItem *parent, const QString &name)
 {
     if (!parent)
@@ -136,6 +136,8 @@ QQuickItem *childNamed(const QQuickItem *parent, const QString &name)
     for (QQuickItem *child : children) {
         if (child->objectName() == name)
             return child;
+        if (QQuickItem *below = childNamed(child, name))
+            return below;
     }
     return nullptr;
 }

@@ -174,14 +174,11 @@ void PaneUiTests::detailsShowWhatItIs()
     QVERIFY(ui.makeFile(u"F/three"_s));
     QVERIFY(writeImage(root.filePath(u"p.png"_s), 64, 48));
 
-    // The date as the pane writes it, in local time, worked out here by hand.
+    // The date as the pane writes it, the exact form in local time, worked out here by hand.
     const QDateTime local = when.toLocalTime();
-    static const char *const months[] = { "January",   "February", "March",    "April",
-                                          "May",       "June",     "July",     "August",
-                                          "September", "October",  "November", "December" };
-    const QString date = u"%1 %2 %3, %4:%5"_s.arg(local.date().day())
-                                 .arg(QLatin1String(months[local.date().month() - 1]))
-                                 .arg(local.date().year())
+    const QString date = u"%1-%2-%3 %4:%5"_s.arg(local.date().year())
+                                 .arg(local.date().month(), 2, 10, QLatin1Char('0'))
+                                 .arg(local.date().day(), 2, 10, QLatin1Char('0'))
                                  .arg(local.time().hour(), 2, 10, QLatin1Char('0'))
                                  .arg(local.time().minute(), 2, 10, QLatin1Char('0'));
 

@@ -162,8 +162,8 @@ Rectangle {
                 width: parent.width
                 horizontalAlignment: Text.AlignRight
                 text: dialog.ops.clashCanMerge
-                      ? qsTr("← → or Tab choose · Return answers · S, K, R, M · Merge puts its items into the folder already there, asking about each name taken")
-                      : qsTr("← → or Tab choose · Return answers · S, K, R · Replace sends the old one to the trash")
+                      ? qsTr("Left, Right or Tab choose · Return answers · S, K, R, M · Merge puts its items into the folder already there, asking about each name taken")
+                      : qsTr("Left, Right or Tab choose · Return answers · S, K, R · Replace sends the old one to the trash")
                 wrapMode: Text.Wrap
                 color: Theme.textFaint
                 font.pixelSize: Theme.fontSmall

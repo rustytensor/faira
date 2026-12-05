@@ -51,6 +51,22 @@ CommandLine CommandLine::parse(const QStringList &arguments)
                     "Like --print-theme, then print one more line each time any of it "
                     "changes, until stopped."));
     parser.addOption(watchThemeOption);
+    const QCommandLineOption uiSessionOption(
+            QStringLiteral("ui-session"),
+            QCoreApplication::translate(
+                    "CommandLine",
+                    "Run the window with no display, driven by the steps in <script>, one JSON "
+                    "object a line (- reads them from the standard input), printing what the "
+                    "steps ask to see."),
+            QCoreApplication::translate("CommandLine", "script"));
+    parser.addOption(uiSessionOption);
+    const QCommandLineOption printDatesOption(
+            QStringLiteral("print-dates"),
+            QCoreApplication::translate(
+                    "CommandLine",
+                    "Print how the window writes each of the times given after the first, taken as "
+                    "now (ISO 8601 local times), one JSON object a line, then exit."));
+    parser.addOption(printDatesOption);
     // The desktop file passes folders or URLs to open. One window shows them, a tab for each.
     parser.addPositionalArgument(QStringLiteral("locations"),
                                  QCoreApplication::translate("CommandLine", "Folders to open."),
@@ -63,6 +79,8 @@ CommandLine CommandLine::parse(const QStringList &arguments)
     line.checkUi = parser.isSet(checkUiOption) || line.timeStart || !line.screenshot.isEmpty();
     line.printTheme = parser.isSet(printThemeOption);
     line.watchTheme = parser.isSet(watchThemeOption);
+    line.uiSession = parser.value(uiSessionOption);
+    line.printDates = parser.isSet(printDatesOption);
     line.locations = parser.positionalArguments();
     return line;
 }
@@ -72,7 +90,9 @@ bool CommandLine::wantsNoDisplay(int argc, const char *const *argv)
     for (int i = 1; i < argc; ++i) {
         const char *arg = argv[i];
         if (std::strcmp(arg, "--print-theme") == 0 || std::strcmp(arg, "--watch-theme") == 0
-            || std::strcmp(arg, "--screenshot") == 0 || std::strncmp(arg, "--screenshot=", 13) == 0)
+            || std::strcmp(arg, "--screenshot") == 0 || std::strncmp(arg, "--screenshot=", 13) == 0
+            || std::strcmp(arg, "--ui-session") == 0 || std::strncmp(arg, "--ui-session=", 13) == 0
+            || std::strcmp(arg, "--print-dates") == 0)
             return true;
     }
     return false;

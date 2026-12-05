@@ -15,6 +15,8 @@ struct CommandLine
     QString screenshot; // with checkUi: where to save a picture of the window (PNG)
     bool printTheme = false; // print the look Faira found (JSON) and exit
     bool watchTheme = false; // print it, then a new line each time it changes
+    QString uiSession; // drive the window from this script of JSON lines ("-": stdin)
+    bool printDates = false; // print how the window writes each time (locations: now, then times)
     QStringList locations; // folders, files or file:// URLs to open, in order
 
     // The first location, or empty for the home folder (the window opens a tab for each).
@@ -25,6 +27,7 @@ struct CommandLine
     static CommandLine parse(const QStringList &arguments);
 
     // Whether argv asks for a run without a window to show (--print-theme, --watch-theme,
-    // --screenshot), read before the application exists so the platform can still be chosen.
+    // --screenshot, --ui-session, --print-dates), read before the application exists so the
+    // platform can still be chosen.
     static bool wantsNoDisplay(int argc, const char *const *argv);
 };

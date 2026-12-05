@@ -34,7 +34,7 @@ public:
         PathRole, // its absolute path
         FolderRole, // the folder it is in
         ModifiedRole, // when its bookmark was last changed (local time)
-        ModifiedTextRole, // the same, for a person: "2026-11-13 14:05"
+        ModifiedTextRole, // the same, for a person (Dates::cell): "Yesterday", "27 Nov"
         IsDirRole,
     };
     Q_ENUM(Role)

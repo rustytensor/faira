@@ -145,6 +145,13 @@ QString Actions::shortcut(const QString &id) const
     return it == m_actions.cend() ? QString() : keyText(it->key);
 }
 
+QString Actions::toolTip(const QString &id, const QString &name) const
+{
+    const QString shown = name.isEmpty() ? label(id) : name;
+    const QString key = shortcut(id);
+    return key.isEmpty() ? shown : tr("%1, %2").arg(shown, key);
+}
+
 QString Actions::keyText(const Key &key)
 {
     if (key.key == 0)
@@ -366,6 +373,15 @@ void Actions::hoverBarMenu(int index, qreal x, qreal y)
         m_mouseSeen = true;
         m_lastMouse = QPointF(x, y);
     }
+}
+
+void Actions::openAllMenus(qreal x, qreal y)
+{
+    QList<Entry> entries;
+    entries.reserve(m_menus.size());
+    for (const auto &[title, children] : std::as_const(m_menus))
+        entries.append(Entry::submenu(QStringLiteral("menu-") + title, title, children));
+    openMenu(entries, QPointF(x, y));
 }
 
 void Actions::openContextMenu(bool onFile, QPointF at)

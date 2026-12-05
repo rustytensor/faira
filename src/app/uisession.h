@@ -16,7 +16,8 @@ class QQuickWindow;
 // one step at a time from a file of JSON lines (or stdin, "-", each step run as its line is read),
 // so a script can press keys, point and click, and read back what the window shows: items by
 // name with their places and properties, colours drawn at points, the theme's colour roles, and
-// every text shown with its contrast. Settings, theme and folders come from the environment.
+// every text shown with its contrast, size, weight and family. Settings, theme and folders come
+// from the environment.
 //
 // The steps (positions are window coordinates):
 //   {"open": F, "size": [W, H]}    a fresh window on folder F at W x H

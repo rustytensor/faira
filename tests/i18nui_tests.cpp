@@ -51,6 +51,7 @@ int menusChild()
 {
     UiHarness ui;
     fixMounts(ui);
+    ui.showMenuBar();
     if (!ui.start({ ui.root() }))
         return 1;
     QQuickItem *bar = ui.view(u"menuBar"_s);
@@ -346,12 +347,12 @@ void LanguageUiTests::accessibleEverywhere()
     // the location field and an open menu.
     ui.press(Qt::Key_I, Qt::ControlModifier);
     QTRY_VERIFY(ui.view(u"details"_s));
-    ui.press(Qt::Key_T);
+    ui.press(Qt::Key_T, Qt::AltModifier);
     QTRY_VERIFY(ui.browser().tree());
     QVERIFY(ui.browser().actions()->trigger(u"about"_s)); // a message in the bar
     QTRY_VERIFY(ui.view(u"message"_s));
     missing += unnamed(content, u"list"_s);
-    ui.press(Qt::Key_T);
+    ui.press(Qt::Key_T, Qt::AltModifier);
     QTRY_VERIFY(!ui.browser().tree());
     ui.press(Qt::Key_1, Qt::ControlModifier);
     QTRY_VERIFY(ui.view(u"grid"_s));

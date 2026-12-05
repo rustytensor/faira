@@ -15,6 +15,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFont>
+#include <QFontInfo>
 #include <QHash>
 #include <QImage>
 #include <QJsonArray>
@@ -612,6 +613,8 @@ bool UiSession::step(const QJsonObject &step)
                         { QStringLiteral("color"), hexOf(colour) },
                         { QStringLiteral("size"), font.pixelSize() },
                         { QStringLiteral("weight"), int(font.weight()) },
+                        // The family the text is drawn in, after font matching.
+                        { QStringLiteral("family"), QFontInfo(font).family() },
                         { QStringLiteral("caps"), font.capitalization() == QFont::AllUppercase },
                         { QStringLiteral("enabled"), item->isEnabled() },
                         { QStringLiteral("background"), hexOf(background) },

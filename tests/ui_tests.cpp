@@ -132,7 +132,7 @@ void UiTests::treeMarkVisible()
     QQuickItem *list = ui.view(u"list"_s);
     QVERIFY(list);
     QTRY_COMPARE(UiHarness::shownNames(list), (QStringList{ u"Alpha"_s, u"Zeta"_s, u"e.txt"_s }));
-    ui.press(Qt::Key_T);
+    ui.press(Qt::Key_T, Qt::AltModifier);
     QVERIFY(ui.browser().tree());
 
     // One mark for each folder, drawn (not a text glyph), its long side at least 8 px.
@@ -193,7 +193,7 @@ void UiTests::uiTreeKeys()
     QVERIFY(!ui.browser().tree());
     QCOMPARE(UiHarness::shownInts(list, "indent"), (QList<int>{ 0, 0, 0 }));
 
-    ui.press(Qt::Key_T);
+    ui.press(Qt::Key_T, Qt::AltModifier);
     QVERIFY(ui.browser().tree());
 
     ui.press(Qt::Key_Right);

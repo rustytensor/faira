@@ -20,6 +20,10 @@
         <translation>Ctrl</translation>
     </message>
     <message>
+        <source>%1, %2</source>
+        <translation>%1, %2</translation>
+    </message>
+    <message>
         <source>Shift</source>
         <translation>Maj</translation>
     </message>
@@ -148,6 +152,22 @@
     <message>
         <source>Home</source>
         <translation>Dossier personnel</translation>
+    </message>
+    <message>
+        <source>1 item</source>
+        <translation>1 élément</translation>
+    </message>
+    <message>
+        <source>%1 items</source>
+        <translation>%1 éléments</translation>
+    </message>
+    <message>
+        <source>%1 of %2 selected</source>
+        <translation>%1 sur %2 sélectionnés</translation>
+    </message>
+    <message>
+        <source>%1, %2 free</source>
+        <translation>%1, %2 libres</translation>
     </message>
     <message>
         <source>“%1” is not there any more.</source>
@@ -527,6 +547,10 @@
         </translation>
     </message>
     <message>
+        <source>Delete</source>
+        <translation>Supprimer</translation>
+    </message>
+    <message>
         <source>Connecting to %1…</source>
         <translation>Connexion à %1…</translation>
     </message>
@@ -577,6 +601,14 @@
     <message>
         <source>Otherwise a double-click opens</source>
         <translation>Sinon, un double-clic ouvre</translation>
+    </message>
+    <message>
+        <source>Show menu bar</source>
+        <translation>Afficher la barre de menus</translation>
+    </message>
+    <message>
+        <source>Otherwise the menu button and a held Alt give the menus</source>
+        <translation>Sinon, le bouton de menu et la touche Alt maintenue donnent les menus</translation>
     </message>
     <message>
         <source>Pane widths</source>
@@ -712,6 +744,10 @@
     <message>
         <source>Restore this version?</source>
         <translation>Restaurer cette version&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Restaurer</translation>
     </message>
     <message>
         <source>“%1” is not there.</source>
@@ -911,37 +947,52 @@
         <source>Coming in</source>
         <translation>Arrivant</translation>
     </message>
-    <message>
-        <source>Do the same for the rest</source>
-        <translation>Faire de même pour les suivants</translation>
+    <message numerus="yes">
+        <source>Do this for the remaining %n</source>
+        <translation>
+            <numerusform>Faire de même pour le %n restant</numerusform>
+            <numerusform>Faire de même pour les %n restants</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Do the same for the rest  (A)</source>
-        <translation>Faire de même pour les suivants  (A)</translation>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Cancel, stopping here</source>
+        <translation>Annuler, en s’arrêtant ici</translation>
     </message>
     <message>
         <source>Skip</source>
         <translation>Ignorer</translation>
     </message>
     <message>
+        <source>Skip, S or Esc</source>
+        <translation>Ignorer, S ou Échap</translation>
+    </message>
+    <message>
         <source>Keep both</source>
         <translation>Garder les deux</translation>
+    </message>
+    <message>
+        <source>Keep both, K</source>
+        <translation>Garder les deux, K</translation>
     </message>
     <message>
         <source>Replace</source>
         <translation>Remplacer</translation>
     </message>
     <message>
+        <source>Replace, R: the old one goes to the trash</source>
+        <translation>Remplacer, R : l’ancien va à la corbeille</translation>
+    </message>
+    <message>
         <source>Merge</source>
         <translation>Fusionner</translation>
     </message>
     <message>
-        <source>Left, Right or Tab choose · Return answers · S, K, R, M · Merge puts its items into the folder already there, asking about each name taken</source>
-        <translation>Gauche, Droite ou Tab pour choisir · Entrée répond · S, K, R, M · Fusionner place le contenu dans le dossier déjà présent et demande pour chaque nom déjà pris</translation>
-    </message>
-    <message>
-        <source>Left, Right or Tab choose · Return answers · S, K, R · Replace sends the old one to the trash</source>
-        <translation>Gauche, Droite ou Tab pour choisir · Entrée répond · S, K, R · Remplacer met l’ancien à la corbeille</translation>
+        <source>Merge, M: its items go into the folder already there</source>
+        <translation>Fusionner, M : son contenu va dans le dossier déjà présent</translation>
     </message>
 </context>
 <context>
@@ -1336,8 +1387,24 @@
 <context>
     <name>FileList</name>
     <message>
-        <source>%1 of %2 selected</source>
-        <translation>%1 sur %2 sélectionnés</translation>
+        <source>Sorted down</source>
+        <translation>Tri décroissant</translation>
+    </message>
+    <message>
+        <source>Sorted up</source>
+        <translation>Tri croissant</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Taille</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Modifié</translation>
     </message>
     <message>
         <source>Files in “%1”</source>
@@ -1413,6 +1480,42 @@
     <message>
         <source>Copying 1 item</source>
         <translation>Copie de 1 élément</translation>
+    </message>
+    <message>
+        <source>Moved “%1” to the trash</source>
+        <translation>«&#xa0;%1&#xa0;» mis à la corbeille</translation>
+    </message>
+    <message>
+        <source>Moved %1 items to the trash</source>
+        <translation>%1 éléments mis à la corbeille</translation>
+    </message>
+    <message>
+        <source>Copied “%1” to %2</source>
+        <translation>«&#xa0;%1&#xa0;» copié dans %2</translation>
+    </message>
+    <message>
+        <source>Moved “%1” to %2</source>
+        <translation>«&#xa0;%1&#xa0;» déplacé dans %2</translation>
+    </message>
+    <message>
+        <source>Copied %1 items to %2</source>
+        <translation>%1 éléments copiés dans %2</translation>
+    </message>
+    <message>
+        <source>Moved %1 items to %2</source>
+        <translation>%1 éléments déplacés dans %2</translation>
+    </message>
+    <message>
+        <source>Made the folder “%1”</source>
+        <translation>Dossier «&#xa0;%1&#xa0;» créé</translation>
+    </message>
+    <message>
+        <source>Put back “%1”</source>
+        <translation>«&#xa0;%1&#xa0;» remis en place</translation>
+    </message>
+    <message>
+        <source>Put back %1 items</source>
+        <translation>%1 éléments remis en place</translation>
     </message>
     <message>
         <source>Copying %1 items</source>
@@ -1536,10 +1639,6 @@
 <context>
     <name>HeaderBar</name>
     <message>
-        <source>Tree Lines</source>
-        <translation>Lignes de l’arborescence</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Précédent</translation>
     </message>
@@ -1592,8 +1691,20 @@
         <translation>Contenu</translation>
     </message>
     <message>
-        <source>Details</source>
-        <translation>Détails</translation>
+        <source>Search</source>
+        <translation>Rechercher</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Affichage</translation>
+    </message>
+    <message>
+        <source>View, Ctrl+1, 2 or 3</source>
+        <translation>Affichage, Ctrl+1, 2 ou 3</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Menu</translation>
     </message>
 </context>
 <context>
@@ -1786,20 +1897,16 @@
 <context>
     <name>QuestionDialog</name>
     <message>
-        <source>Cancel  (Esc)</source>
-        <translation>Annuler  (Échap)</translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <source>Yes  (Return)</source>
-        <translation>Oui  (Entrée)</translation>
+        <source>Cancel, Esc</source>
+        <translation>Annuler, Échap</translation>
     </message>
     <message>
-        <source>Yes</source>
-        <translation>Oui</translation>
+        <source>%1, Return</source>
+        <translation>%1, Entrée</translation>
     </message>
 </context>
 <context>
@@ -1918,6 +2025,13 @@
     <message>
         <source>Home</source>
         <translation>Dossier personnel</translation>
+    </message>
+</context>
+<context>
+    <name>Toast</name>
+    <message>
+        <source>Undo</source>
+        <translation>Annuler</translation>
     </message>
 </context>
 <context>
@@ -2144,6 +2258,41 @@
     <message>
         <source>folder</source>
         <translation>dossier</translation>
+    </message>
+</context>
+<context>
+    <name>ViewMenu</name>
+    <message>
+        <source>View</source>
+        <translation>Affichage</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Grille</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Liste</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Colonnes</translation>
+    </message>
+    <message>
+        <source>Sort by</source>
+        <translation>Trier par</translation>
+    </message>
+    <message>
+        <source>Tree lines</source>
+        <translation>Lignes de l’arborescence</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Détails</translation>
+    </message>
+    <message>
+        <source>Show hidden files</source>
+        <translation>Afficher les fichiers cachés</translation>
     </message>
 </context>
 </TS>

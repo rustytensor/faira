@@ -39,6 +39,10 @@ public:
     bool foldersFirst() const { return m_foldersFirst; }
     void setFoldersFirst(bool on) { m_foldersFirst = on; }
 
+    // The order turned round (folders still before files, when they come first).
+    bool reversed() const { return m_reversed; }
+    void setReversed(bool on) { m_reversed = on; }
+
     // True when a belongs before b.
     bool lessThan(const DirEntry &a, const DirEntry &b) const;
 
@@ -51,10 +55,12 @@ public:
 
 private:
     bool nameLess(const DirEntry &a, const DirEntry &b) const;
+    bool keyLess(const DirEntry &a, const DirEntry &b) const;
 
     QCollator m_collator;
     SortKey m_key = SortKey::Name;
     bool m_foldersFirst = true;
+    bool m_reversed = false;
 };
 
 } // namespace Faira

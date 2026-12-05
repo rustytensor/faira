@@ -4,25 +4,149 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Shapes
 
-// The list view, laid out as a repository page: one outlined table whose top band sums up the
-// folder (or, while anything is chosen, how much of it), then one row per item with its icon,
-// name and when it changed; under it, when
-// the folder has a README, a second outlined box shows it. With the tree on, folders open in
-// place below their row, inside the table.
+// The list view, on the window's one surface: a header of column names to sort by (Name, Size,
+// Modified), then one row per item with its icon, name, size and when it changed; in a git
+// repository a line above the rows names the branch and the latest commit, and each row the
+// commit that last touched it. When the folder has a README, a box under the rows shows it. With
+// the tree on, folders open in place below their row. The rows keep clear of the status line at
+// the bottom.
 Item {
     id: list
 
     required property Browser browser
+    // The size column shows when the window is wide enough for it.
+    readonly property bool wide: list.Window.width >= 700
+    // Where the rows' columns are, from their right edge: the date, then the size before it.
+    readonly property real rightPad: Theme.spacing * 1.5
+    readonly property real dateLeft: rowsView.width - rightPad - Theme.dateColumn
+    readonly property real sizeLeft: dateLeft - Theme.spacing - Theme.sizeColumn
+
+    // A column's name in the header: a click sorts by it, a second click the other way. The
+    // column sorted by shows a small chevron, up while it runs from the smallest, the oldest or
+    // the first name.
+    component ColumnLabel: Item {
+        id: label
+
+        property string column
+        property string title
+        property bool alignRight: false
+        readonly property bool sorted: list.browser.sortColumn === column
+
+        Accessible.role: Accessible.ColumnHeader
+        Accessible.name: title
+        Accessible.description: sorted ? (list.browser.sortDescending ? qsTr("Sorted down") : qsTr("Sorted up")) : ""
+        Accessible.onPressAction: list.browser.sortByColumn(column)
+
+        height: Theme.columnHeaderHeight
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusSmall
+            color: labelMouse.containsMouse ? Theme.hoverRow : Theme.none
+            Behavior on color { ColorAnimation { duration: Theme.quick } }
+        }
+
+        Row {
+            anchors {
+                verticalCenter: parent.verticalCenter
+                left: label.alignRight ? undefined : parent.left
+                right: label.alignRight ? parent.right : undefined
+            }
+            layoutDirection: label.alignRight ? Qt.RightToLeft : Qt.LeftToRight
+            spacing: Theme.spaceSmall
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: label.title
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontTiny
+                font.weight: Font.DemiBold
+            }
+
+            Item {
+                objectName: "sortChevron"
+                visible: label.sorted
+                anchors.verticalCenter: parent.verticalCenter
+                width: 10
+                height: 10
+
+                Shape {
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+                    rotation: list.browser.sortDescending ? 180 : 0
+
+                    ShapePath {
+                        strokeColor: Theme.accent
+                        strokeWidth: 1.5
+                        fillColor: Theme.none
+                        capStyle: ShapePath.RoundCap
+                        joinStyle: ShapePath.RoundJoin
+                        PathSvg { path: "M1.5 6.5 L5 3 L8.5 6.5" }
+                    }
+                }
+            }
+        }
+
+        MouseArea {
+            id: labelMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: list.browser.sortByColumn(label.column)
+        }
+    }
+
+    Item {
+        id: columnHeader
+        objectName: "listHeader"
+
+        anchors { left: rowsView.left; right: rowsView.right; top: parent.top }
+        height: Theme.columnHeaderHeight
+
+        ColumnLabel {
+            objectName: "headerName"
+            column: "name"
+            title: qsTr("Name")
+            x: Theme.spacing * 1.5 - Theme.spaceSmall
+            width: (list.wide ? list.sizeLeft : list.dateLeft) - Theme.spacing - x
+        }
+        ColumnLabel {
+            objectName: "headerSize"
+            visible: list.wide
+            column: "size"
+            title: qsTr("Size")
+            alignRight: true
+            x: list.sizeLeft
+            width: Theme.sizeColumn
+        }
+        ColumnLabel {
+            objectName: "headerModified"
+            column: "modified"
+            title: qsTr("Modified")
+            alignRight: true
+            x: list.dateLeft
+            width: Theme.dateColumn
+        }
+
+        // A line under the names only while rows have scrolled under them.
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 1
+            visible: !rowsView.atYBeginning
+            color: Theme.divider
+        }
+    }
 
     ListView {
         id: rowsView
         objectName: "list"
 
         anchors {
-            fill: parent
-            leftMargin: Theme.spacing; rightMargin: Theme.spacing
-            topMargin: Theme.spacing
+            top: columnHeader.bottom; topMargin: Theme.spaceSmall
+            bottom: parent.bottom; bottomMargin: Theme.statusLineHeight
+            left: parent.left; leftMargin: Theme.spaceSmall
+            right: parent.right; rightMargin: Theme.spaceSmall
         }
         clip: true
         model: list.browser.model
@@ -33,41 +157,26 @@ Item {
         highlightFollowsCurrentItem: false
         currentIndex: -1
 
-        // The table's top band: what the folder holds.
-        header: Rectangle {
+        // In a git repository: the branch, then the latest commit that touched the folder, who
+        // made it and how long ago. Nothing outside one.
+        header: Item {
             id: band
             objectName: "tableHeader"
 
-            width: rowsView.width
-            height: Theme.rowHeight + Theme.spaceMedium
-            radius: Theme.radius
-            color: Theme.tableHeader
-
-            // Square below, so only the table's top corners are round.
-            Rectangle {
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: Theme.radius
-                color: Theme.tableHeader
-            }
-            Rectangle {
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: 1
-                color: Theme.tableBorder
-            }
-
-            // In a git repository: the branch, then the latest commit that touched the folder,
-            // who made it and how long ago; the folder's summing-up moves to the right.
             readonly property bool inRepository: list.browser.model.inRepository
+
+            width: rowsView.width
+            height: inRepository ? Theme.rowHeight : 0
+            visible: inRepository
 
             Row {
                 id: commitLine
-                visible: band.inRepository
                 anchors {
                     left: parent.left; leftMargin: Theme.spacing * 1.5
                     verticalCenter: parent.verticalCenter
                 }
                 spacing: Theme.spacing * 1.5
-                width: Math.max(0, band.width - Theme.spacing * 4.5 - (selectionText.visible ? selectionText.implicitWidth : summaryText.implicitWidth))
+                width: Math.max(0, band.width - Theme.spacing * 3)
                 clip: true
 
                 Text {
@@ -88,7 +197,6 @@ Item {
                     Accessible.name: text
                     color: Theme.text
                     font.pixelSize: Theme.fontSmall
-                    font.weight: Font.DemiBold
                 }
                 Text {
                     objectName: "tableCommit"
@@ -112,53 +220,15 @@ Item {
                     font.pixelSize: Theme.fontSmall
                 }
             }
-
-            // While anything is chosen, how much of the folder it is: "3 of 8 selected".
-            Text {
-                id: selectionText
-                objectName: "selectionCount"
-                visible: list.browser.model.selectedCount > 0
-                anchors {
-                    left: parent.left; leftMargin: Theme.spacing * 1.5
-                    right: parent.right; rightMargin: Theme.spacing * 1.5
-                    verticalCenter: parent.verticalCenter
-                }
-                horizontalAlignment: band.inRepository ? Text.AlignRight : Text.AlignLeft
-                text: qsTr("%1 of %2 selected").arg(list.browser.model.selectedCount).arg(rowsView.count)
-                Accessible.role: Accessible.StaticText
-                Accessible.name: text
-                elide: Text.ElideRight
-                color: Theme.text
-                font.pixelSize: Theme.fontSmall
-                font.weight: Font.DemiBold
-            }
-
-            Text {
-                id: summaryText
-                objectName: "tableSummary"
-                visible: !selectionText.visible
-                anchors {
-                    left: parent.left; leftMargin: Theme.spacing * 1.5
-                    right: parent.right; rightMargin: Theme.spacing * 1.5
-                    verticalCenter: parent.verticalCenter
-                }
-                horizontalAlignment: band.inRepository ? Text.AlignRight : Text.AlignLeft
-                text: list.browser.model.summary
-                Accessible.role: Accessible.StaticText
-                Accessible.name: text
-                elide: Text.ElideRight
-                color: Theme.textMuted
-                font.pixelSize: Theme.fontSmall
-                font.weight: Font.DemiBold
-            }
         }
 
         delegate: FileRow {
             browser: list.browser
             width: rowsView.width
+            sizeShown: list.wide
         }
 
-        // The README, under the table.
+        // The README, under the rows.
         footer: Item {
             width: rowsView.width
             height: readme.visible ? readme.height + Theme.spaceHuge * 2 : Theme.spacing
@@ -172,25 +242,18 @@ Item {
                 height: readmeTitle.height + readmeText.height + Theme.spaceHuge * 2
                 radius: Theme.radius
                 color: Theme.none
-                border.color: Theme.tableBorder
+                border.color: Theme.divider
                 border.width: 1
 
-                Rectangle {
+                Item {
                     id: readmeTitle
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
                     height: Theme.rowHeight + Theme.spaceMedium
-                    radius: Theme.radius
-                    color: Theme.tableHeader
 
                     Rectangle {
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                        height: Theme.radius
-                        color: Theme.tableHeader
-                    }
-                    Rectangle {
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                         height: 1
-                        color: Theme.tableBorder
+                        color: Theme.divider
                     }
                     Text {
                         objectName: "readmeTitle"
@@ -264,28 +327,13 @@ Item {
             function onCursorChanged() { rowsView.followCursor() }
         }
 
-        // The tree lines, over the rows and under the table's outline.
+        // The tree lines, over the rows.
         TreeLines {
             objectName: "treeLines"
             parent: rowsView.contentItem
             view: rowsView
             tree: list.browser.tree
             style: list.browser.lineStyle
-        }
-
-        // The table's outline, over the band and the rows, scrolling with them.
-        Rectangle {
-            objectName: "repoTable"
-            parent: rowsView.contentItem
-            z: 10
-            x: 0
-            y: rowsView.headerItem ? rowsView.headerItem.y : 0
-            width: rowsView.width
-            height: (rowsView.headerItem ? rowsView.headerItem.height : 0) + rowsView.count * Theme.rowHeight
-            radius: Theme.radius
-            color: Theme.none
-            border.color: Theme.tableBorder
-            border.width: 1
         }
     }
 
@@ -312,7 +360,7 @@ Item {
         active: rowsView.visible && row !== null
         x: rowsView.x + (row ? row.textLeft + Theme.iconSize + Theme.spacing - 6 : 0)
         y: rowsView.y + (row ? row.y - rowsView.contentY : 0) + 2
-        width: Math.max(Theme.tileWidth, rowsView.width - x + rowsView.x - Theme.dateColumn - Theme.spacing * 3)
+        width: Math.max(Theme.tileWidth, rowsView.x + (list.wide ? list.sizeLeft : list.dateLeft) - x)
         height: Theme.rowHeight - 4
     }
 

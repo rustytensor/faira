@@ -101,6 +101,17 @@ void Browser::addPreferences()
             { } });
 
     p.add({ appearance,
+            u"menuBar"_s,
+            tr("Show menu bar"),
+            tr("Otherwise the menu button and a held Alt give the menus"),
+            Preferences::Toggle,
+            { },
+            onOff,
+            { },
+            { },
+            [this] { return m_menuBarShown ? u"true"_s : u"false"_s; },
+            [this](const QString &v) { setMenuBarShown(v == QLatin1String("true")); } });
+    p.add({ appearance,
             u"paneWidths"_s,
             tr("Pane widths"),
             tr("Fixed, fitted to the names, or scaled with the window; a dragged divider keeps its "
@@ -261,6 +272,27 @@ void Browser::openLinesMenu(qreal x, qreal y)
             QPointF(x, y));
 }
 
+void Browser::openSortMenu(qreal x, qreal y)
+{
+    m_actions->openMenu(
+            { Actions::Entry::action(u"sort-name"_s), Actions::Entry::action(u"sort-size"_s),
+              Actions::Entry::action(u"sort-modified"_s), Actions::Entry::action(u"sort-kind"_s) },
+            QPointF(x, y));
+}
+
+void Browser::sortByHeader(int key)
+{
+    const auto sort = FolderModel::Sort(
+            std::clamp(key, int(FolderModel::SortByName), int(FolderModel::SortByKind)));
+    if (sort == m_model->sortKey()) {
+        setSortKey(sort, !m_model->sortReversed());
+        return;
+    }
+    // From the smallest, the oldest, the first name: size and dates sort the other way of
+    // themselves.
+    setSortKey(sort, sort == FolderModel::SortBySize || sort == FolderModel::SortByModified);
+}
+
 void Browser::clickRow(int row)
 {
     if (row < 0 || row >= m_model->count())
@@ -293,13 +325,15 @@ void Browser::trashTargets()
     const QString text = paths.size() == 1
             ? tr("Move “%1” to the trash?").arg(QFileInfo(paths.first()).fileName())
             : tr("Move %n items to the trash?", nullptr, int(paths.size()));
-    ask(text, [this, paths] { m_ops->trash(paths); });
+    ask(text, tr("Move to Trash"), false, [this, paths] { m_ops->trash(paths); });
 }
 
-void Browser::ask(const QString &text, std::function<void()> yes)
+void Browser::ask(const QString &text, const QString &verb, bool danger, std::function<void()> yes)
 {
     m_onYes = std::move(yes);
     m_question = text;
+    m_questionVerb = verb;
+    m_questionDanger = danger;
     emit questionChanged();
 }
 

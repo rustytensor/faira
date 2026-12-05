@@ -302,7 +302,7 @@ void PrefsUiTests::lineStyleAgreesInEveryPlace()
     QQuickItem *list = ui.view(u"list"_s);
     QTRY_VERIFY(list);
     QTRY_COMPARE(UiHarness::shownNames(list), (QStringList{ u"Alpha"_s, u"Zeta"_s, u"e.txt"_s }));
-    ui.press(Qt::Key_T); // the tree
+    ui.press(Qt::Key_T, Qt::AltModifier); // the tree
     QTRY_VERIFY(ui.browser().tree());
     Browser &browser = ui.browser();
     Actions *actions = browser.actions();
@@ -315,7 +315,11 @@ void PrefsUiTests::lineStyleAgreesInEveryPlace()
     QVERIFY(actions->isChecked(u"lines-off"_s));
     QCOMPARE(prefsLineStyle(browser.prefs()), u"No lines"_s);
 
-    // Chosen from the header's button: the View menu and the Preferences say the same.
+    // Chosen from the view button's menu: the View menu and the Preferences say the same.
+    QQuickItem *viewButton = ui.view(u"viewButton"_s);
+    QVERIFY(viewButton);
+    click(ui, viewButton);
+    QTRY_VERIFY(ui.view(u"linesButton"_s));
     QQuickItem *button = ui.view(u"linesButton"_s);
     QVERIFY(button);
     click(ui, button);
@@ -361,6 +365,8 @@ void PrefsUiTests::lineStyleAgreesInEveryPlace()
     QVERIFY(actions->isChecked(u"lines-quiet"_s));
     QVERIFY(!actions->isChecked(u"lines-trace"_s));
     pauseClicks();
+    click(ui, viewButton);
+    QTRY_VERIFY(ui.view(u"linesButton"_s));
     click(ui, button);
     QTRY_VERIFY(actions->menuOpen());
     checked.clear();

@@ -16,6 +16,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
+#include <QSettings>
 #include <QTest>
 
 namespace {
@@ -160,6 +161,13 @@ QString UiHarness::settingsFile() const
     // Where the program keeps them: $XDG_CONFIG_HOME/faira/faira.conf, and
     // XDG_CONFIG_HOME is this test's own config folder.
     return m_scratch.filePath(QStringLiteral("config/faira/faira.conf"));
+}
+
+void UiHarness::showMenuBar() const
+{
+    QSettings settings(settingsFile(), QSettings::IniFormat);
+    settings.setValue(QStringLiteral("appearance/menuBar"), QStringLiteral("shown"));
+    settings.sync();
 }
 
 bool UiHarness::makeTreeFixture() const

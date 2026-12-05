@@ -4,8 +4,9 @@
 import QtQuick
 import QtQuick.Shapes
 
-// One row of the list view's table: the icon, the name, and on the right when it changed.
-// In a git repository, the subject of the last commit that touched it sits between the two.
+// One row of the list view: the icon, the name, and on the right its size and when it changed.
+// In a git repository, the subject of the last commit that touched it sits between the name and
+// the size.
 Rectangle {
     id: row
     objectName: "fileRow"
@@ -25,6 +26,8 @@ Rectangle {
     required property string path
     required property var modified
     required property bool selected
+    // The size column shows (the window is wide enough for it).
+    property bool sizeShown: true
 
     readonly property bool current: ListView.isCurrentItem
     // Chosen rows and the cursor's are filled alike; their text takes a colour made to read on
@@ -49,7 +52,8 @@ Rectangle {
     color: mouse.containsMouse && !lit ? Theme.hoverRow : Theme.none
     Behavior on color { ColorAnimation { duration: Theme.quick } }
 
-    // A chosen row (or the cursor's): the fill, and its left edge in the stripe colour.
+    // A chosen row (or the cursor's): the fill; the cursor's alone has its left edge in the
+    // stripe colour, so a long selection shows one stripe, where the keys are.
     Rectangle {
         objectName: "rowFill"
         anchors.fill: parent
@@ -60,7 +64,7 @@ Rectangle {
         objectName: "rowStripe"
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
         width: Theme.stripe
-        visible: row.lit
+        visible: row.current
         color: Theme.selectedStripe
     }
     // The cursor inside a selection of two or more: a thin ring, so it shows among the others.
@@ -163,7 +167,8 @@ Rectangle {
     Text {
         anchors {
             left: icon.right; leftMargin: Theme.spacing
-            right: row.inRepository ? commit.left : date.left; rightMargin: Theme.spacing
+            right: row.inRepository ? commit.left : (size.visible ? size.left : date.left)
+            rightMargin: Theme.spacing
             verticalCenter: parent.verticalCenter
         }
         text: row.name
@@ -179,10 +184,24 @@ Rectangle {
         objectName: "commit"
         visible: row.inRepository
         x: Math.round(Math.max(row.width * 0.38, Theme.spacing * 1.5 + Theme.tileWidth + Theme.iconSize))
-        width: Math.max(0, date.x - Theme.spacing - x)
+        width: Math.max(0, (size.visible ? size.x : date.x) - Theme.spacing - x)
         anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideRight
         text: row.commitSubject
+        color: row.secondary
+        font.pixelSize: Theme.fontSmall
+    }
+
+    // The size of a file (a folder's is not counted), right aligned under the column's name.
+    Text {
+        id: size
+        objectName: "size"
+        visible: row.sizeShown
+        anchors { right: date.left; rightMargin: Theme.spacing; verticalCenter: parent.verticalCenter }
+        width: Theme.sizeColumn
+        horizontalAlignment: Text.AlignRight
+        elide: Text.ElideLeft
+        text: row.isDir ? "" : row.sizeText
         color: row.secondary
         font.pixelSize: Theme.fontSmall
     }

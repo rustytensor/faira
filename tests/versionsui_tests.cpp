@@ -206,6 +206,7 @@ void VersionsUiTests::uiPreviousVersions()
     const QString root = ui.root();
     const QString doc = root + u"/doc.txt"_s;
     QVERIFY(makeSnapshots(root));
+    ui.showMenuBar();
     QVERIFY(ui.start({ doc }));
     Browser &browser = ui.browser();
     QQuickItem *list = ui.view(u"list"_s);
@@ -254,7 +255,7 @@ void VersionsUiTests::uiPreviousVersions()
     QTRY_COMPARE(UiHarness::currentName(versions), u"2026-11-01 10:00"_s);
     ui.press(Qt::Key_Return);
     QTRY_VERIFY(ui.view(u"question"_s));
-    QCOMPARE(textOf(ui.view(u"questionText"_s)), u"Restore this version?"_s);
+    QCOMPARE(textOf(ui.view(u"dialogTitle"_s)), u"Restore this version?"_s);
     ui.press(Qt::Key_Escape);
     QTRY_VERIFY(!ui.view(u"question"_s));
     QTest::qWait(200);
@@ -360,6 +361,7 @@ void VersionsUiTests::snapshotsAreReadOnly()
     const QString message = u"Snapshots can't be changed."_s;
 
     // x.txt on the clipboard, from a folder that is not a snapshot.
+    ui.showMenuBar();
     QVERIFY(ui.start({ ui.scratch() + u"/elsewhere/x.txt"_s }));
     Browser &browser = ui.browser();
     QTRY_COMPARE(UiHarness::currentName(ui.view(u"list"_s)), u"x.txt"_s);
@@ -428,6 +430,7 @@ void VersionsUiTests::versionsHiddenWithoutSnapshots()
     QVERIFY(writeFile(plain, "plain"));
     QVERIFY(Faira::Snapshots::baseFor(plain).isEmpty());
 
+    ui.showMenuBar();
     QVERIFY(ui.start({ plain }));
     Browser &browser = ui.browser();
     QTRY_COMPARE(UiHarness::currentName(ui.view(u"list"_s)), u"plain.txt"_s);

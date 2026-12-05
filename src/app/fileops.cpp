@@ -4,6 +4,7 @@
 #include "fileops.h"
 
 #include "dates.h"
+#include "foldermodel.h"
 #include "filejobs.h"
 #include "filenames.h"
 #include "trashjobs.h"
@@ -78,6 +79,22 @@ QString describe(const QString &path)
     const QDateTime modified = info.lastModified();
     return QCoreApplication::translate("FileOps", "%1, modified %2")
             .arg(what, Faira::Dates::exact(modified));
+}
+
+// What the clash dialog shows of one of the two.
+QVariantMap fileFacts(const QString &path)
+{
+    const QFileInfo info(path);
+    const bool isDir = info.isDir() && !info.isSymLink();
+    return {
+        { QStringLiteral("path"), path },
+        { QStringLiteral("name"), info.fileName() },
+        { QStringLiteral("isDir"), isDir },
+        { QStringLiteral("category"), Faira::FolderModel::categoryOfName(info.fileName(), isDir) },
+        { QStringLiteral("sizeText"), isDir ? QString() : bytes(info.size()) },
+        { QStringLiteral("modified"), info.lastModified() },
+        { QStringLiteral("modifiedText"), Faira::Dates::exact(info.lastModified()) },
+    };
 }
 
 } // namespace
@@ -394,9 +411,71 @@ void FileOps::jobEnded(FileJob *job)
     }
     if (m_running == job)
         m_running = nullptr;
+    toastFor(job);
     updateProgress();
     if (m_queue.activeCount() == 0)
         m_cleanup.start();
+}
+
+void FileOps::toastFor(const FileJob *job)
+{
+    const QList<Faira::JobStep> steps = job->steps();
+    const auto counted = [&steps](Faira::JobStep::Kind kind, const QString &into = QString()) {
+        QStringList paths;
+        for (const Faira::JobStep &step : steps) {
+            if (step.kind == kind && (into.isEmpty() || QFileInfo(step.to).absolutePath() == into))
+                paths.append(kind == Faira::JobStep::Trashed ? step.from : step.to);
+        }
+        return paths;
+    };
+    QString text;
+    switch (job->kind()) {
+    case FileJob::Kind::Trash: {
+        const QStringList done = counted(Faira::JobStep::Trashed);
+        if (done.size() == 1)
+            text = tr("Moved “%1” to the trash").arg(nameOf(done.first()));
+        else if (done.size() > 1)
+            text = tr("Moved %1 items to the trash").arg(count(done.size()));
+        break;
+    }
+    case FileJob::Kind::Copy:
+    case FileJob::Kind::Move: {
+        const auto *transfer = static_cast<const Faira::TransferJob *>(job);
+        const QString into = QDir::cleanPath(transfer->destination());
+        const bool copy = job->kind() == FileJob::Kind::Copy;
+        const QStringList done =
+                counted(copy ? Faira::JobStep::Created : Faira::JobStep::Moved, into);
+        const QString folder = folderTitle(into);
+        if (done.size() == 1)
+            text = copy ? tr("Copied “%1” to %2").arg(nameOf(done.first()), folder)
+                        : tr("Moved “%1” to %2").arg(nameOf(done.first()), folder);
+        else if (done.size() > 1)
+            text = copy ? tr("Copied %1 items to %2").arg(count(done.size()), folder)
+                        : tr("Moved %1 items to %2").arg(count(done.size()), folder);
+        break;
+    }
+    case FileJob::Kind::NewFolder: {
+        const QStringList done = counted(Faira::JobStep::Created);
+        if (!done.isEmpty())
+            text = tr("Made the folder “%1”").arg(nameOf(done.first()));
+        break;
+    }
+    case FileJob::Kind::Restore: {
+        const QStringList done = counted(Faira::JobStep::Restored);
+        if (done.size() == 1)
+            text = tr("Put back “%1”").arg(nameOf(done.first()));
+        else if (done.size() > 1)
+            text = tr("Put back %1 items").arg(count(done.size()));
+        break;
+    }
+    default:
+        break;
+    }
+    if (text.isEmpty())
+        return;
+    m_toastText = text;
+    ++m_toastSerial;
+    emit toastChanged();
 }
 
 void FileOps::reportFailures(FileJob *job)
@@ -600,8 +679,45 @@ bool FileOps::clashCanMerge() const
 
 bool FileOps::clashOffersForAll() const
 {
+    return clashRemaining() > 0;
+}
+
+int FileOps::clashRemaining() const
+{
     const auto *transfer = qobject_cast<const Faira::TransferJob *>(m_asking.data());
-    return transfer && transfer->sources().size() > 1;
+    if (!transfer)
+        return 0;
+    // The item the clash is about: the source itself, or the one it is inside (a merge).
+    const QString source = m_asking->clashSource();
+    const QStringList sources = transfer->sources();
+    for (qsizetype i = 0; i < sources.size(); ++i) {
+        const QString &top = sources.at(i);
+        if (source == top || source.startsWith(top + QLatin1Char('/')))
+            return int(sources.size() - i - 1);
+    }
+    return 0;
+}
+
+QVariantMap FileOps::clashOldFile() const
+{
+    return m_asking ? fileFacts(m_asking->clashTarget()) : QVariantMap();
+}
+
+QVariantMap FileOps::clashNewFile() const
+{
+    return m_asking ? fileFacts(m_asking->clashSource()) : QVariantMap();
+}
+
+void FileOps::cancelClash()
+{
+    FileJob *job = m_asking;
+    if (!job)
+        return;
+    m_asking = nullptr;
+    m_clashButton = KeepBothButton;
+    m_clashForAll = false;
+    emit clashChanged();
+    job->stop();
 }
 
 void FileOps::answerClash(int button)

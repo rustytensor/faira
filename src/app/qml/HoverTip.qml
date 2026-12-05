@@ -8,6 +8,7 @@ import QtQuick
 // or above it when there is no room below.
 Item {
     id: tip
+    objectName: "toolTip"
 
     required property Item target
     property bool shown: false
@@ -58,7 +59,7 @@ Item {
         id: label
         anchors.centerIn: parent
         text: tip.text
-        color: Theme.text
+        color: Theme.cardText
         font.pixelSize: Theme.fontSmall
     }
 }

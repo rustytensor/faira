@@ -307,9 +307,10 @@ void Browser::addActions()
             view(Columns),
             { },
             isView(Columns) });
+    // Alt+T, not a plain letter: typing a name ("todo") finds it, whatever letter it starts with.
     a.add({ u"tree"_s,
             tr("Tree"),
-            key(Qt::Key_T),
+            key(Qt::Key_T, alt),
             { },
             [this] { setTree(!m_tree); },
             [this] { return m_view == List; },

@@ -20,6 +20,10 @@
         <translation>Strg</translation>
     </message>
     <message>
+        <source>%1, %2</source>
+        <translation>%1, %2</translation>
+    </message>
+    <message>
         <source>Shift</source>
         <translation>Umschalt</translation>
     </message>
@@ -148,6 +152,22 @@
     <message>
         <source>Home</source>
         <translation>Persönlicher Ordner</translation>
+    </message>
+    <message>
+        <source>1 item</source>
+        <translation>1 Objekt</translation>
+    </message>
+    <message>
+        <source>%1 items</source>
+        <translation>%1 Objekte</translation>
+    </message>
+    <message>
+        <source>%1 of %2 selected</source>
+        <translation>%1 von %2 ausgewählt</translation>
+    </message>
+    <message>
+        <source>%1, %2 free</source>
+        <translation>%1, %2 frei</translation>
     </message>
     <message>
         <source>“%1” is not there any more.</source>
@@ -527,6 +547,10 @@
         </translation>
     </message>
     <message>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
         <source>Connecting to %1…</source>
         <translation>Verbindung zu %1 wird hergestellt …</translation>
     </message>
@@ -577,6 +601,14 @@
     <message>
         <source>Otherwise a double-click opens</source>
         <translation>Sonst öffnet ein Doppelklick</translation>
+    </message>
+    <message>
+        <source>Show menu bar</source>
+        <translation>Menüleiste anzeigen</translation>
+    </message>
+    <message>
+        <source>Otherwise the menu button and a held Alt give the menus</source>
+        <translation>Sonst geben der Menüknopf und eine gehaltene Alt-Taste die Menüs</translation>
     </message>
     <message>
         <source>Pane widths</source>
@@ -712,6 +744,10 @@
     <message>
         <source>Restore this version?</source>
         <translation>Diese Version wiederherstellen?</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Wiederherstellen</translation>
     </message>
     <message>
         <source>“%1” is not there.</source>
@@ -911,37 +947,52 @@
         <source>Coming in</source>
         <translation>Neu hinzukommend</translation>
     </message>
-    <message>
-        <source>Do the same for the rest</source>
-        <translation>Für alle weiteren genauso verfahren</translation>
+    <message numerus="yes">
+        <source>Do this for the remaining %n</source>
+        <translation>
+            <numerusform>Dies auch für das verbleibende %n tun</numerusform>
+            <numerusform>Dies auch für die verbleibenden %n tun</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Do the same for the rest  (A)</source>
-        <translation>Für alle weiteren genauso verfahren  (A)</translation>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Cancel, stopping here</source>
+        <translation>Abbrechen, hier aufhören</translation>
     </message>
     <message>
         <source>Skip</source>
         <translation>Überspringen</translation>
     </message>
     <message>
+        <source>Skip, S or Esc</source>
+        <translation>Überspringen, S oder Esc</translation>
+    </message>
+    <message>
         <source>Keep both</source>
         <translation>Beide behalten</translation>
+    </message>
+    <message>
+        <source>Keep both, K</source>
+        <translation>Beide behalten, K</translation>
     </message>
     <message>
         <source>Replace</source>
         <translation>Ersetzen</translation>
     </message>
     <message>
+        <source>Replace, R: the old one goes to the trash</source>
+        <translation>Ersetzen, R: die alte kommt in den Papierkorb</translation>
+    </message>
+    <message>
         <source>Merge</source>
         <translation>Zusammenführen</translation>
     </message>
     <message>
-        <source>Left, Right or Tab choose · Return answers · S, K, R, M · Merge puts its items into the folder already there, asking about each name taken</source>
-        <translation>Links, Rechts oder Tab wählen · Eingabe antwortet · S, K, R, M · Zusammenführen legt den Inhalt in den vorhandenen Ordner und fragt bei jedem schon vergebenen Namen</translation>
-    </message>
-    <message>
-        <source>Left, Right or Tab choose · Return answers · S, K, R · Replace sends the old one to the trash</source>
-        <translation>Links, Rechts oder Tab wählen · Eingabe antwortet · S, K, R · Ersetzen verschiebt das Alte in den Papierkorb</translation>
+        <source>Merge, M: its items go into the folder already there</source>
+        <translation>Zusammenführen, M: der Inhalt kommt in den vorhandenen Ordner</translation>
     </message>
 </context>
 <context>
@@ -1336,8 +1387,24 @@
 <context>
     <name>FileList</name>
     <message>
-        <source>%1 of %2 selected</source>
-        <translation>%1 von %2 ausgewählt</translation>
+        <source>Sorted down</source>
+        <translation>Absteigend sortiert</translation>
+    </message>
+    <message>
+        <source>Sorted up</source>
+        <translation>Aufsteigend sortiert</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Größe</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Geändert</translation>
     </message>
     <message>
         <source>Files in “%1”</source>
@@ -1413,6 +1480,42 @@
     <message>
         <source>Copying 1 item</source>
         <translation>1 Objekt wird kopiert</translation>
+    </message>
+    <message>
+        <source>Moved “%1” to the trash</source>
+        <translation>„%1“ in den Papierkorb verschoben</translation>
+    </message>
+    <message>
+        <source>Moved %1 items to the trash</source>
+        <translation>%1 Objekte in den Papierkorb verschoben</translation>
+    </message>
+    <message>
+        <source>Copied “%1” to %2</source>
+        <translation>„%1“ nach %2 kopiert</translation>
+    </message>
+    <message>
+        <source>Moved “%1” to %2</source>
+        <translation>„%1“ nach %2 verschoben</translation>
+    </message>
+    <message>
+        <source>Copied %1 items to %2</source>
+        <translation>%1 Objekte nach %2 kopiert</translation>
+    </message>
+    <message>
+        <source>Moved %1 items to %2</source>
+        <translation>%1 Objekte nach %2 verschoben</translation>
+    </message>
+    <message>
+        <source>Made the folder “%1”</source>
+        <translation>Ordner „%1“ angelegt</translation>
+    </message>
+    <message>
+        <source>Put back “%1”</source>
+        <translation>„%1“ zurückgelegt</translation>
+    </message>
+    <message>
+        <source>Put back %1 items</source>
+        <translation>%1 Objekte zurückgelegt</translation>
     </message>
     <message>
         <source>Copying %1 items</source>
@@ -1536,10 +1639,6 @@
 <context>
     <name>HeaderBar</name>
     <message>
-        <source>Tree Lines</source>
-        <translation>Baumlinien</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Zurück</translation>
     </message>
@@ -1592,8 +1691,20 @@
         <translation>Inhalt</translation>
     </message>
     <message>
-        <source>Details</source>
-        <translation>Details</translation>
+        <source>Search</source>
+        <translation>Suchen</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Ansicht</translation>
+    </message>
+    <message>
+        <source>View, Ctrl+1, 2 or 3</source>
+        <translation>Ansicht, Strg+1, 2 oder 3</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Menü</translation>
     </message>
 </context>
 <context>
@@ -1786,20 +1897,16 @@
 <context>
     <name>QuestionDialog</name>
     <message>
-        <source>Cancel  (Esc)</source>
-        <translation>Abbrechen  (Esc)</translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <source>Yes  (Return)</source>
-        <translation>Ja  (Eingabe)</translation>
+        <source>Cancel, Esc</source>
+        <translation>Abbrechen, Esc</translation>
     </message>
     <message>
-        <source>Yes</source>
-        <translation>Ja</translation>
+        <source>%1, Return</source>
+        <translation>%1, Eingabe</translation>
     </message>
 </context>
 <context>
@@ -1918,6 +2025,13 @@
     <message>
         <source>Home</source>
         <translation>Persönlicher Ordner</translation>
+    </message>
+</context>
+<context>
+    <name>Toast</name>
+    <message>
+        <source>Undo</source>
+        <translation>Rückgängig</translation>
     </message>
 </context>
 <context>
@@ -2144,6 +2258,41 @@
     <message>
         <source>folder</source>
         <translation>Ordner</translation>
+    </message>
+</context>
+<context>
+    <name>ViewMenu</name>
+    <message>
+        <source>View</source>
+        <translation>Ansicht</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Raster</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Liste</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Spalten</translation>
+    </message>
+    <message>
+        <source>Sort by</source>
+        <translation>Sortieren nach</translation>
+    </message>
+    <message>
+        <source>Tree lines</source>
+        <translation>Baumlinien</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+    <message>
+        <source>Show hidden files</source>
+        <translation>Versteckte Dateien anzeigen</translation>
     </message>
 </context>
 </TS>

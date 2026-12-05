@@ -93,14 +93,14 @@ public:
     // The action a key press is for (its own key or one of its others), or empty.
     QString idForKey(int key, Qt::KeyboardModifiers mods) const;
     // Runs the action when it can be used now. True when it ran.
-    bool trigger(const QString &id);
+    Q_INVOKABLE bool trigger(const QString &id);
     bool isEnabled(const QString &id) const;
     bool isCheckable(const QString &id) const;
     bool isChecked(const QString &id) const;
     QString label(const QString &id) const;
     // A new label for an action (Close Window reads Close Tab while there are several tabs).
     void setLabel(const QString &id, const QString &label);
-    QString shortcut(const QString &id) const;
+    Q_INVOKABLE QString shortcut(const QString &id) const;
 
     // "Ctrl+Shift+N", "Alt+Left", "Delete", "F1", "Ctrl+,".
     static QString keyText(const Key &key);
@@ -117,10 +117,16 @@ public:
     // While a menu of the bar is open, the mouse moving onto another title opens that one.
     // `x` and `y` are the mouse in the window: see hover().
     Q_INVOKABLE void hoverBarMenu(int index, qreal x, qreal y);
+    // The menu bar's menus as one menu, each a submenu of it, opened at x, y in the window (the
+    // header's menu button, while the menu bar is hidden).
+    Q_INVOKABLE void openAllMenus(qreal x, qreal y);
     void openContextMenu(bool onFile, QPointF at);
     // A context menu of these entries (a place's own, like the previous versions').
     void openMenu(const QList<Entry> &entries, QPointF at);
     Q_INVOKABLE void closeMenu();
+    // What a button for this action says under the pointer: its name (`name`, else the
+    // action's label) and its key, "Back, Alt+Left"; the name alone when it has no key.
+    Q_INVOKABLE QString toolTip(const QString &id, const QString &name = QString()) const;
     // The mouse on a row of an open level: it becomes the current row, and a submenu opens.
     // Only a mouse that moves counts: a menu that opens under a resting mouse (from the keys,
     // or pushed back inside the window) keeps its current row. `x` and `y` are the mouse in

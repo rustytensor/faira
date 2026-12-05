@@ -20,11 +20,12 @@ Rectangle {
     color: Theme.sidebar
 
     component Heading: Text {
+        objectName: "sectionLabel"
         leftPadding: Theme.spacing * 1.5
         topPadding: Theme.spacing * 1.25
         bottomPadding: Theme.spacing / 2
-        color: Theme.textFaint
-        font.pixelSize: Theme.fontSmall
+        color: Theme.textMuted
+        font.pixelSize: Theme.fontTiny
         font.weight: Font.DemiBold
         font.capitalization: Font.AllUppercase
         font.letterSpacing: 1
@@ -55,21 +56,13 @@ Rectangle {
         width: ListView.view ? ListView.view.width : 0
         height: Theme.rowHeight
         radius: Theme.radiusSmall
+        // The place shown: a wash of the accent, no stripe.
         color: current ? Theme.cursorRow
-                       : marked ? Theme.restingRow
+                       : marked ? Theme.placeRow
                                 : (mouse.containsMouse ? Theme.hoverRow : Theme.none)
         Behavior on color { ColorAnimation { duration: Theme.quick } }
         border.width: current ? 1 : 0
         border.color: Theme.accent
-
-        // The place shown: a stripe on the left, in the one colour that marks what is chosen.
-        Rectangle {
-            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 6 }
-            width: 2
-            radius: width / 2
-            visible: row.marked
-            color: Theme.accent
-        }
 
         ChromeIcon {
             id: glyph
@@ -121,6 +114,7 @@ Rectangle {
                 currentIndex: sidebar.browser.markedPlace
                 highlightFollowsCurrentItem: false
                 delegate: SidebarRow {
+                    objectName: "place_" + icon
                     first: 0
                     markedRow: sidebar.browser.markedPlace
                 }

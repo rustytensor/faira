@@ -204,7 +204,7 @@ void Browser::emptyTrash()
                           : tr("Empty the trash? The %n items in it will be deleted for good; this "
                                "cannot be undone.",
                                nullptr, int(paths.size())),
-        [this, paths] { m_ops->deleteForGood(paths); });
+        tr("Empty Trash"), true, [this, paths] { m_ops->deleteForGood(paths); });
 }
 
 void Browser::deleteTargetsForGood()
@@ -226,7 +226,7 @@ void Browser::askDeleteForGood(const QStringList &paths, const QString &name)
     const QString text = paths.size() == 1
             ? tr("Delete “%1” for good? This cannot be undone.").arg(name)
             : tr("Delete %n items for good? This cannot be undone.", nullptr, int(paths.size()));
-    ask(text, [this, paths] { m_ops->deleteForGood(paths); });
+    ask(text, tr("Delete"), true, [this, paths] { m_ops->deleteForGood(paths); });
 }
 
 bool Browser::placeKey(int key, Qt::KeyboardModifiers mods)

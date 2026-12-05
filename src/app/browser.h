@@ -139,6 +139,24 @@ class Browser : public QObject
     // A question before something is done (moving to the trash, when the person asked for it):
     // its text, or empty when none is asked. Return says yes, Escape no.
     Q_PROPERTY(QString question READ question NOTIFY questionChanged)
+    // The question's confirm button: the verb of what yes does ("Delete", "Move to Trash"), and
+    // whether that cannot be undone (the button is drawn in the danger colour).
+    Q_PROPERTY(QString questionVerb READ questionVerb NOTIFY questionChanged)
+    Q_PROPERTY(bool questionDanger READ questionDanger NOTIFY questionChanged)
+    // The item count in the header (itemsText, "8 items"), and the status line shown while
+    // something is selected: "3 of 8 selected, 1.2 MB, 212 GB free" (statusText, empty with
+    // nothing selected); its parts, to draw them.
+    Q_PROPERTY(QString statusText READ statusText NOTIFY statusChanged)
+    Q_PROPERTY(QString itemsText READ itemsText NOTIFY statusChanged)
+    Q_PROPERTY(QString selectionText READ selectionText NOTIFY statusChanged)
+    Q_PROPERTY(QString selectionDetail READ selectionDetail NOTIFY statusChanged)
+    // The list's column the folder is sorted by ("name", "size", "modified" or "kind") and
+    // whether it runs from the largest, newest or last name down.
+    Q_PROPERTY(QString sortColumn READ sortColumn NOTIFY sortChanged)
+    Q_PROPERTY(bool sortDescending READ sortDescending NOTIFY sortChanged)
+    // The menu bar is shown at every width (Preferences, Show menu bar); otherwise it is hidden
+    // and the header's menu button (or a held Alt) gives its menus.
+    Q_PROPERTY(bool menuBarShown READ menuBarShown NOTIFY menuBarShownChanged)
     // The searchable list in front of the window: an icon (Change Icon) or an application
     // (Open With > Other Application).
     Q_PROPERTY(Chooser *chooser READ chooser CONSTANT)
@@ -290,6 +308,27 @@ public:
     PaneWidths *panes() const { return m_panes.get(); }
     Preferences *prefs() const { return m_prefs.get(); }
     QString question() const { return m_question; }
+    QString questionVerb() const { return m_questionVerb; }
+    bool questionDanger() const { return m_questionDanger; }
+    QString statusText() const;
+    QString itemsText() const;
+    // "3 of 8 selected", or empty with nothing selected.
+    QString selectionText() const;
+    // The selected files' size and the free space of the folder's file system: "1.2 MB, 212 GB
+    // free", or empty with nothing selected.
+    QString selectionDetail() const;
+    // A click on a column header of the list: sorts by that key (a FolderModel::Sort), from the
+    // smallest, oldest or first name; again on the same key, the other way round.
+    Q_INVOKABLE void sortByHeader(int key);
+    // The same for a column by its name: "name", "size", "modified" or "kind".
+    Q_INVOKABLE void sortByColumn(const QString &column);
+    QString sortColumn() const;
+    bool sortDescending() const;
+    bool menuBarShown() const { return m_menuBarShown; }
+    // Shows the menu bar at every width, or hides it, and keeps the choice.
+    void setMenuBarShown(bool shown);
+    // Opens the menu of the sort keys at x, y in the window (the header's Sort button).
+    Q_INVOKABLE void openSortMenu(qreal x, qreal y);
     // Answers the question asked: yes does what it was about.
     Q_INVOKABLE void answer(bool yes);
 
@@ -480,6 +519,9 @@ signals:
     void shortcutsShownChanged();
     void paneWidthsChanged();
     void questionChanged();
+    void statusChanged();
+    void sortChanged();
+    void menuBarShownChanged();
     void iconsChanged();
     void searchShownChanged();
     void searchModeChanged();
@@ -570,11 +612,13 @@ private:
     void chooseOtherApp(const QStringList &paths);
     // Moves the targets to the trash, after asking when the Preferences say so.
     void trashTargets();
-    void ask(const QString &text, std::function<void()> yes);
+    // Asks `text`; `verb` is the confirm button's label, `danger` marks what cannot be undone.
+    void ask(const QString &text, const QString &verb, bool danger, std::function<void()> yes);
     // The automatic pane widths measure the rows' names.
     void measureSidebar();
     void measureColumns();
-    void setSortKey(Faira::FolderModel::Sort key);
+    // Sorts by `key` (a View > Sort choice: in its usual order, unless `reversed`) and keeps it.
+    void setSortKey(Faira::FolderModel::Sort key, bool reversed = false);
     void showAbout();
     bool shortcutsKey(int key, Qt::KeyboardModifiers mods);
     // The keys that go between tabs, wherever the keys are (browseractions.cpp).
@@ -686,6 +730,7 @@ private:
     void putLocationText(const QString &text);
     void completeLocation();
     bool m_shortcutsShown = false;
+    bool m_menuBarShown = false;
     int m_tabCount = 1;
     // The key that ran the action being run, for Go to Tab (Alt+1 to Alt+9); 0 from a menu.
     int m_keyNow = 0;
@@ -693,6 +738,8 @@ private:
     std::unique_ptr<PaneWidths> m_panes;
     std::unique_ptr<Preferences> m_prefs;
     QString m_question;
+    QString m_questionVerb;
+    bool m_questionDanger = false;
     std::function<void()> m_onYes;
     std::unique_ptr<Faira::CustomIcons> m_icons;
     std::unique_ptr<Chooser> m_chooser;

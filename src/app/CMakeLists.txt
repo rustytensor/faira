@@ -54,6 +54,10 @@ set(rf_qml_files
     qml/ColumnRow.qml
     qml/RenameField.qml
     qml/HoverTip.qml
+    qml/DialogCard.qml
+    qml/ViewMenu.qml
+    qml/StatusLine.qml
+    qml/Toast.qml
     qml/PanelScrollBar.qml
     qml/ChromeIcon.qml
     qml/ProgressStrip.qml

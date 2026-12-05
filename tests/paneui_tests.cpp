@@ -188,11 +188,11 @@ void PaneUiTests::detailsShowWhatItIs()
     QTRY_COMPARE(UiHarness::shownNames(list), (QStringList{ u"F"_s, u"a.txt"_s, u"p.png"_s }));
     QTRY_COMPARE(UiHarness::currentName(list), u"F"_s);
 
-    // Hidden at first; Ctrl+I shows it, and the header's button is lit.
+    // Hidden at first; Ctrl+I shows it, and the view menu's Details is ticked.
     QVERIFY(!ui.view(u"details"_s));
     ui.press(Qt::Key_I, Qt::ControlModifier);
     QTRY_VERIFY(ui.view(u"details"_s));
-    QVERIFY(ui.item(u"detailsButton"_s)->property("on").toBool());
+    QVERIFY(ui.item(u"detailsButton"_s)->property("checked").toBool());
 
     // The folder under the cursor.
     QTRY_COMPARE(textOf(ui.item(u"detailsName"_s)), u"F"_s);

@@ -3,12 +3,17 @@
 
 import QtQuick
 
-// The strip along the top: back, forward and up, then the folder's name and where it is.
+// The bar along the top, 44 px, on the window's one surface: back, forward and up; where the
+// folder is, then how many items it holds; on the right search, the view (its menu holds the
+// views, the sort, the tree lines, the details and the hidden files) and the menus.
 Rectangle {
     id: bar
     objectName: "header"
 
     required property Browser browser
+
+    // The view button asks for its menu, to open under it at x, y (right edge) in the window.
+    signal viewMenuAsked(real right, real y)
 
     implicitHeight: Theme.headerHeight
     color: Theme.header
@@ -18,6 +23,8 @@ Rectangle {
 
         property string icon
         property string name
+        // Under the pointer: the name and the key, "Back, Alt+Left".
+        property string tip
         property bool active: true
         signal clicked()
 
@@ -44,23 +51,67 @@ Rectangle {
             enabled: button.active
             onClicked: button.clicked()
         }
+
+        HoverHandler { id: navHover }
+        HoverTip { target: button; shown: navHover.hovered; text: button.tip }
+    }
+
+    // A button of the header's right side: a drawn icon, lit (accentSoft, the icon in the
+    // accent) while what it switches is on, with its name and key under the pointer.
+    component ToolButton: Rectangle {
+        id: tool
+
+        property string icon
+        property string name
+        property string tip
+        property bool on: false
+        signal clicked()
+
+        Accessible.role: Accessible.Button
+        Accessible.name: tool.name
+        Accessible.onPressAction: tool.clicked()
+
+        width: 30
+        height: 30
+        radius: Theme.radius
+        color: on ? Theme.accentSoft : (toolMouse.containsMouse ? Theme.hoverRow : Theme.none)
+        Behavior on color { ColorAnimation { duration: Theme.quick } }
+
+        ChromeIcon {
+            anchors.centerIn: parent
+            name: tool.icon
+            color: tool.on ? Theme.accent : Theme.textMuted
+        }
+
+        MouseArea {
+            id: toolMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: tool.clicked()
+        }
+
+        HoverHandler { id: toolHover }
+        HoverTip { target: tool; shown: toolHover.hovered; text: tool.tip }
     }
 
     Row {
         id: nav
-        anchors { left: parent.left; leftMargin: Theme.spacing; verticalCenter: parent.verticalCenter }
-        spacing: 2
+        anchors { left: parent.left; leftMargin: Theme.spaceMedium; verticalCenter: parent.verticalCenter }
+        spacing: Theme.spaceSmall
 
         NavButton {
             objectName: "backButton"
+            tip: bar.browser.actions.toolTip("back")
             icon: "back"; name: qsTr("Back"); active: bar.browser.canGoBack; onClicked: bar.browser.goBack()
         }
         NavButton {
             objectName: "forwardButton"
+            tip: bar.browser.actions.toolTip("forward")
             icon: "forward"; name: qsTr("Forward"); active: bar.browser.canGoForward; onClicked: bar.browser.goForward()
         }
         NavButton {
             objectName: "upButton"
+            tip: bar.browser.actions.toolTip("up")
             icon: "up"; name: qsTr("Up to the folder that holds this one"); active: bar.browser.canGoUp
             onClicked: bar.browser.goUp()
         }
@@ -78,8 +129,42 @@ Rectangle {
         Accessible.role: Accessible.Heading
         Accessible.name: text
         color: Theme.text
-        font.pixelSize: Theme.fontLarge
+        font.pixelSize: Theme.fontNormal
         font.weight: Font.DemiBold
+    }
+
+    // The empty part of the path bar, right of the last part: a click there types the location
+    // instead (as Ctrl+L). The parts lie over it and keep their own clicks.
+    MouseArea {
+        objectName: "pathBarEmpty"
+        visible: crumbBox.visible
+        anchors {
+            left: nav.right; leftMargin: Theme.spacing
+            right: tools.left; rightMargin: Theme.spacing
+            verticalCenter: parent.verticalCenter
+        }
+        height: Theme.rowHeight
+        cursorShape: Qt.IBeamCursor
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Type a location")
+        Accessible.onPressAction: bar.browser.editLocation()
+        onClicked: bar.browser.editLocation()
+    }
+
+    // How many items the folder (or the place) holds, after its name: "8 items".
+    Text {
+        id: itemCount
+        objectName: "itemCount"
+        visible: !bar.browser.locationEditing && !bar.browser.searchShown
+        anchors {
+            left: crumbBox.visible ? crumbBox.right : title.right; leftMargin: Theme.spacing
+            verticalCenter: parent.verticalCenter
+        }
+        text: bar.browser.itemsText
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
+        color: Theme.textMuted
+        font.pixelSize: Theme.fontSmall
     }
 
     // A folder's path, as parts to click: "Home / Projects / site". The last part is the folder
@@ -88,26 +173,16 @@ Rectangle {
         id: crumbBox
         objectName: "breadcrumb"
 
+        readonly property real room: tools.x - nav.x - nav.width - Theme.spacing * 3
+                                     - itemCount.implicitWidth
         visible: !bar.browser.locationEditing && !bar.browser.searchShown && bar.browser.place.length === 0
         anchors {
             left: nav.right; leftMargin: Theme.spacing
-            right: tools.left; rightMargin: Theme.spacing
             verticalCenter: parent.verticalCenter
         }
+        width: Math.max(0, Math.min(crumbs.width, room))
         height: Theme.rowHeight
         clip: true
-
-        // The empty part of the path bar, right of the last part: a click there types the
-        // location instead (as Ctrl+L). The parts lie over it and keep their own clicks.
-        MouseArea {
-            objectName: "pathBarEmpty"
-            anchors.fill: parent
-            cursorShape: Qt.IBeamCursor
-            Accessible.role: Accessible.Button
-            Accessible.name: qsTr("Type a location")
-            Accessible.onPressAction: bar.browser.editLocation()
-            onClicked: bar.browser.editLocation()
-        }
 
         Row {
             id: crumbs
@@ -174,7 +249,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         text: crumb.modelData.name
                         color: crumb.last ? Theme.text : (partMouse.containsMouse ? Theme.link : Theme.textMuted)
-                        font.pixelSize: Theme.fontLarge
+                        font.pixelSize: Theme.fontNormal
                         font.weight: crumb.last ? Font.DemiBold : Font.Normal
                         font.underline: partMouse.containsMouse && !crumb.last
 
@@ -446,80 +521,44 @@ Rectangle {
         }
     }
 
-    // On the right: the tree lines' menu, in the list view (lit while lines are drawn), and the
-    // details pane's switch (Ctrl+I), lit while the pane is shown.
+    // On the right, 4 px apart: search (Ctrl+F), the view, whose menu holds the rest of the
+    // view's choices, and the menus (the menu bar's, while it is hidden). They stay at every
+    // width.
     Row {
         id: tools
-        anchors { right: parent.right; rightMargin: Theme.spacing; verticalCenter: parent.verticalCenter }
-        spacing: 2
+        anchors { right: parent.right; rightMargin: Theme.spaceMedium; verticalCenter: parent.verticalCenter }
+        spacing: Theme.spaceSmall
 
-        Rectangle {
-            id: linesButton
-            objectName: "linesButton"
+        ToolButton {
+            objectName: "searchButton"
+            icon: "search"
+            name: qsTr("Search")
+            tip: bar.browser.actions.toolTip("find", name)
+            on: bar.browser.searchShown
+            onClicked: bar.browser.actions.trigger("find")
+        }
 
-            readonly property bool on: bar.browser.lineStyle !== "off"
-            readonly property color mark: on ? Theme.accent : Theme.textMuted
-
-            function openMenu() {
-                const at = linesButton.mapToItem(null, 0, linesButton.height)
-                bar.browser.openLinesMenu(at.x, at.y)
-            }
-
-            visible: bar.browser.view === Browser.List && !bar.browser.searchShown && bar.browser.place.length === 0
-            Accessible.role: Accessible.Button
-            Accessible.name: qsTr("Tree Lines")
-            Accessible.onPressAction: openMenu()
-
-            width: 30
-            height: 30
-            radius: Theme.radius
-            color: on ? Theme.accentSoft : (linesMouse.containsMouse ? Theme.hoverRow : Theme.none)
-            Behavior on color { ColorAnimation { duration: Theme.quick } }
-
-            // A guide with two items off it.
-            ChromeIcon {
-                anchors.centerIn: parent
-                name: "lines"
-                color: linesButton.mark
-            }
-
-            MouseArea {
-                id: linesMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                onClicked: linesButton.openMenu()
+        ToolButton {
+            id: viewButton
+            objectName: "viewButton"
+            icon: ["list", "grid", "columns"][bar.browser.view] ?? "list"
+            name: qsTr("View")
+            tip: qsTr("View, Ctrl+1, 2 or 3")
+            onClicked: {
+                const at = viewButton.mapToItem(null, viewButton.width, viewButton.height + 4)
+                bar.viewMenuAsked(at.x, at.y)
             }
         }
 
-        Rectangle {
-            id: detailsButton
-            objectName: "detailsButton"
-
-            readonly property bool on: bar.browser.detailsShown
-
-            Accessible.role: Accessible.Button
-            Accessible.name: qsTr("Details")
-            Accessible.checkable: true
-            Accessible.checked: on
-            Accessible.onPressAction: bar.browser.detailsShown = !bar.browser.detailsShown
-
-            width: 30
-            height: 30
-            radius: Theme.radius
-            color: on ? Theme.accentSoft : (detailsMouse.containsMouse ? Theme.hoverRow : Theme.none)
-            Behavior on color { ColorAnimation { duration: Theme.quick } }
-
-            ChromeIcon {
-                anchors.centerIn: parent
-                name: "details"
-                color: detailsButton.on ? Theme.accent : Theme.textMuted
-            }
-
-            MouseArea {
-                id: detailsMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                onClicked: bar.browser.detailsShown = !bar.browser.detailsShown
+        ToolButton {
+            id: menuButton
+            objectName: "menuButton"
+            icon: "menu"
+            name: qsTr("Menu")
+            tip: name
+            onClicked: {
+                const at = menuButton.mapToItem(null, menuButton.width, menuButton.height + 4)
+                bar.browser.actions.openAllMenus(at.x - Theme.menuWidth, at.y)
             }
         }
     }

@@ -27,7 +27,11 @@ bool EntryOrder::lessThan(const DirEntry &a, const DirEntry &b) const
 {
     if (m_foldersFirst && a.isDir != b.isDir)
         return a.isDir;
+    return m_reversed ? keyLess(b, a) : keyLess(a, b);
+}
 
+bool EntryOrder::keyLess(const DirEntry &a, const DirEntry &b) const
+{
     switch (m_key) {
     case SortKey::Name:
         break;

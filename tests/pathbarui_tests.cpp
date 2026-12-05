@@ -80,8 +80,10 @@ void PathBarUiTests::uiPathBarClickEdits()
     QVERIFY(crumbs);
     QQuickItem *last = ui.view(u"crumb"_s + QString::number(ui.browser().crumbs().size() - 1));
     QVERIFY(last);
+    QQuickItem *empty = ui.view(u"pathBarEmpty"_s);
+    QVERIFY(empty);
     const QPointF lastEnd = last->mapToScene(QPointF(last->width(), last->height() / 2));
-    const QPointF barEnd = crumbs->mapToScene(QPointF(crumbs->width() - 4, crumbs->height() / 2));
+    const QPointF barEnd = empty->mapToScene(QPointF(empty->width() - 4, empty->height() / 2));
     QVERIFY2(barEnd.x() > lastEnd.x() + 20,
              "the path bar has no empty part right of the last crumb");
     QTest::mouseClick(ui.window(), Qt::LeftButton, Qt::NoModifier, barEnd.toPoint());

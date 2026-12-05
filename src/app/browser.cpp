@@ -8,7 +8,9 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QLocale>
 #include <QSettings>
+#include <QStorageInfo>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -27,7 +29,10 @@ const char *const hiddenKey = "browse/showHidden";
 const char *const detailsKey = "browse/details";
 const char *const sidebarShownKey = "browse/sidebar";
 const char *const sortKey = "browse/sort";
+const char *const sortReversedKey = "browse/sortReversed";
 const char *const paneWidthsKey = "panes/mode";
+// "shown" keeps the menu bar at every width; anything else hides it.
+const char *const menuBarKey = "appearance/menuBar";
 // The view a new window starts in; empty: the one last used (viewKey).
 const char *const defaultViewKey = "View/default";
 
@@ -112,6 +117,7 @@ Browser::Browser(const QString &settingsFile, QObject *parent)
     const int sort = m_settings->value(sortKey, int(FolderModel::SortByName)).toInt();
     if (sort >= int(FolderModel::SortByName) && sort <= int(FolderModel::SortByKind))
         m_model->setSortKey(FolderModel::Sort(sort));
+    m_model->setSortReversed(m_settings->value(sortReversedKey, false).toBool());
 
     const QString startView = m_settings->value(defaultViewKey).toString();
     m_view = viewFromName(startView.isEmpty() ? m_settings->value(viewKey).toString() : startView);
@@ -189,6 +195,19 @@ Browser::Browser(const QString &settingsFile, QObject *parent)
         followFocus();
     });
 
+    // The status line follows the rows, the selection, the place and the files changed.
+    for (const auto signal :
+         { &FolderModel::selectionChanged, &FolderModel::countChanged, &FolderModel::loaded })
+        connect(model, signal, this, &Browser::statusChanged);
+    connect(this, &Browser::folderChanged, this, &Browser::statusChanged);
+    connect(this, &Browser::placeChanged, this, &Browser::statusChanged);
+    connect(&m_ops->queue(), &Faira::JobQueue::jobFinished, this, &Browser::statusChanged);
+    for (QAbstractItemModel *list : { static_cast<QAbstractItemModel *>(m_trash.get()),
+                                      static_cast<QAbstractItemModel *>(m_recent.get()) })
+        connect(list, &QAbstractItemModel::modelReset, this, &Browser::statusChanged);
+    connect(model, &FolderModel::sortKeyChanged, this, &Browser::sortChanged);
+    m_menuBarShown = m_settings->value(menuBarKey).toString() == QLatin1String("shown");
+
     addActions();
     addPreferences();
     addIndexPage();
@@ -254,6 +273,93 @@ void Browser::setCursor(int row)
     m_cursorWaiting = false;
     m_aimPath.clear();
     placeCursor(row);
+}
+
+QString Browser::itemsText() const
+{
+    const int n = m_place == QLatin1String("trash") ? m_trash->count()
+            : m_place == QLatin1String("recent")    ? m_recent->count()
+                                                    : m_model->count();
+    return n == 1 ? tr("1 item") : tr("%1 items").arg(QLocale().toString(n));
+}
+
+QString Browser::selectionText() const
+{
+    const int selected = m_place.isEmpty() ? m_model->selectedCount() : 0;
+    if (selected == 0)
+        return { };
+    return tr("%1 of %2 selected")
+            .arg(QLocale().toString(selected), QLocale().toString(m_model->count()));
+}
+
+QString Browser::selectionDetail() const
+{
+    if (selectionText().isEmpty())
+        return { };
+    const QLocale locale;
+    const QString size = locale.formattedDataSize(m_model->selectedBytes(), 1,
+                                                  QLocale::DataSizeTraditionalFormat);
+    const QStorageInfo storage(folder());
+    if (!storage.isValid())
+        return size;
+    return tr("%1, %2 free")
+            .arg(size,
+                 locale.formattedDataSize(storage.bytesAvailable(), 0,
+                                          QLocale::DataSizeTraditionalFormat));
+}
+
+QString Browser::statusText() const
+{
+    const QString selection = selectionText();
+    if (selection.isEmpty())
+        return { };
+    const QString detail = selectionDetail();
+    return detail.isEmpty() ? selection : selection + QStringLiteral(", ") + detail;
+}
+
+QString Browser::sortColumn() const
+{
+    switch (m_model->sortKey()) {
+    case FolderModel::SortBySize:
+        return QStringLiteral("size");
+    case FolderModel::SortByModified:
+        return QStringLiteral("modified");
+    case FolderModel::SortByKind:
+        return QStringLiteral("kind");
+    case FolderModel::SortByName:
+        break;
+    }
+    return QStringLiteral("name");
+}
+
+bool Browser::sortDescending() const
+{
+    // Size and dates sort from the largest and newest of themselves; reversed, they ascend.
+    const FolderModel::Sort key = m_model->sortKey();
+    const bool down = key == FolderModel::SortBySize || key == FolderModel::SortByModified;
+    return down != m_model->sortReversed();
+}
+
+void Browser::sortByColumn(const QString &column)
+{
+    if (column == QLatin1String("size"))
+        sortByHeader(FolderModel::SortBySize);
+    else if (column == QLatin1String("modified"))
+        sortByHeader(FolderModel::SortByModified);
+    else if (column == QLatin1String("kind"))
+        sortByHeader(FolderModel::SortByKind);
+    else
+        sortByHeader(FolderModel::SortByName);
+}
+
+void Browser::setMenuBarShown(bool shown)
+{
+    if (shown == m_menuBarShown)
+        return;
+    m_menuBarShown = shown;
+    m_settings->setValue(menuBarKey, shown ? QStringLiteral("shown") : QStringLiteral("hidden"));
+    m_settings->sync();
+    emit menuBarShownChanged();
 }
 
 bool Browser::canGoUp() const
@@ -963,6 +1069,7 @@ void Browser::appendColumn(const QString &path)
 {
     auto *column = new FolderColumn(path, m_model->showHidden(), this);
     column->model()->setSortKey(m_model->sortKey());
+    column->model()->setSortReversed(m_model->sortReversed());
     column->model()->setFoldersFirst(m_model->foldersFirst());
     connect(column->model(), &FolderModel::loaded, this, &Browser::measureColumns);
     connect(column, &FolderColumn::cursorChanged, this, &Browser::followFocus);
@@ -1319,13 +1426,17 @@ void Browser::setPaneWidths(const QString &mode)
     emit paneWidthsChanged();
 }
 
-void Browser::setSortKey(FolderModel::Sort key)
+void Browser::setSortKey(FolderModel::Sort key, bool reversed)
 {
     m_settings->setValue(sortKey, int(key));
+    m_settings->setValue(sortReversedKey, reversed);
     m_settings->sync();
     m_model->setSortKey(key);
-    for (qsizetype i = 1; i < m_columns.size(); ++i)
+    m_model->setSortReversed(reversed);
+    for (qsizetype i = 1; i < m_columns.size(); ++i) {
         m_columns.at(i)->model()->setSortKey(key);
+        m_columns.at(i)->model()->setSortReversed(reversed);
+    }
 }
 
 void Browser::setShortcutsShown(bool shown)

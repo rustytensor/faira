@@ -4,6 +4,52 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.21.0] - 2026-12-04
+
+### Added
+
+- A view button in the header shows the current view and opens a small menu: the three views on
+  top (the one shown lit), then Sort by, Tree lines, Details and Show hidden files. A search
+  button opens the find bar as Ctrl+F does. Each header button names itself and its key under
+  the pointer after half a second ("Back, Alt+Left", "Search, Ctrl+F"), and so do the views in
+  the menu ("Grid, Ctrl+1").
+- The list has a column header: Name, Size and Modified. A click sorts by that column from the
+  smallest, oldest or first name, a second click the other way, and a small chevron marks the
+  column sorted by. Each file's size shows right aligned under Size, from 700 px wide.
+- A status line along the bottom of the files while something is selected: how many of how many,
+  their size and the free space where the folder is ("3 of 8 selected, 1.2 MB, 212 GB free").
+  The rows keep clear of it.
+- A toast after moving to the trash, pasting, making a folder or restoring says what was done
+  ("Moved “todo.txt” to the trash", "Copied 3 items to Backup") with Undo, at the bottom of the
+  files for six seconds, longer while the pointer is on it.
+- A menu button, last in the header, opens the menus. The menu bar is hidden at every width:
+  Alt held down shows it, and Preferences > Show menu bar keeps it shown (`appearance/menuBar`,
+  `shown` or `hidden`).
+
+### Changed
+
+- One surface: the sidebar, the header and the files are all the background, set apart by a thin
+  line beside the sidebar and under the header. The list has no box or band around it; how many
+  items the folder holds is said in the header after its name ("8 items"), and in a git
+  repository the branch and the latest commit sit on a plain line above the rows.
+- The header is 44 px with 30 px buttons. The path is drawn at the names' size.
+- The stripe of a selection is drawn on the cursor's row only, so a long selection shows one; the
+  sidebar's place shown is a wash of the accent with no stripe. The sidebar's headings are small
+  capitals in the secondary colour. The list's icons are 16 px.
+- Dialogs name what they do and dim the files only: the question to delete for good has Cancel
+  and Delete, the Delete in the danger colour with a label that reads on it; the keys are said
+  under the pointer on each button. Cards are 480 px wide with a soft shadow, the title at 17 px.
+  Under very dark backgrounds the files are dimmed further, so the dimming shows.
+- The question about a taken name shows both files side by side, each with its picture or icon,
+  name, size and date; "Do this for the remaining N" shows only while more are to come, and Cancel
+  stops the operation without changing anything more.
+- `faira --ui-session` reports the font family each text is drawn in.
+
+### Fixed
+
+- Typing a name that starts with T finds it: the tree is turned on and off with Alt+T (and View >
+  Tree), where a plain T used to take the first letter.
+
 ## [0.16.2] - 2026-12-04
 
 ### Fixed

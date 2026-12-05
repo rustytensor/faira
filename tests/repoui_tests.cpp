@@ -302,33 +302,20 @@ void RepoUiTests::repoTableShowsTheFolder()
     QTRY_COMPARE(UiHarness::shownNames(list),
                  (QStringList{ u"D"_s, u"E"_s, u"a.txt"_s, u"b.md"_s }));
 
-    // One outlined, rounded box, in the theme's border and radius.
+    // The rows lie on the page itself, with no box or band around them outside a repository;
+    // the header says how many items the folder holds.
     QObject *theme = themeOf(ui);
     QVERIFY(theme);
-    QQuickItem *table = ui.view(u"repoTable"_s);
-    QVERIFY(table);
-    QObject *border = table->property("border").value<QObject *>();
-    QVERIFY(border);
-    QVERIFY(border->property("width").toReal() >= 1);
-    QCOMPARE(border->property("color").value<QColor>(),
-             theme->property("tableBorder").value<QColor>());
-    QCOMPARE(table->property("radius").toReal(), theme->property("radius").toReal());
-    QCOMPARE(table->property("color").value<QColor>().alpha(), 0);
-
-    // Its top band sums up the folder; the rows follow inside the box.
-    QQuickItem *band = ui.view(u"tableHeader"_s);
-    QVERIFY(band);
-    QQuickItem *summary = child(band, u"tableSummary"_s);
-    QVERIFY(summary);
-    QCOMPARE(summary->property("text").toString(), u"2 folders, 2 files"_s);
+    QVERIFY(!ui.view(u"repoTable"_s));
+    QVERIFY(!ui.view(u"tableHeader"_s));
+    QVERIFY(!ui.view(u"tableSummary"_s));
+    QCOMPARE(textOf(ui.view(u"itemCount"_s)), u"4 items"_s);
     const qreal rowHeight = theme->property("rowHeight").toReal();
-    QCOMPARE(table->height(), band->height() + 4 * rowHeight);
-    const QPointF tableTop = table->mapToScene(QPointF(0, 0));
-    QCOMPARE(band->mapToScene(QPointF(0, 0)), tableTop);
+    QQuickItem *firstRow = UiHarness::delegateAt(list, 0);
     QQuickItem *lastRow = UiHarness::delegateAt(list, 3);
-    QVERIFY(lastRow);
-    QCOMPARE(lastRow->mapToScene(QPointF(0, lastRow->height())).y(),
-             tableTop.y() + table->height());
+    QVERIFY(firstRow && lastRow);
+    QCOMPARE(lastRow->mapToScene(QPointF(0, 0)).y() - firstRow->mapToScene(QPointF(0, 0)).y(),
+             3 * rowHeight);
 
     // Each row: its icon, its name, and on the right how long ago it changed.
     const QDateTime clock = QDateTime::currentDateTime();
@@ -378,16 +365,16 @@ void RepoUiTests::readmeRenderedBelow()
     QTRY_COMPARE(UiHarness::shownNames(list),
                  (QStringList{ u"a.txt"_s, u"README.md"_s, u"readme.md"_s }));
 
-    // The panel, below the table, named after its file.
+    // The panel, below the rows, named after its file.
     QTRY_VERIFY(ui.view(u"readme"_s));
     QQuickItem *panel = ui.view(u"readme"_s);
     QQuickItem *title = child(panel, u"readmeTitle"_s);
     QVERIFY(title);
     QTRY_COMPARE(title->property("text").toString(), u"README.md"_s);
-    QQuickItem *table = ui.view(u"repoTable"_s);
-    QVERIFY(table);
+    QQuickItem *lastRow = UiHarness::delegateAt(list, 2);
+    QVERIFY(lastRow);
     QVERIFY(panel->mapToScene(QPointF(0, 0)).y()
-            >= table->mapToScene(QPointF(0, table->height())).y());
+            >= lastRow->mapToScene(QPointF(0, lastRow->height())).y());
     QObject *border = panel->property("border").value<QObject *>();
     QVERIFY(border && border->property("width").toReal() >= 1);
 
@@ -680,7 +667,7 @@ void RepoUiTests::gitFolderShowsLastCommits()
     const QStringList header = shownTexts(band);
     QVERIFY2(header.contains(u"main"_s) && header.contains(u"Fix b"_s),
              qPrintable(header.join(u" | "_s)));
-    QCOMPARE(textOf(child(band, u"tableSummary"_s)), u"2 files"_s);
+    QCOMPARE(textOf(ui.view(u"itemCount"_s)), u"2 items"_s);
 
     // A name a shell would take apart, committed while the window is open: its row shows it.
     const QString odd = u"it's $HOME; x.txt"_s;
@@ -724,7 +711,7 @@ void RepoUiTests::gitFolderShowsLastCommits()
     QVERIFY(textOf(child(p, u"commit"_s)).isEmpty());
     QVERIFY(!ui.view(u"tableBranch"_s));
     QVERIFY(!ui.view(u"tableCommit"_s));
-    QCOMPARE(textOf(ui.view(u"tableSummary"_s)), u"1 file"_s);
+    QCOMPARE(textOf(ui.view(u"itemCount"_s)), u"1 item"_s);
     QVERIFY2(ui.qmlWarnings().isEmpty(), qPrintable(ui.qmlWarnings().join(u'\n')));
 }
 

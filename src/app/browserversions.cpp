@@ -68,7 +68,7 @@ void Browser::restoreVersion(int row, bool asCopy)
     if (asCopy)
         restore();
     else
-        ask(tr("Restore this version?"), restore);
+        ask(tr("Restore this version?"), tr("Restore"), false, restore);
 }
 
 QList<Actions::Entry> Browser::versionMenu() const

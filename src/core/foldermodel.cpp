@@ -288,6 +288,7 @@ void FolderModel::setPath(const QString &path)
 EntryOrder FolderModel::order() const
 {
     EntryOrder order(m_sortKey);
+    order.setReversed(m_sortReversed);
     order.setFoldersFirst(m_foldersFirst);
     return order;
 }
@@ -307,6 +308,16 @@ void FolderModel::setSortKey(Sort key)
     if (wanted == m_sortKey)
         return;
     m_sortKey = wanted;
+    relayout();
+    refreshLines();
+    emit sortKeyChanged();
+}
+
+void FolderModel::setSortReversed(bool on)
+{
+    if (on == m_sortReversed)
+        return;
+    m_sortReversed = on;
     relayout();
     refreshLines();
     emit sortKeyChanged();
@@ -484,6 +495,16 @@ QStringList FolderModel::selectedPaths() const
             paths.append(node->entry.path);
     }
     return paths;
+}
+
+qint64 FolderModel::selectedBytes() const
+{
+    qint64 bytes = 0;
+    for (const Node *node : m_rows) {
+        if (!node->entry.isDir && m_selected.contains(node->entry.path))
+            bytes += node->entry.size;
+    }
+    return bytes;
 }
 
 bool FolderModel::isSelected(int row) const
@@ -747,7 +768,7 @@ void FolderModel::applyListing(quint64 generation, quint64 request, const QStrin
 
     Node *folder = folderNode(folderPath);
     if (folder) {
-        if (key != m_sortKey || !m_foldersFirst)
+        if (key != m_sortKey || !m_foldersFirst || m_sortReversed)
             order().sort(result.entries);
         if (folder == &m_root)
             setError(result.error);

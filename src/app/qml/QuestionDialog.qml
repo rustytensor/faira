@@ -5,16 +5,20 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 
-// A yes-or-no question before something is done (moving to the trash, when the Preferences
-// ask for it). Return says yes, Escape no; the browser decides what follows.
-Rectangle {
+// A yes-or-no question before something is done (moving to the trash when the Preferences ask
+// for it, deleting for good, emptying the trash, restoring a version). Its buttons are Cancel and
+// the verb of what yes does, their keys under the pointer; Return says yes, Escape no; the
+// browser decides what follows. Only the files (`area`) are dimmed behind it: the sidebar and the
+// header stay as they are.
+Item {
     id: dialog
     objectName: "question"
 
     required property Browser browser
+    // The part of the window dimmed behind the card, in this item's coordinates.
+    required property Item area
 
     visible: browser.question.length > 0
-    color: Theme.scrim
 
     Accessible.role: Accessible.Dialog
     Accessible.name: browser.question
@@ -28,21 +32,28 @@ Rectangle {
     }
 
     Rectangle {
-        anchors.centerIn: parent
-        width: Math.min(Theme.dialogWidth, dialog.width - Theme.spacing * 4)
-        height: content.implicitHeight + Theme.spacing * 4
-        radius: Theme.radius
-        color: Theme.card
-        border.color: Theme.cardBorder
-        border.width: 1
+        objectName: "scrim"
+        x: dialog.area.x
+        y: dialog.area.y
+        width: dialog.area.width
+        height: dialog.area.height
+        color: Theme.scrim
+    }
+
+    DialogCard {
+        objectName: "questionCard"
+        x: Math.round(dialog.area.x + (dialog.area.width - width) / 2)
+        y: Math.round(dialog.area.y + (dialog.area.height - height) / 2)
+        width: Math.min(Theme.dialogWidth, dialog.area.width - Theme.spacing * 2)
+        height: content.implicitHeight + Theme.spaceHuge * 2
 
         Column {
             id: content
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.spacing * 2 }
-            spacing: Theme.spacing * 1.5
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.spaceHuge }
+            spacing: Theme.spaceHuge
 
             Text {
-                objectName: "questionText"
+                objectName: "dialogTitle"
                 width: parent.width
                 text: dialog.browser.question
                 wrapMode: Text.Wrap
@@ -51,38 +62,48 @@ Rectangle {
                 font.weight: Font.DemiBold
             }
 
+            // The buttons name what they do; the one that cannot be undone is in the danger
+            // colour, any other confirm in the accent.
             Row {
                 anchors.right: parent.right
-                spacing: 8
+                spacing: Theme.spaceMedium
 
                 Repeater {
                     model: [
-                        { name: "noButton", label: qsTr("Cancel  (Esc)"), spoken: qsTr("Cancel"), yes: false },
-                        { name: "yesButton", label: qsTr("Yes  (Return)"), spoken: qsTr("Yes"), yes: true }
+                        { name: "questionCancel", label: qsTr("Cancel"), yes: false,
+                          tip: qsTr("Cancel, Esc") },
+                        { name: "questionConfirm", label: dialog.browser.questionVerb, yes: true,
+                          tip: qsTr("%1, Return").arg(dialog.browser.questionVerb) }
                     ]
 
                     delegate: Rectangle {
                         id: button
 
                         required property var modelData
+                        readonly property bool confirm: modelData.yes
+                        readonly property bool danger: confirm && dialog.browser.questionDanger
+                        readonly property string text: modelData.label
 
                         objectName: modelData.name
                         Accessible.role: Accessible.Button
-                        Accessible.name: modelData.spoken
+                        Accessible.name: modelData.label
+                        Accessible.description: modelData.tip
                         Accessible.onPressAction: dialog.browser.answer(modelData.yes)
                         width: label.implicitWidth + Theme.spacing * 3
                         height: Theme.buttonHeight
                         radius: Theme.radius
-                        color: modelData.yes ? Theme.accentSoft : (mouse.containsMouse ? Theme.buttonHover : Theme.button)
+                        color: danger ? Theme.danger
+                                      : confirm ? Theme.accent
+                                                : (mouse.containsMouse ? Theme.buttonHover : Theme.button)
                         Behavior on color { ColorAnimation { duration: Theme.quick } }
-                        border.color: modelData.yes ? Theme.accent : Theme.none
+                        border.color: confirm ? Theme.none : Theme.cardBorder
                         border.width: 1
 
                         Text {
                             id: label
                             anchors.centerIn: parent
                             text: button.modelData.label
-                            color: Theme.text
+                            color: button.danger ? Theme.dangerLabel : button.confirm ? Theme.accentLabel : Theme.text
                             font.pixelSize: Theme.fontNormal
                         }
 
@@ -92,6 +113,9 @@ Rectangle {
                             hoverEnabled: true
                             onClicked: dialog.browser.answer(button.modelData.yes)
                         }
+
+                        HoverHandler { id: buttonHover }
+                        HoverTip { target: button; shown: buttonHover.hovered; text: button.modelData.tip }
                     }
                 }
             }

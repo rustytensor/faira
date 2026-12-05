@@ -47,6 +47,8 @@ class FAIRACORE_EXPORT FolderModel : public QAbstractListModel
     Q_PROPERTY(QString path READ path WRITE setPath NOTIFY pathChanged)
     Q_PROPERTY(bool readOnly READ isReadOnly NOTIFY pathChanged)
     Q_PROPERTY(Sort sortKey READ sortKey WRITE setSortKey NOTIFY sortKeyChanged)
+    // The sort key's order turned round: names Z to A, smallest or oldest first.
+    Q_PROPERTY(bool sortReversed READ sortReversed WRITE setSortReversed NOTIFY sortKeyChanged)
     Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY showHiddenChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(bool loading READ isLoading NOTIFY loadingChanged)
@@ -122,6 +124,8 @@ public:
 
     Sort sortKey() const { return Sort(int(m_sortKey)); }
     void setSortKey(Sort key);
+    bool sortReversed() const { return m_sortReversed; }
+    void setSortReversed(bool on);
 
     bool showHidden() const { return m_showHidden; }
     void setShowHidden(bool show);
@@ -183,6 +187,8 @@ public:
     // Selection, kept by path.
     QStringList selectedPaths() const;
     int selectedCount() const { return int(m_selected.size()); }
+    // The bytes of the selected files shown (folders count as nothing).
+    qint64 selectedBytes() const;
     Q_INVOKABLE bool isSelected(int row) const;
     Q_INVOKABLE void selectOnly(int row);
     Q_INVOKABLE void setSelected(int row, bool selected);
@@ -266,6 +272,7 @@ private:
     QSet<QString> m_dirty; // folders changed on disk, waiting for the debounce
 
     SortKey m_sortKey = SortKey::Name;
+    bool m_sortReversed = false;
     bool m_foldersFirst = true;
     EntryOrder order() const;
     bool m_showHidden = false;

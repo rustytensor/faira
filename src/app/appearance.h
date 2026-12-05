@@ -72,6 +72,13 @@ class Appearance : public QObject
     // Text on a selected row: the foreground, moved toward white in a dark theme (black in a
     // light one) by the least step of 0.05 that reads at SelectedTextContrast on selectedRow.
     Q_PROPERTY(QString selectedText READ selectedText NOTIFY changed)
+    // Text on a card (a tooltip), moved the same way to read at SelectedTextContrast on
+    // lighter_background.
+    Q_PROPERTY(QString cardText READ cardText NOTIFY changed)
+    // The label of a button filled with the danger colour (red): the text on the accent
+    // (darker_background, or lighter_background in a light theme) where it reads at 4.5 : 1 on
+    // red, else black or white, whichever reads better.
+    Q_PROPERTY(QString dangerLabel READ dangerLabel NOTIFY changed)
 
 public:
     // Omarchy's default text size, the one Faira's sizes are drawn for.
@@ -117,6 +124,8 @@ public:
     QString selectedRow() const;
     QString selectedStripe() const;
     QString selectedText() const;
+    QString cardText() const;
+    QString dangerLabel() const;
 
     // Whether the first answers that come later (Hyprland's rounding, the desktop's colour
     // preference) are in, so what is reported is what will be shown.
@@ -140,6 +149,9 @@ private:
     void portalAnswered(Palette::Mode mode);
     void watchAgain();
     void applyIconTheme();
+    // The foreground moved toward white (black in a light theme) by the least step of 0.05 that
+    // reads at SelectedTextContrast on `surface`.
+    QString strongText(const QString &surface) const;
 
     // Fixed at start: where the files are.
     QString m_configHome;

@@ -14,8 +14,17 @@ thumbnails is off (`[appearance]`, `thumbnails=false` in `faira.conf`); Preferen
 size makes the grid's pictures 64, 96 or 128 px (`thumbnailSize=small`, `medium` or `large`).
 Shift with the arrow keys selects a range, and dates read the same everywhere: "12 min ago",
 "14:02", "Yesterday", "Wed", "27 Nov", "31 Dec 2025", with the exact date under the pointer and
-in the details. It is written in C++20
-and Qt 6, with a QML interface on top of libraries that hold all the behaviour.
+in the details.
+
+The window keeps its chrome quiet: one 44 px bar with back, forward and up, the path and how many
+items the folder holds, and three buttons on the right: search, the view (its menu holds the
+three views, Sort by, Tree lines, Details and Show hidden files) and the menus. The menu bar is
+hidden; the menu button, or Alt held down, gives its menus, and Preferences > Show menu bar keeps
+it shown (`[appearance]`, `menuBar=shown`). The list has columns to sort by (Name, Size, Modified;
+a second click sorts the other way), a line along the bottom while something is selected ("3 of 8
+selected, 1.2 MB, 212 GB free"), and after moving to the trash, pasting, making a folder or
+restoring, a short note with Undo. It is written in C++20 and Qt 6, with a QML interface on top of
+libraries that hold all the behaviour.
 
 ## Building
 
@@ -54,13 +63,14 @@ window at 1200x800 and saves what it shows as a PNG image.
 a file of JSON lines, one step each, or by the standard input with `-`: `open`, `size`, `key`,
 `type`, `move`, `click`, `rclick`, `dclick`, `hover`, `clickname`, `rclickname`, `wait`, `now`
 (the clock dates are written against) and `progress` act on the window; `items`, `pixels`,
-`roles`, `texts` and `shot` print what it shows as one JSON line each (items by name with their
-place and properties, colours drawn, the theme's colours, every text with its contrast) or save a
+``roles`, `texts` and `shot` print what it shows as one JSON line each (items by name with their
+place and properties, colours drawn, the theme's colours, every text with its contrast, size,
+weight and font family) or save a
 picture. `faira --print-dates <now> <time>...` prints how the window writes each time.
 
 ## Tree lines
 
-With the tree on (`T`), the list view opens folders in place and can draw tree lines that join
+With the tree on (`Alt+T`), the list view opens folders in place and can draw tree lines that join
 each open folder to what is in it. There are four styles, and no lines by default:
 
 - **No lines**.
@@ -70,7 +80,7 @@ each open folder to what is in it. There are four styles, and no lines by defaul
 - **Trace**: faint lines, with the way from the top folder down to the cursor drawn in the
   accent colour.
 
-The style is chosen with the button beside Details in the top bar, in View > Tree Lines, or in
+The style is chosen with Tree lines in the view button's menu, in View > Tree Lines, or in
 Preferences, and with the keys in the list view:
 
 | Key | Does |
@@ -104,7 +114,7 @@ Keys Faira does not use are ignored without a warning.
 Secondary text is not taken from the theme as it is: it is the background moved toward the text
 by the least share, from 60 %, that reads at 4.5 : 1 on every surface of the window, so it can be
 read in every theme. A selected row is the background with 22 % of the accent (20 % in a light
-theme).
+theme). The sidebar, the header and the files are all the background, set apart by thin lines.
 
 Everything follows changes as they happen, without a restart: an edit, an Omarchy theme switch, a
 theme of your own made or removed, and Omarchy installed later.

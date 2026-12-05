@@ -261,9 +261,9 @@ QString Appearance::selectedStripe() const
     return text.name();
 }
 
-QString Appearance::selectedText() const
+QString Appearance::strongText(const QString &surface) const
 {
-    const Rgb fill = Rgb::of(selectedRow());
+    const Rgb fill = Rgb::of(surface);
     const Rgb text = Rgb::of(colour(QStringLiteral("foreground")));
     const Rgb end = m_mode == Palette::Mode::Light ? Rgb{ 0, 0, 0 } : Rgb{ 255, 255, 255 };
     for (int step = 0; step <= 20; ++step) {
@@ -272,6 +272,29 @@ QString Appearance::selectedText() const
             return shown.name();
     }
     return end.name();
+}
+
+QString Appearance::selectedText() const
+{
+    return strongText(selectedRow());
+}
+
+QString Appearance::cardText() const
+{
+    return strongText(colour(QStringLiteral("lighter_background")));
+}
+
+QString Appearance::dangerLabel() const
+{
+    const Rgb danger = Rgb::of(colour(QStringLiteral("red")));
+    const Rgb onAccent =
+            Rgb::of(colour(m_mode == Palette::Mode::Light ? QStringLiteral("lighter_background")
+                                                          : QStringLiteral("darker_background")));
+    if (contrast(onAccent, danger) >= MutedContrast)
+        return onAccent.name();
+    const Rgb black{ 0, 0, 0 };
+    const Rgb white{ 255, 255, 255 };
+    return (contrast(black, danger) >= contrast(white, danger) ? black : white).name();
 }
 
 int Appearance::fontNormal() const

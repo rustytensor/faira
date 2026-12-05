@@ -3,13 +3,15 @@
 
 import QtQuick
 
-// The main window: the menu bar and a header across the top, the tabs under it when there are
-// two or more, the sidebar on the left, the folder in the middle, the details pane on the right
-// when it is shown, and along the bottom the messages and the progress of file operations. The
-// preview, the Preferences, the shortcuts and the dialogs, when open, lie over all of it, the
-// menu bar and the header included; an open menu lies over them. Every key goes to the browser,
-// which decides what it does; only a name being edited takes the typing. Everything shows the
-// active tab's browser, and follows it when another tab becomes active.
+// The main window: a header across the top (the menu bar above it only when Preferences ask for
+// it, or while Alt is held), the tabs under it when there are two or more, the sidebar on the
+// left, the folder in the middle, the details pane on the right when it is shown, and along the
+// bottom the messages and the progress of file operations. Over the bottom of the folder, the
+// status line while something is selected and a toast after an action. The preview, the
+// Preferences and the shortcuts, when open, lie over all of it; the dialogs dim the folder only;
+// an open menu lies over them. Every key goes to the browser, which decides what it does; only a
+// name being edited takes the typing. Everything shows the active tab's browser, and follows it
+// when another tab becomes active.
 Window {
     id: root
 
@@ -30,15 +32,33 @@ Window {
         anchors.fill: parent
         focus: true
 
+        // Alt held alone shows the menu bar while it is held.
+        property bool altHeld: false
+
         Keys.onPressed: event => {
+            if (event.key === Qt.Key_Alt) {
+                altHeld = true
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_Escape && viewMenu.open) {
+                viewMenu.close()
+                event.accepted = true
+                return
+            }
             event.accepted = root.browser.handleKey(event.key, event.modifiers, event.text)
+        }
+        Keys.onReleased: event => {
+            if (event.key === Qt.Key_Alt)
+                altHeld = false
         }
 
         AppMenuBar {
             id: menuBar
             actions: root.browser.actions
             z: 2
-            height: implicitHeight
+            visible: root.browser.menuBarShown || keys.altHeld
+            height: visible ? implicitHeight : 0
             anchors { top: parent.top; left: parent.left; right: parent.right }
         }
 
@@ -48,6 +68,7 @@ Window {
             // Over the panes below it, for the suggestions and errors under the location field.
             z: 1
             anchors { top: menuBar.bottom; left: parent.left; right: parent.right }
+            onViewMenuAsked: (right, y) => viewMenu.show(right, y)
         }
 
         TabStrip {
@@ -77,6 +98,7 @@ Window {
         // cursor, page size and columns.
         Item {
             id: content
+            objectName: "contentArea"
             anchors { top: tabStrip.bottom; bottom: bottomBars.top; left: sidebar.right; right: details.left }
 
             Repeater {
@@ -86,6 +108,20 @@ Window {
                     browser: modelData
                     anchors.fill: parent
                 }
+            }
+
+            // The bottom of the folder shows one thing at a time: a toast after an action, else
+            // the selection.
+            StatusLine {
+                browser: root.browser
+                visible: text.length > 0 && !toast.visible
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            }
+
+            Toast {
+                id: toast
+                browser: root.browser
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
             }
         }
 
@@ -162,6 +198,8 @@ Window {
             anchors.fill: parent
             z: 4
             ops: root.browser.ops
+            browser: root.browser
+            area: content
         }
 
         ShortcutsOverlay {
@@ -181,6 +219,7 @@ Window {
             anchors.fill: parent
             z: 4
             browser: root.browser
+            area: content
         }
 
         ChooserDialog {
@@ -205,6 +244,13 @@ Window {
             onPressed: root.browser.actions.closeMenu()
             // Not a control: Escape closes the menu too.
             Accessible.ignored: true
+        }
+
+        ViewMenu {
+            id: viewMenu
+            anchors.fill: parent
+            z: 5
+            browser: root.browser
         }
 
         MenuPopups {
@@ -241,7 +287,10 @@ Window {
     onBrowserChanged: {
         tellRowFont()
         giveKeysBack()
+        viewMenu.close()
     }
+    // Alt let go of while the window was elsewhere still lets the menu bar go.
+    onActiveChanged: if (!active) keys.altHeld = false
 
     // The keys go back to the browser: to the Preferences row they are on while the Preferences are
     // open, to the search field while it is shown, or else to the window.

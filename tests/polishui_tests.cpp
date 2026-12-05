@@ -3,18 +3,24 @@
 
 // The drawing and the type of the window: chosen items drawn, the panels over the window never
 // cut off, secondary text that reads in every theme, the grid's thumbnail sizes, the chrome's
-// drawn icons and the one way dates are written.
+// drawn icons and the one way dates are written; the calm chrome: six header controls, the view
+// menu, tooltips, the list's columns, the status line, dialogs that name the action, toasts, one
+// surface, one stripe and the hidden menu bar.
 
 #include "browser.h"
 #include "dates.h"
+#include "fileops.h"
 #include "foldermodel.h"
 #include "preferences.h"
 #include "uiharness.h"
 
+#include <QClipboard>
 #include <QColor>
+#include <QGuiApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFont>
 #include <QImage>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -125,6 +131,22 @@ QColor pixelAt(const UiHarness &ui, const QPointF &at)
     return QColor(ui.window()->grabWindow().pixel(at.toPoint()));
 }
 
+QPoint centreOf(const QQuickItem *item)
+{
+    return sceneRect(item).center().toPoint();
+}
+
+void clickOn(const UiHarness &ui, const QQuickItem *item)
+{
+    QTest::mouseClick(ui.window(), Qt::LeftButton, Qt::NoModifier, centreOf(item));
+}
+
+// True when `inner` lies inside `outer` on screen, within a pixel.
+bool inside(const QQuickItem *inner, const QQuickItem *outer)
+{
+    return sceneRect(outer).adjusted(-1, -1, 1, 1).contains(sceneRect(inner));
+}
+
 // A folder of eight: two folders and six files.
 void makeEight(const UiHarness &ui)
 {
@@ -194,6 +216,17 @@ private slots:
     void largeThumbnailsFromPreferences();
     void chromeIconsDrawn();
     void oneDateFormat();
+    void deleteQuestionNamesAction();
+    void clashShowsBothFiles();
+    void toastUndoes();
+    void headerButtons();
+    void viewMenuHoldsViews();
+    void toolTipsShow();
+    void columnHeaderSorts();
+    void statusLineCounts();
+    void oneSurface();
+    void stripeOnCursorOnly();
+    void menuBarHidden();
 };
 
 void PolishUiTests::selectionIsDrawn()
@@ -209,7 +242,8 @@ void PolishUiTests::selectionIsDrawn()
     ui.press(Qt::Key_Down, Qt::ShiftModifier);
     QTRY_COMPARE(selectedRows(list), (QList<int>{ 0, 1, 2 }));
 
-    // Each chosen row: the fill, in the selection colour, and the stripe on its left.
+    // Each chosen row: the fill, in the selection colour; the cursor's row has the stripe on
+    // its left.
     const QColor fill = roleOf(ui, "selectedRow");
     const QColor background = roleOf(ui, "background");
     const QColor accent = roleOf(ui, "accent");
@@ -221,18 +255,19 @@ void PolishUiTests::selectionIsDrawn()
     const QList<QQuickItem *> rows = rowsOf(list);
     for (int i = 0; i < 3; ++i) {
         QQuickItem *rowFill = firstShown(rows.at(i), u"rowFill"_s);
-        QQuickItem *stripe = firstShown(rows.at(i), u"rowStripe"_s);
-        QVERIFY2(rowFill && stripe, qPrintable(QString::number(i)));
+        QVERIFY2(rowFill, qPrintable(QString::number(i)));
         const QRectF r = sceneRect(rowFill);
         QTRY_VERIFY(near(pixelAt(ui, QPointF(r.right() - 6, r.center().y())), fill));
-        QCOMPARE(stripe->width(), 2.0);
-        QVERIFY(contrast(pixelAt(ui, sceneRect(stripe).center()), fill) >= 3.0);
+        QCOMPARE(firstShown(rows.at(i), u"rowStripe"_s) != nullptr, i == 2);
     }
+    QQuickItem *stripe = firstShown(rows.at(2), u"rowStripe"_s);
+    QCOMPARE(stripe->width(), 2.0);
+    QVERIFY(contrast(pixelAt(ui, sceneRect(stripe).center()), fill) >= 3.0);
     QVERIFY(!firstShown(rows.at(3), u"rowFill"_s));
     // The cursor, on the last of them, has the ring; the others do not.
     QCOMPARE(shownNamed(list, u"cursorRing"_s).size(), 1);
     QVERIFY(firstShown(rows.at(2), u"cursorRing"_s));
-    QQuickItem *count = ui.view(u"selectionCount"_s);
+    QQuickItem *count = firstShown(ui.window()->contentItem(), u"selectionCount"_s);
     QVERIFY(count);
     QCOMPARE(count->property("text").toString(), u"3 of 8 selected"_s);
     // The names on the fill read at 7 : 1.
@@ -293,6 +328,7 @@ void PolishUiTests::overlaysAboveChrome()
 {
     UiHarness ui;
     makeEight(ui);
+    ui.showMenuBar();
     QVERIFY(ui.start({ ui.root() }));
     QQuickWindow *window = ui.window();
     window->resize(900, 600);
@@ -485,6 +521,7 @@ void PolishUiTests::chromeIconsDrawn()
 {
     UiHarness ui;
     makeEight(ui);
+    ui.showMenuBar();
     QVERIFY(ui.start({ ui.root() }));
     QQuickItem *header = ui.view(u"header"_s);
     QQuickItem *sidebar = ui.view(u"sidebar"_s);
@@ -583,6 +620,480 @@ void PolishUiTests::oneDateFormat()
     QTRY_VERIFY(ui.view(u"detailsModified"_s));
     QTRY_COMPARE(ui.view(u"detailsModified"_s)->property("text").toString(), u"2026-12-02 10:00"_s);
     QLocale::setDefault(QLocale::system());
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::deleteQuestionNamesAction()
+{
+    UiHarness ui;
+    QVERIFY(ui.makeFile(u"todo.txt"_s, 10));
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_COMPARE(UiHarness::shownNames(ui.view(u"list"_s)), QStringList{ u"todo.txt"_s });
+
+    // Deleting for good: Cancel and Delete, the one that cannot be undone in the danger colour,
+    // its label readable on it; no key in either label.
+    ui.press(Qt::Key_Delete, Qt::ShiftModifier);
+    QTRY_VERIFY(ui.view(u"questionCard"_s));
+    QQuickItem *cancel = ui.view(u"questionCancel"_s);
+    QQuickItem *confirm = ui.view(u"questionConfirm"_s);
+    QVERIFY(cancel && confirm);
+    QCOMPARE(cancel->property("text").toString(), u"Cancel"_s);
+    QCOMPARE(confirm->property("text").toString(), u"Delete"_s);
+    const QColor danger = roleOf(ui, "danger");
+    QCOMPARE(confirm->property("color").value<QColor>(), danger);
+    QVERIFY(contrast(roleOf(ui, "dangerLabel"), danger) >= 4.5);
+    QCOMPARE(ui.view(u"questionCard"_s)->width(), 480.0);
+    QCOMPARE(cancel->height(), 32.0);
+    QCOMPARE(confirm->height(), 32.0);
+    QVERIFY(ui.view(u"dialogTitle"_s));
+    QCOMPARE(ui.view(u"dialogTitle"_s)->property("font").value<QFont>().pixelSize(), 17);
+    // The card stands off the darkened files behind it; the sidebar is not darkened.
+    const QRectF card = sceneRect(ui.view(u"questionCard"_s));
+    const QColor onCard = pixelAt(ui, QPointF(card.left() + 4, card.center().y()));
+    const QColor behind = pixelAt(ui, QPointF(card.left() - 30, card.center().y()));
+    QVERIFY2(contrast(onCard, behind) >= 1.3, qPrintable(onCard.name() + behind.name()));
+    const QRectF side = sceneRect(ui.view(u"sidebar"_s));
+    QVERIFY(near(pixelAt(ui, QPointF(side.center().x(), side.bottom() - 20)),
+                 roleOf(ui, "background"), 2));
+    // The keys, under the pointer on each button.
+    QTest::mouseMove(ui.window(), centreOf(cancel));
+    QTRY_VERIFY(firstShown(ui.window()->contentItem(), u"toolTip"_s));
+    QVERIFY(firstShown(ui.window()->contentItem(), u"toolTip"_s)
+                    ->property("text")
+                    .toString()
+                    .contains(u"Esc"_s));
+
+    // Escape: nothing deleted.
+    ui.press(Qt::Key_Escape);
+    QTRY_VERIFY(!ui.view(u"questionCard"_s));
+    QVERIFY(QFileInfo::exists(ui.root() + u"/todo.txt"_s));
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::clashShowsBothFiles()
+{
+    QGuiApplication::clipboard()->clear();
+    UiHarness ui;
+    const QString a = ui.root() + u"/a"_s;
+    const QString b = ui.root() + u"/b"_s;
+    for (const QString &name : { u"a.txt"_s, u"b.txt"_s, u"c.txt"_s }) {
+        QVERIFY(writeFile(a + u'/' + name, "A"));
+        QVERIFY(writeFile(b + u'/' + name, "B"));
+    }
+    QVERIFY(ui.start({ a }));
+    QQuickItem *list = ui.view(u"list"_s);
+    QTRY_COMPARE(UiHarness::shownNames(list).size(), 3);
+    ui.press(Qt::Key_A, Qt::ControlModifier);
+    ui.press(Qt::Key_C, Qt::ControlModifier);
+    ui.browser().open(b);
+    QTRY_COMPARE(ui.browser().folder(), b);
+    ui.press(Qt::Key_V, Qt::ControlModifier);
+
+    // Both files, each with a 56 px preview, its name, size and date; two more to come.
+    QTRY_VERIFY(ui.view(u"clashDialog"_s));
+    QVERIFY(ui.view(u"clashOld"_s) && ui.view(u"clashNew"_s) && ui.view(u"clashCard"_s));
+    const QList<QQuickItem *> previews = shownNamed(ui.view(u"clashDialog"_s), u"clashPreview"_s);
+    QCOMPARE(previews.size(), 2);
+    for (QQuickItem *preview : previews)
+        QCOMPARE(preview->size(), QSizeF(56, 56));
+    QCOMPARE(shownNamed(ui.view(u"clashDialog"_s), u"clashModified"_s).size(), 2);
+    QCOMPARE(ui.view(u"forAll"_s)->property("text").toString(), u"Do this for the remaining 2"_s);
+    QCOMPARE(ui.browser().ops()->clashRemaining(), 2);
+
+    // Cancel stops the operation; nothing changed.
+    QQuickItem *cancel = ui.view(u"clashCancel"_s);
+    QVERIFY(cancel);
+    QTest::mouseClick(
+            ui.window(), Qt::LeftButton, { },
+            cancel->mapToScene(QPointF(cancel->width() / 2, cancel->height() / 2)).toPoint());
+    QTRY_VERIFY(!ui.view(u"clashDialog"_s));
+    QTest::qWait(300);
+    QVERIFY(!ui.view(u"clashDialog"_s));
+    for (const QString &name : { u"a.txt"_s, u"b.txt"_s, u"c.txt"_s }) {
+        QFile file(b + u'/' + name);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), QByteArray("B"));
+    }
+    QCOMPARE(QDir(b).entryList(QDir::Files).size(), 3);
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::toastUndoes()
+{
+    QGuiApplication::clipboard()->clear();
+    UiHarness ui;
+    QVERIFY(ui.makeFile(u"todo.txt"_s, 10));
+    QVERIFY(ui.makeFile(u"notes.md"_s, 10));
+    QVERIFY(ui.start({ ui.root() }));
+    QQuickItem *list = ui.view(u"list"_s);
+    QTRY_COMPARE(UiHarness::shownNames(list).size(), 2);
+    FileOps *ops = ui.browser().ops();
+
+    // To the trash: said, and Undo brings it back.
+    ui.press(Qt::Key_End);
+    QCOMPARE(UiHarness::currentName(list), u"todo.txt"_s);
+    const int before = ops->toastSerial();
+    ui.press(Qt::Key_Delete);
+    QTRY_COMPARE(ops->toastSerial(), before + 1);
+    QCOMPARE(ops->toastText(), u"Moved “todo.txt” to the trash"_s);
+    QVERIFY(!QFileInfo::exists(ui.root() + u"/todo.txt"_s));
+    ops->undo();
+    QTRY_VERIFY(QFileInfo::exists(ui.root() + u"/todo.txt"_s));
+
+    // Copied into a folder: how many, and where.
+    const QString backup = ui.scratch() + u"/Backup"_s;
+    QVERIFY(QDir().mkpath(backup));
+    QTRY_COMPARE(UiHarness::shownNames(list).size(), 2);
+    ui.press(Qt::Key_A, Qt::ControlModifier);
+    ui.press(Qt::Key_C, Qt::ControlModifier);
+    ui.browser().open(backup);
+    QTRY_COMPARE(ui.browser().folder(), backup);
+    ui.press(Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE(ops->toastText(), u"Copied 2 items to Backup"_s);
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::headerButtons()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QQuickWindow *window = ui.window();
+    window->resize(1200, 800);
+    QTRY_COMPARE(window->width(), 1200);
+    QQuickItem *header = ui.view(u"header"_s);
+    QVERIFY(header);
+    QCOMPARE(header->height(), 44.0);
+
+    // Back, forward and up on the left; search, view and the menus on the right; 30 px each,
+    // 4 px apart, 7 px from the header's top, the menus last.
+    const QStringList left{ u"backButton"_s, u"forwardButton"_s, u"upButton"_s };
+    const QStringList right{ u"searchButton"_s, u"viewButton"_s, u"menuButton"_s };
+    for (const QStringList &group : { left, right }) {
+        QQuickItem *before = nullptr;
+        for (const QString &name : group) {
+            QQuickItem *button = ui.view(name);
+            QVERIFY2(button, qPrintable(name));
+            QCOMPARE(button->size(), QSizeF(30, 30));
+            QVERIFY(inside(button, header));
+            QCOMPARE(sceneRect(button).top() - sceneRect(header).top(), 7.0);
+            if (before)
+                QCOMPARE(sceneRect(button).left() - sceneRect(before).right(), 4.0);
+            before = button;
+        }
+    }
+    QVERIFY(sceneRect(ui.view(u"menuButton"_s)).right()
+            > sceneRect(ui.view(u"viewButton"_s)).right());
+    // Nothing else: the view's other choices are in the view button's menu.
+    for (const QString &name :
+         { u"viewSwitch"_s, u"viewGrid"_s, u"sortButton"_s, u"linesButton"_s, u"detailsButton"_s })
+        QVERIFY2(!ui.view(name), qPrintable(name));
+
+    // Search opens the find bar, as Ctrl+F does.
+    clickOn(ui, ui.view(u"searchButton"_s));
+    QTRY_VERIFY(ui.view(u"searchField"_s));
+    ui.press(Qt::Key_Escape);
+    QTRY_VERIFY(!ui.view(u"searchField"_s));
+
+    // Narrow, all six stay.
+    window->resize(640, 600);
+    QTRY_COMPARE(window->width(), 640);
+    for (const QString &name : left + right)
+        QTRY_VERIFY2(ui.view(name), qPrintable(name));
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::viewMenuHoldsViews()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_COMPARE(rowsOf(ui.view(u"list"_s)).size(), 8);
+
+    // The view button's menu: the three views on top, the one shown lit; then the rest.
+    clickOn(ui, ui.view(u"viewButton"_s));
+    QTRY_VERIFY(ui.view(u"viewMenu"_s));
+    QQuickItem *menu = ui.view(u"viewMenu"_s);
+    QQuickItem *grid = ui.view(u"viewGrid"_s);
+    QQuickItem *list = ui.view(u"viewList"_s);
+    QQuickItem *columns = ui.view(u"viewColumns"_s);
+    QVERIFY(grid && list && columns);
+    QVERIFY(sceneRect(grid).left() < sceneRect(list).left()
+            && sceneRect(list).left() < sceneRect(columns).left());
+    for (QQuickItem *segment : { grid, list, columns }) {
+        QVERIFY(inside(segment, menu));
+        QCOMPARE(segment->height(), 28.0);
+    }
+    QCOMPARE(list->property("color").value<QColor>(), roleOf(ui, "accentSoft"));
+    for (const QString &name :
+         { u"sortButton"_s, u"linesButton"_s, u"detailsButton"_s, u"hiddenButton"_s }) {
+        QQuickItem *row = ui.view(name);
+        QVERIFY2(row && inside(row, menu), qPrintable(name));
+    }
+
+    // A segment switches the view; a switch turns its choice; Escape closes the menu.
+    clickOn(ui, grid);
+    QTRY_VERIFY(ui.view(u"grid"_s));
+    QCOMPARE(ui.browser().view(), Browser::Grid);
+    clickOn(ui, ui.view(u"hiddenButton"_s));
+    QTRY_VERIFY(ui.browser().showHidden());
+    QTRY_VERIFY(ui.view(u"hiddenButton"_s)->property("checked").toBool());
+    ui.press(Qt::Key_Escape);
+    QTRY_VERIFY(!ui.view(u"viewMenu"_s));
+    // Sort by opens the menu of the sort keys.
+    clickOn(ui, ui.view(u"viewButton"_s));
+    QTRY_VERIFY(ui.view(u"sortButton"_s));
+    clickOn(ui, ui.view(u"sortButton"_s));
+    QTRY_VERIFY(ui.browser().actions()->menuOpen());
+    QTRY_VERIFY(!ui.view(u"viewMenu"_s));
+    ui.press(Qt::Key_Escape);
+    QTRY_VERIFY(!ui.browser().actions()->menuOpen());
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::toolTipsShow()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QQuickWindow *window = ui.window();
+    const QList<std::pair<QString, QString>> tips{
+        { u"backButton"_s, u"Back, Alt+Left"_s },
+        { u"forwardButton"_s, u"Forward, Alt+Right"_s },
+        { u"upButton"_s, u"Up, Alt+Up"_s },
+        { u"searchButton"_s, u"Search, Ctrl+F"_s },
+    };
+    for (const auto &[name, text] : tips) {
+        QTest::mouseMove(window, QPoint(5, 5));
+        QTest::qWait(200);
+        QTest::mouseMove(window, centreOf(ui.view(name)));
+        // Not at once: after half a second or a little more.
+        QTest::qWait(400);
+        QVERIFY2(!firstShown(ui.window()->contentItem(), u"toolTip"_s), qPrintable(name));
+        QTest::qWait(350);
+        QQuickItem *tip = firstShown(ui.window()->contentItem(), u"toolTip"_s);
+        QVERIFY2(tip, qPrintable(name));
+        QCOMPARE(tip->property("text").toString(), text);
+    }
+    // The view button and the menu button have one too.
+    for (const QString &name : { u"viewButton"_s, u"menuButton"_s }) {
+        QTest::mouseMove(window, QPoint(5, 5));
+        QTest::qWait(200);
+        QTest::mouseMove(window, centreOf(ui.view(name)));
+        QTRY_VERIFY2(firstShown(ui.window()->contentItem(), u"toolTip"_s), qPrintable(name));
+        QVERIFY(!firstShown(ui.window()->contentItem(), u"toolTip"_s)
+                         ->property("text")
+                         .toString()
+                         .isEmpty());
+    }
+    // Its text reads at 7 : 1 on the card.
+    QVERIFY(contrast(roleOf(ui, "cardText"), roleOf(ui, "card")) >= 7.0);
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::columnHeaderSorts()
+{
+    UiHarness ui;
+    const QList<std::pair<QString, int>> files{
+        { u"todo.txt"_s, 300 }, { u"notes.md"_s, 10 }, { u"a.txt"_s, 5000 }, { u"b.txt"_s, 70 }
+    };
+    for (const auto &[name, size] : files)
+        QVERIFY(ui.makeFile(name, size));
+    QVERIFY(ui.start({ ui.root() }));
+    QQuickWindow *window = ui.window();
+    window->resize(1000, 700);
+    QTRY_COMPARE(window->width(), 1000);
+    QQuickItem *list = ui.view(u"list"_s);
+    QTRY_COMPARE(UiHarness::shownNames(list).size(), 4);
+
+    // Name, Size and Modified, 28 px high, the size right aligned over the rows' sizes.
+    QQuickItem *header = ui.view(u"listHeader"_s);
+    QVERIFY(header);
+    QCOMPARE(header->height(), 28.0);
+    QQuickItem *size = ui.view(u"headerSize"_s);
+    QVERIFY(ui.view(u"headerName"_s) && size && ui.view(u"headerModified"_s));
+    QCOMPARE(size->width(), 96.0);
+    QCOMPARE(ui.view(u"headerModified"_s)->width(), 110.0);
+    for (QQuickItem *row : rowsOf(list)) {
+        QQuickItem *cell = firstShown(row, u"size"_s);
+        QVERIFY(cell);
+        QVERIFY(std::abs(sceneRect(cell).right() - sceneRect(size).right()) <= 1);
+    }
+    // Sorted by name, it says so.
+    QVERIFY(inside(firstShown(ui.view(u"headerName"_s), u"sortChevron"_s),
+                   ui.view(u"headerName"_s)));
+
+    // A click sorts from the smallest, a second from the largest.
+    clickOn(ui, size);
+    QTRY_COMPARE(UiHarness::shownNames(list),
+                 (QStringList{ u"notes.md"_s, u"b.txt"_s, u"todo.txt"_s, u"a.txt"_s }));
+    QVERIFY(!ui.browser().sortDescending());
+    QQuickItem *chevron = firstShown(ui.window()->contentItem(), u"sortChevron"_s);
+    QVERIFY(chevron && inside(chevron, size));
+    QCOMPARE(chevron->size(), QSizeF(10, 10));
+    clickOn(ui, size);
+    QTRY_COMPARE(UiHarness::shownNames(list),
+                 (QStringList{ u"a.txt"_s, u"todo.txt"_s, u"b.txt"_s, u"notes.md"_s }));
+    QVERIFY(ui.browser().sortDescending());
+
+    // Narrow, the size column gives way.
+    window->resize(650, 600);
+    QTRY_VERIFY(!ui.view(u"headerSize"_s));
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::statusLineCounts()
+{
+    UiHarness ui;
+    QVERIFY(QDir().mkpath(ui.root() + u"/Backup"_s));
+    for (const QString &name : { u"a.txt"_s, u"b.txt"_s, u"c.txt"_s, u"d.txt"_s })
+        QVERIFY(ui.makeFile(name, 1000));
+    QVERIFY(ui.start({ ui.root() }));
+    QQuickItem *list = ui.view(u"list"_s);
+    QTRY_COMPARE(UiHarness::shownNames(list).size(), 5);
+
+    // With nothing selected: the count in the header, no status line.
+    QQuickItem *count = ui.view(u"itemCount"_s);
+    QVERIFY(count && inside(count, ui.view(u"header"_s)));
+    QTRY_COMPARE(count->property("text").toString(), u"5 items"_s);
+    QVERIFY(!ui.view(u"statusLine"_s));
+    QVERIFY(!ui.view(u"tableSummary"_s));
+
+    // Three selected: how many, their size and the free space, along the bottom of the files.
+    ui.press(Qt::Key_Down);
+    ui.press(Qt::Key_Down, Qt::ShiftModifier);
+    ui.press(Qt::Key_Down, Qt::ShiftModifier);
+    QTRY_VERIFY(ui.view(u"statusLine"_s));
+    QQuickItem *line = ui.view(u"statusLine"_s);
+    const QString text = line->property("text").toString();
+    QVERIFY2(text.startsWith(u"3 of 5 selected, "_s) && text.contains(u"free"_s)
+                     && !text.contains(u"items"_s),
+             qPrintable(text));
+    QVERIFY(text.contains(
+            QLocale().formattedDataSize(3000, 1, QLocale::DataSizeTraditionalFormat)));
+    QCOMPARE(line->height(), 24.0);
+    QQuickItem *area = ui.view(u"contentArea"_s);
+    QVERIFY(area);
+    QCOMPARE(sceneRect(line).bottom(), sceneRect(area).bottom());
+    QQuickItem *selection = firstShown(ui.window()->contentItem(), u"selectionCount"_s);
+    QVERIFY(selection);
+    QTRY_VERIFY(inside(selection, line));
+    QCOMPARE(selection->property("text").toString(), u"3 of 5 selected"_s);
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::oneSurface()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_COMPARE(rowsOf(ui.view(u"list"_s)).size(), 8);
+    QTest::mouseMove(ui.window(), QPoint(600, 3));
+
+    // Sidebar, header and files are the page's colour, set apart by a line.
+    const QColor background = roleOf(ui, "background");
+    QCOMPARE(roleOf(ui, "sidebar"), background);
+    QCOMPARE(roleOf(ui, "header"), background);
+    const QRectF side = sceneRect(ui.view(u"sidebar"_s));
+    const QRectF head = sceneRect(ui.view(u"header"_s));
+    const QRectF area = sceneRect(ui.view(u"contentArea"_s));
+    QTRY_VERIFY(near(pixelAt(ui, QPointF(side.center().x(), side.bottom() - 20)), background, 2));
+    QVERIFY(near(pixelAt(ui, QPointF(head.right() - 300, head.top() + 3)), background, 2));
+    QVERIFY(near(pixelAt(ui, QPointF(area.right() - 20, area.bottom() - 20)), background, 2));
+    const QColor divider = roleOf(ui, "divider");
+    QVERIFY(near(pixelAt(ui, QPointF(side.right() - 1, side.bottom() - 12)), divider, 4)
+            || near(pixelAt(ui, QPointF(side.right(), side.bottom() - 12)), divider, 4));
+    QVERIFY(near(pixelAt(ui, QPointF(area.right() - 20, head.bottom() - 1)), divider, 4));
+    // No table, band or menu bar at rest.
+    for (const QString &name : { u"repoTable"_s, u"tableHeader"_s, u"menuBar"_s, u"statusLine"_s })
+        QVERIFY2(!ui.view(name), qPrintable(name));
+    // The sidebar's headings: small capitals, demibold, muted.
+    QQuickItem *label = ui.view(u"sectionLabel"_s);
+    QVERIFY(label);
+    const QFont font = label->property("font").value<QFont>();
+    QCOMPARE(font.pixelSize(), 11);
+    QCOMPARE(int(font.weight()), 600);
+    QCOMPARE(label->property("color").value<QColor>(), roleOf(ui, "textMuted"));
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::stripeOnCursorOnly()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QQuickItem *list = ui.view(u"list"_s);
+    QTRY_COMPARE(rowsOf(list).size(), 8);
+
+    // Three selected rows, one stripe: on the cursor's.
+    ui.press(Qt::Key_Down, Qt::ShiftModifier);
+    ui.press(Qt::Key_Down, Qt::ShiftModifier);
+    QTRY_COMPARE(selectedRows(list), (QList<int>{ 0, 1, 2 }));
+    const QList<QQuickItem *> stripes = shownNamed(list, u"rowStripe"_s);
+    QCOMPARE(stripes.size(), 1);
+    QVERIFY(inside(stripes.first(), rowsOf(list).at(2)));
+    QCOMPARE(shownNamed(list, u"rowFill"_s).size(), 3);
+
+    // The sidebar's place shown: a wash of the accent to its left edge, no stripe.
+    QQuickItem *trash = ui.view(u"place_trash"_s);
+    QVERIFY(trash);
+    clickOn(ui, trash);
+    QTRY_COMPARE(ui.browser().place(), u"trash"_s);
+    QTest::mouseMove(ui.window(), QPoint(600, 3));
+    const QColor background = roleOf(ui, "background");
+    const QColor accent = roleOf(ui, "accent");
+    const QColor wash =
+            QColor::fromRgbF(background.redF() + (accent.redF() - background.redF()) * 0.16,
+                             background.greenF() + (accent.greenF() - background.greenF()) * 0.16,
+                             background.blueF() + (accent.blueF() - background.blueF()) * 0.16);
+    QCOMPARE(roleOf(ui, "placeRow"), wash);
+    const QRectF r = sceneRect(trash);
+    QTRY_VERIFY(near(pixelAt(ui, QPointF(r.right() - 6, r.center().y())), wash));
+    QVERIFY(near(pixelAt(ui, QPointF(r.left() + 1, r.center().y())), wash));
+    QVERIFY(shownNamed(ui.view(u"sidebar"_s), u"rowStripe"_s).isEmpty());
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::menuBarHidden()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QQuickWindow *window = ui.window();
+    QTRY_COMPARE(rowsOf(ui.view(u"list"_s)).size(), 8);
+
+    // Hidden: the header is at the top.
+    QVERIFY(!ui.view(u"menuBar"_s));
+    QCOMPARE(sceneRect(ui.view(u"header"_s)).top(), 0.0);
+
+    // Held Alt shows it, letting go hides it again.
+    QTest::keyPress(window, Qt::Key_Alt, Qt::AltModifier);
+    QTRY_VERIFY(ui.view(u"menuBar"_s));
+    QTest::keyRelease(window, Qt::Key_Alt, Qt::NoModifier);
+    QTRY_VERIFY(!ui.view(u"menuBar"_s));
+
+    // The menu button opens the same menus, each a submenu.
+    clickOn(ui, ui.view(u"menuButton"_s));
+    QTRY_VERIFY(ui.view(u"menuLevel0"_s));
+    const QVariantList levels = ui.browser().actions()->levels();
+    QCOMPARE(levels.size(), 1);
+    QStringList titles;
+    for (const QVariant &item : levels.first().toMap().value(u"items"_s).toList())
+        titles.append(item.toMap().value(u"label"_s).toString());
+    QCOMPARE(titles, ui.browser().actions()->menuTitles());
+    ui.press(Qt::Key_Escape);
+    QTRY_VERIFY(!ui.view(u"menuLevel0"_s));
+
+    // Preferences, Show menu bar: shown at every width, and kept.
+    ui.browser().prefs()->setValue(u"menuBar"_s, u"true"_s);
+    QTRY_VERIFY(ui.view(u"menuBar"_s));
+    QCOMPARE(QSettings(ui.settingsFile(), QSettings::IniFormat)
+                     .value(u"appearance/menuBar"_s)
+                     .toString(),
+             u"shown"_s);
+    window->resize(700, 500);
+    QTRY_COMPARE(window->width(), 700);
+    QVERIFY(ui.view(u"menuBar"_s));
     QVERIFY(ui.qmlWarnings().isEmpty());
 }
 

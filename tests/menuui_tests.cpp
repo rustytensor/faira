@@ -128,6 +128,7 @@ void MenuUiTests::menuBarHasEveryAction()
 {
     UiHarness ui;
     QVERIFY(ui.makeTreeFixture());
+    ui.showMenuBar();
     QVERIFY(ui.start({ ui.root() }));
     QQuickItem *list = ui.view(u"list"_s);
     QVERIFY(list);
@@ -144,7 +145,7 @@ void MenuUiTests::menuBarHasEveryAction()
           u"Rename|F2"_s, u"Move to Trash|Delete"_s, u"Close Window|Ctrl+W"_s, u"Quit|Ctrl+Q"_s },
         { u"Undo|Ctrl+Z"_s, u"Redo|Ctrl+Shift+Z"_s, u"Cut|Ctrl+X"_s, u"Copy|Ctrl+C"_s,
           u"Paste|Ctrl+V"_s, u"Select All|Ctrl+A"_s, u"Preferences|Ctrl+,"_s },
-        { u"Grid|Ctrl+1"_s, u"List|Ctrl+2"_s, u"Columns|Ctrl+3"_s, u"Tree|T"_s,
+        { u"Grid|Ctrl+1"_s, u"List|Ctrl+2"_s, u"Columns|Ctrl+3"_s, u"Tree|Alt+T"_s,
           u"Hidden Files|Ctrl+H"_s, u"Sidebar|F9"_s, u"Details|Ctrl+I"_s, u"Sort By|"_s,
           u"Pane Widths|"_s },
         { u"Back|Alt+Left"_s, u"Forward|Alt+Right"_s, u"Up|Alt+Up"_s, u"Home|Alt+Home"_s,

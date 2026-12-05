@@ -45,6 +45,9 @@ public:
     // The settings file the windows read and write: the program's own place for it, which is in
     // the scratch folder (XDG_CONFIG_HOME is "<scratch>/config").
     QString settingsFile() const;
+    // Keeps the menu bar shown at every width (Preferences, Show menu bar), for a window started
+    // after this.
+    void showMenuBar() const;
 
     // Fills root() with the tree fixture: Alpha/Beta/c.txt, Alpha/d.txt, Zeta/z.txt, e.txt.
     bool makeTreeFixture() const;

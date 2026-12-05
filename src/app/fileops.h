@@ -13,6 +13,7 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include <optional>
@@ -43,6 +44,18 @@ class FileOps : public QObject
     Q_PROPERTY(bool clashForAll READ clashForAll WRITE setClashForAll NOTIFY clashChanged)
     Q_PROPERTY(bool clashOffersForAll READ clashOffersForAll NOTIFY clashChanged)
     Q_PROPERTY(bool clashCanMerge READ clashCanMerge NOTIFY clashChanged)
+    // The two of the clash, each a map: path, name, isDir, category, sizeText, modified (the
+    // date), modifiedText (the exact form).
+    Q_PROPERTY(QVariantMap clashOldFile READ clashOldFile NOTIFY clashChanged)
+    Q_PROPERTY(QVariantMap clashNewFile READ clashNewFile NOTIFY clashChanged)
+    // How many of the job's items are still to come after this one (for "Do this for the
+    // remaining N"); 0 when this is the last.
+    Q_PROPERTY(int clashRemaining READ clashRemaining NOTIFY clashChanged)
+    // What the last operation did, said briefly ("Moved “todo.txt” to the trash"), with Undo:
+    // empty when there is nothing to say. toastSerial goes up by one with each, so the same
+    // words twice still show again.
+    Q_PROPERTY(QString toastText READ toastText NOTIFY toastChanged)
+    Q_PROPERTY(int toastSerial READ toastSerial NOTIFY toastChanged)
 
     Q_PROPERTY(bool editing READ editing NOTIFY editingChanged)
     Q_PROPERTY(QString editingPath READ editingPath NOTIFY editingChanged)
@@ -124,6 +137,13 @@ public:
     bool clashOffersForAll() const;
     // A folder meets a folder: Merge is offered (and chosen at first).
     bool clashCanMerge() const;
+    QVariantMap clashOldFile() const;
+    QVariantMap clashNewFile() const;
+    int clashRemaining() const;
+    // Stops the job that asks, changing nothing more.
+    Q_INVOKABLE void cancelClash();
+    QString toastText() const { return m_toastText; }
+    int toastSerial() const { return m_toastSerial; }
     // Answers with this button (a ClashButton), or with the one chosen when -1.
     Q_INVOKABLE void answerClash(int button = -1);
     // A key while the clash is asked. Returns true when used (every key is, while asking).
@@ -150,6 +170,7 @@ signals:
     void moved(const QString &from, const QString &to);
     void progressChanged();
     void clashChanged();
+    void toastChanged();
     void editingChanged();
     void messageChanged();
     void historyChanged();
@@ -162,6 +183,8 @@ private:
     void clashAsked(Faira::FileJob *job);
     void updateProgress();
     void reportFailures(Faira::FileJob *job);
+    // The toast for a finished job, from what it did.
+    void toastFor(const Faira::FileJob *job);
     Faira::FileJob *runningJob() const;
 
     Faira::JobQueue m_queue;
@@ -170,6 +193,8 @@ private:
     QPointer<Faira::FileJob> m_asking;
     int m_clashButton = KeepBothButton;
     bool m_clashForAll = false;
+    QString m_toastText;
+    int m_toastSerial = 0;
 
     QString m_editingPath;
     QString m_message;

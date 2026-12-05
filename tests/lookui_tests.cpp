@@ -468,13 +468,13 @@ void LookUiTests::screenshotsForReview()
         shoot(u"columns"_s);
         ui.press(Qt::Key_2, Qt::ControlModifier);
         QTRY_VERIFY(ui.view(u"list"_s));
-        ui.press(Qt::Key_T);
+        ui.press(Qt::Key_T, Qt::AltModifier);
         QTRY_VERIFY(ui.browser().tree());
         ui.press(Qt::Key_Down);
         ui.press(Qt::Key_Right);
         QTRY_COMPARE(ui.browser().model()->count(), 14);
         shoot(u"tree"_s);
-        ui.press(Qt::Key_T);
+        ui.press(Qt::Key_T, Qt::AltModifier);
         ui.press(Qt::Key_Comma, Qt::ControlModifier);
         QTRY_VERIFY(ui.browser().prefs()->property("shown").toBool());
         shoot(u"preferences"_s);

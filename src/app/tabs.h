@@ -79,6 +79,8 @@ private:
     void tellCount();
     void titleChanged(Browser *browser);
     QString titleOf(const Browser *browser) const;
+    // The tab's title before it is told apart from another of the same name.
+    QString plainTitleOf(const Browser *browser) const;
 
     QString m_settingsFile;
     QList<Browser *> m_tabs;

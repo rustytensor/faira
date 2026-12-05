@@ -593,10 +593,10 @@ void Browser::addActions()
                 item(u"previous-tab"), item(u"go-to-tab") } },
             { tr("Help"), { item(u"shortcuts"), item(u"about") } },
     });
-    a.setContextMenus({ item(u"open"), openWith, sep, item(u"cut"), item(u"copy"), sep,
-                        item(u"rename"), item(u"trash"), sep, item(u"change-icon"),
-                        item(u"properties") },
-                      { item(u"new-folder"), item(u"paste"), sep, item(u"hidden"), sortMenu });
+    a.setContextMenus(
+            { item(u"open"), openWith, sep, item(u"cut"), item(u"copy"), sep, item(u"rename"),
+              item(u"trash"), sep, item(u"change-icon"), item(u"properties") },
+            { item(u"new-folder"), item(u"paste"), sep, item(u"pin"), item(u"hidden"), sortMenu });
 
     // Open With lists the applications for the file under the cursor, each time it opens.
     a.setSubmenuFill(u"open-with"_s, [this] { return openWithEntries(); });

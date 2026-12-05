@@ -58,6 +58,7 @@ set(rf_qml_files
     qml/ViewMenu.qml
     qml/StatusLine.qml
     qml/Toast.qml
+    qml/EmptyState.qml
     qml/PanelScrollBar.qml
     qml/ChromeIcon.qml
     qml/ProgressStrip.qml

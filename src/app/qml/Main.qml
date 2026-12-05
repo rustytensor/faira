@@ -110,18 +110,33 @@ Window {
                 }
             }
 
-            // The bottom of the folder shows one thing at a time: a toast after an action, else
-            // the selection.
+            // The bottom slot of the files shows one thing at a time, the first that has
+            // something to say: the error band, the progress strip, a toast, the selection. The
+            // others wait.
             StatusLine {
                 browser: root.browser
-                visible: text.length > 0 && !toast.visible
+                visible: text.length > 0 && !toast.visible && !progress.visible && !messages.visible
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             }
 
             Toast {
                 id: toast
                 browser: root.browser
+                held: messages.wanted || progress.wanted
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
+            }
+
+            ProgressStrip {
+                id: progress
+                ops: root.browser.ops
+                held: messages.wanted
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            }
+
+            MessageBar {
+                id: messages
+                ops: root.browser.ops
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             }
         }
 
@@ -142,31 +157,16 @@ Window {
             anchors { top: tabStrip.bottom; bottom: parent.bottom; horizontalCenter: details.left }
         }
 
-        // Along the bottom, from the edge up: progress, messages, and the name editor of the
-        // views that do not edit names in place. Each takes no room while hidden.
-        ProgressStrip {
-            id: progress
-            anchors { bottom: parent.bottom; left: sidebar.right; right: details.left }
-            height: implicitHeight
-            ops: root.browser.ops
-        }
-
-        MessageBar {
-            id: messages
-            anchors { bottom: progress.top; left: sidebar.right; right: details.left }
-            height: implicitHeight
-            ops: root.browser.ops
-        }
-
-        // The list edits a name in its row; the other views edit it here.
+        // The list edits a name in its row; the other views edit it here, along the bottom. It
+        // takes no room while hidden.
         Rectangle {
             id: bottomBars
-            anchors { bottom: messages.top; left: sidebar.right; right: details.left }
+            anchors { bottom: parent.bottom; left: sidebar.right; right: details.left }
             // From what the field needs, not from the field's own visibility: that is false while
             // this bar is hidden, so the bar would never show again.
             visible: renameHere.active && root.browser.ops.editing
             height: visible ? Theme.rowHeight + 16 : 0
-            color: Theme.strip
+            color: Theme.background
 
             Text {
                 id: renameLabel
@@ -241,7 +241,12 @@ Window {
             z: 1
             visible: root.browser.actions.menuOpen
             acceptedButtons: Qt.AllButtons
-            onPressed: root.browser.actions.closeMenu()
+            // A right click also goes on to what is under it, so it opens that one's menu at once.
+            onPressed: mouse => {
+                root.browser.actions.closeMenu()
+                if (mouse.button === Qt.RightButton)
+                    mouse.accepted = false
+            }
             // Not a control: Escape closes the menu too.
             Accessible.ignored: true
         }

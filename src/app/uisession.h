@@ -29,6 +29,8 @@ class QQuickWindow;
 //   {"wait": ms}                   the window runs for ms, 0 to 60000
 //   {"now": "2026-12-04T15:00:00"} the clock dates are written against, from then on
 //   {"progress": {"done", "total", "items": [i, n], "seconds_left"}}   the progress strip, shown
+//   {"job": {"seconds": S}}        a stand-in copy of S seconds (0.1 to 60), run through the
+//                                  window's file operations: strip, bottom slot, toast
 //   {"items": [N, ...], "props": [P, ...]}  prints the items of these names that are shown
 //   {"pixels": [[x, y], ...]}      prints the colours drawn there
 //   {"roles": true}                prints every colour of the theme, as drawn
@@ -36,7 +38,8 @@ class QQuickWindow;
 //   {"shot": "file.png"}           saves what the window shows
 // A step that prints writes one JSON line. A script that cannot be read (bad JSON, an unknown
 // step, a step before the first open, a folder that is not one, a size outside 320x240 to
-// 7680x4320, a wait out of range, a key that does not parse, a bad time) ends the run with exit
+// 7680x4320, a wait out of range, a key that does not parse, a bad time, a job of under 0.1 or
+// over 60 seconds) ends the run with exit
 // status 2 and one line on stderr; a file is checked whole before anything runs.
 class UiSession
 {

@@ -16,6 +16,7 @@
 #include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include <functional>
 #include <optional>
 
 class QMimeData;
@@ -60,6 +61,10 @@ class FileOps : public QObject
     Q_PROPERTY(bool editing READ editing NOTIFY editingChanged)
     Q_PROPERTY(QString editingPath READ editingPath NOTIFY editingChanged)
     Q_PROPERTY(QString editingName READ editingName NOTIFY editingChanged)
+    // Where the name's stem ends: before its last extension ("todo" of "todo.txt",
+    // "archive.tar" of "archive.tar.gz"), or the whole name for a folder, a dot file or a name
+    // with no dot. The editor selects that much.
+    Q_PROPERTY(int editingStem READ editingStem NOTIFY editingChanged)
 
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
 
@@ -110,6 +115,7 @@ public:
     bool editing() const { return !m_editingPath.isEmpty(); }
     QString editingPath() const { return m_editingPath; }
     QString editingName() const;
+    int editingStem() const;
 
     // Progress of the job running now.
     bool showProgress() const { return m_showProgress; }
@@ -120,6 +126,9 @@ public:
     // Stops the job running now and those waiting.
     Q_INVOKABLE void stop();
     bool busy() const { return m_queue.activeCount() > 0; }
+    // Runs a job made elsewhere (the window's test hook) as the operations' own run: its
+    // progress, its strip, its toast.
+    void startJob(Faira::FileJob *job);
     // Shows the strip as a copy at this point would show it, with no job behind it, until a
     // job runs: for pictures of the window, since a real copy is often over before a frame.
     void showProgressAt(qint64 bytesDone, qint64 bytesTotal, qint64 itemsDone, qint64 itemsTotal,
@@ -144,6 +153,11 @@ public:
     Q_INVOKABLE void cancelClash();
     QString toastText() const { return m_toastText; }
     int toastSerial() const { return m_toastSerial; }
+    // A toast about something that is not a file operation (a folder pinned), whose Undo runs
+    // `undo` instead of Edit > Undo.
+    void toastWith(const QString &text, std::function<void()> undo);
+    // The toast's Undo: its own undo, or else Edit > Undo for the operation it is about.
+    Q_INVOKABLE void undoToast();
     // Answers with this button (a ClashButton), or with the one chosen when -1.
     Q_INVOKABLE void answerClash(int button = -1);
     // A key while the clash is asked. Returns true when used (every key is, while asking).
@@ -195,6 +209,7 @@ private:
     bool m_clashForAll = false;
     QString m_toastText;
     int m_toastSerial = 0;
+    std::function<void()> m_toastUndo;
 
     QString m_editingPath;
     QString m_message;

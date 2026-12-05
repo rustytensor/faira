@@ -4,6 +4,49 @@ All notable changes to Faira are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Faira uses
 [semantic versioning](https://semver.org/).
 
+## [0.24.0] - 2026-12-04
+
+### Added
+
+- A + after the last tab opens a new one, as Ctrl+T does.
+- Pinning a folder (Ctrl+D, the Go menu, and now Pin to Sidebar in the folder's own context
+  menu) says so in a toast, "Pinned “Documents”", whose Undo unpins it; unpinning the same way.
+- Two tabs on folders of the same name add the folder that holds each: "Documents (a)",
+  "Documents (b)".
+
+### Changed
+
+- One bottom slot along the files shows one thing at a time, the first that has something to
+  say: an error band (a wash of the danger colour, one line, Dismiss), the progress strip, a
+  toast, the selection. A toast raised while work runs waits for the strip to leave.
+- The progress strip shows only once work has run a second, so quick work never flashes it: one
+  40 px line on the page's colour with a thin line above, what it does, a 6 px track, "42 %,
+  3 s left" and an outlined Stop.
+- One empty state, in the middle of the files, said once: a quiet symbol, "This folder is empty"
+  with "Drop files here or press Ctrl+Shift+N", "No recent files", "Nothing matches “…”". No band
+  or second line says it again, and the column header and the item count give way to it.
+- Menus open with nothing highlighted until the pointer moves onto a row or an arrow key is
+  pressed; a row that cannot be used is never highlighted. Rows are 30 px, menus 240 px wide,
+  shortcut hints 11 px. A right click while a menu is open opens the menu of what is under it.
+- The trash is the plain list: Empty Trash sits in the header while the trash holds anything,
+  and Restore and Delete for Good show in the bottom slot once a row is chosen (both stay in the
+  context menu). Where a thing came from reads at 4.5 : 1.
+- Tabs are 32 px high and 140 to 220 px wide, the active one underlined in the accent; an
+  inactive tab's close mark shows under the pointer.
+- The Pinned heading shows once a folder is pinned, with no hint before. A drive's eject mark
+  shows while the pointer or the keys are on its row.
+- Renaming (F2) chooses the name without its last extension ("todo" of "todo.txt", "archive.tar"
+  of "archive.tar.gz"); a folder, a dot file and a name with no dot whole. The field is 24 px
+  high, as wide as the name and room to type.
+- Preferences keeps its keys under the pointer on a small "?", not in a line of its own.
+- `faira --ui-session` takes a `job` step: a stand-in copy of a given length, through the
+  window's own file operations.
+
+### Fixed
+
+- Leaving the name editor with Escape gives the keys back to the files: typing finds a name again
+  at once, where the closed field could take the keys back and swallow the typing.
+
 ## [0.21.0] - 2026-12-04
 
 ### Added

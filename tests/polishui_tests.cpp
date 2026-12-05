@@ -5,19 +5,24 @@
 // cut off, secondary text that reads in every theme, the grid's thumbnail sizes, the chrome's
 // drawn icons and the one way dates are written; the calm chrome: six header controls, the view
 // menu, tooltips, the list's columns, the status line, dialogs that name the action, toasts, one
-// surface, one stripe and the hidden menu bar.
+// surface, one stripe and the hidden menu bar; and the rest: the stem chosen to rename, the
+// progress strip after a second, one empty state, quiet menus, the trash as the plain list, tabs,
+// Pinned once something is pinned and one thing at a time at the bottom of the files.
 
 #include "browser.h"
 #include "dates.h"
+#include "filejob.h"
 #include "fileops.h"
 #include "foldermodel.h"
 #include "preferences.h"
+#include "tabs.h"
 #include "uiharness.h"
 
 #include <QClipboard>
 #include <QColor>
 #include <QGuiApplication>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QFont>
@@ -27,6 +32,7 @@
 #include <QQuickWindow>
 #include <QSettings>
 #include <QTest>
+#include <QThread>
 
 #include <algorithm>
 #include <cmath>
@@ -227,6 +233,16 @@ private slots:
     void oneSurface();
     void stripeOnCursorOnly();
     void menuBarHidden();
+    void renameSelectsStem();
+    void progressStripVisible();
+    void progressAfterOneSecond();
+    void emptyStates();
+    void menuNoHighlightUntilMoved();
+    void trashLikeList();
+    void newTabButton();
+    void tabNamesDiffer();
+    void pinnedHiddenUntilPinned();
+    void bottomSlotOneAtATime();
 };
 
 void PolishUiTests::selectionIsDrawn()
@@ -1094,6 +1110,364 @@ void PolishUiTests::menuBarHidden()
     window->resize(700, 500);
     QTRY_COMPARE(window->width(), 700);
     QVERIFY(ui.view(u"menuBar"_s));
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::renameSelectsStem()
+{
+    UiHarness ui;
+    for (const QString &name : { u"todo.txt"_s, u"archive.tar.gz"_s, u".bashrc"_s, u"README"_s })
+        QVERIFY(ui.makeFile(name, 10));
+    QVERIFY(QDir().mkpath(ui.root() + u"/photos.2024"_s));
+    QVERIFY(ui.start({ ui.root() }));
+    ui.browser().setShowHidden(true);
+    QQuickItem *list = ui.view(u"list"_s);
+    QTRY_COMPARE(rowsOf(list).size(), 5);
+
+    // The stem: up to the last dot of a file's name; a dot file, a name without a dot and a
+    // folder whole.
+    const QList<std::pair<QString, int>> names{
+        { u"todo.txt"_s, 4 }, { u"archive.tar.gz"_s, 11 }, { u".bashrc"_s, 7 },
+        { u"README"_s, 6 },   { u"photos.2024"_s, 11 },
+    };
+    for (const auto &[name, end] : names) {
+        ui.browser().setCursor(ui.browser().model()->rowOfPath(ui.root() + u'/' + name));
+        ui.press(Qt::Key_F2);
+        QTRY_VERIFY2(firstShown(ui.window()->contentItem(), u"renameField"_s), qPrintable(name));
+        QQuickItem *field = firstShown(ui.window()->contentItem(), u"renameField"_s);
+        QTRY_COMPARE(field->property("text").toString(), name);
+        QCOMPARE(field->property("selectionStart").toInt(), 0);
+        QCOMPARE(field->property("selectionEnd").toInt(), end);
+        QCOMPARE(field->height(), 24.0);
+        QVERIFY(field->width() >= 160);
+        ui.press(Qt::Key_Escape);
+        QTRY_VERIFY(!firstShown(ui.window()->contentItem(), u"renameField"_s));
+    }
+    // After Escape the keys are the files' again: typing finds a name.
+    QTest::qWait(1100);
+    ui.type(u"arch"_s);
+    QTRY_COMPARE(UiHarness::currentName(list), u"archive.tar.gz"_s);
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::progressStripVisible()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_COMPARE(rowsOf(ui.view(u"list"_s)).size(), 8);
+
+    // A copy at 42 %, 3 s to go: one 40 px line at the bottom of the files.
+    ui.browser().ops()->showProgressAt(211218, 502900, 0, 1, 3);
+    QTRY_VERIFY(ui.view(u"progress"_s));
+    QQuickItem *strip = ui.view(u"progress"_s);
+    QQuickItem *area = ui.view(u"contentArea"_s);
+    QCOMPARE(strip->height(), 40.0);
+    QCOMPARE(sceneRect(strip).bottom(), sceneRect(area).bottom());
+    const QString detail = ui.view(u"progressDetail"_s)->property("text").toString();
+    QVERIFY2(detail.contains(u"42 %"_s) && detail.contains(u"3 s left"_s), qPrintable(detail));
+    QCOMPARE(ui.view(u"progressTrack"_s)->height(), 6.0);
+    QQuickItem *stop = ui.view(u"stopButton"_s);
+    QCOMPARE(stop->height(), 28.0);
+    const QColor background = roleOf(ui, "background");
+    QCOMPARE(strip->property("color").value<QColor>(), background);
+    QVERIFY(contrast(roleOf(ui, "outline"), background) >= 3.0);
+    QVERIFY(contrast(roleOf(ui, "track"), background) >= 1.5);
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+namespace {
+
+// A stand-in job that runs `ms` and changes nothing: three items, 3 MB, reported as it goes.
+class PacedJob : public Faira::FileJob
+{
+public:
+    explicit PacedJob(int ms) : m_ms(ms) { }
+    Kind kind() const override { return Kind::Copy; }
+
+protected:
+    void run() override
+    {
+        setTotals(3, 3 * 1024 * 1024);
+        QElapsedTimer clock;
+        clock.start();
+        qint64 done = 0;
+        while (!stopRequested() && clock.elapsed() < m_ms) {
+            QThread::msleep(20);
+            const qint64 now =
+                    std::min<qint64>(3 * 1024 * 1024, 3 * 1024 * 1024 * clock.elapsed() / m_ms);
+            addDone(0, now - done);
+            done = now;
+        }
+        addDone(3, 0);
+    }
+
+private:
+    int m_ms;
+};
+
+} // namespace
+
+void PolishUiTests::progressAfterOneSecond()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_COMPARE(rowsOf(ui.view(u"list"_s)).size(), 8);
+    FileOps *ops = ui.browser().ops();
+
+    // Work that ends within a second never shows the strip.
+    ops->startJob(new PacedJob(500));
+    for (int i = 0; i < 12; ++i) {
+        QVERIFY(!ui.view(u"progress"_s));
+        QTest::qWait(100);
+    }
+    QTRY_COMPARE(ops->queue().activeCount(), 0);
+
+    // Longer work shows it after a second, and not after the work.
+    QElapsedTimer clock;
+    clock.start();
+    ops->startJob(new PacedJob(3000));
+    QTest::qWait(700);
+    QVERIFY(!ui.view(u"progress"_s));
+    QTRY_VERIFY(ui.view(u"progress"_s));
+    QVERIFY(clock.elapsed() >= 1000);
+    QTRY_VERIFY_WITH_TIMEOUT(!ui.view(u"progress"_s), 4000);
+
+    // The strip's Stop ends a job under way.
+    ops->startJob(new PacedJob(10000));
+    QTRY_VERIFY_WITH_TIMEOUT(firstShown(ui.window()->contentItem(), u"stopButton"_s), 3000);
+    QTest::qWait(150);
+    clickOn(ui, firstShown(ui.window()->contentItem(), u"stopButton"_s));
+    QTRY_VERIFY_WITH_TIMEOUT(!ui.view(u"progress"_s), 2000);
+    QTRY_COMPARE(ops->queue().activeCount(), 0);
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::emptyStates()
+{
+    UiHarness ui;
+    QVERIFY(QDir().mkpath(ui.root() + u"/nothing"_s));
+    QVERIFY(ui.start({ ui.root() + u"/nothing"_s }));
+
+    const auto check = [&](const QString &title, const QString &hint) {
+        QTRY_VERIFY(ui.view(u"emptyState"_s));
+        QTRY_COMPARE(ui.view(u"emptyTitle"_s)->property("text").toString(), title);
+        QCOMPARE(ui.view(u"emptyHint"_s)->property("text").toString(), hint);
+        QCOMPARE(ui.view(u"emptyIcon"_s)->size(), QSizeF(32, 32));
+        const QPointF state = sceneRect(ui.view(u"emptyState"_s)).center();
+        const QPointF area = sceneRect(ui.view(u"contentArea"_s)).center();
+        QVERIFY(std::abs(state.x() - area.x()) <= 2 && std::abs(state.y() - area.y()) <= 2);
+        QVERIFY(!ui.view(u"listHeader"_s));
+        QVERIFY(!ui.view(u"tableSummary"_s));
+    };
+    // An empty folder, said once: no header count, no other line.
+    check(u"This folder is empty"_s, u"Drop files here or press Ctrl+Shift+N"_s);
+    QVERIFY(ui.view(u"itemCount"_s) == nullptr
+            || ui.view(u"itemCount"_s)->property("text").toString().isEmpty());
+    // No recent files.
+    ui.browser().showRecent();
+    check(u"No recent files"_s, u"Files you open show here"_s);
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::menuNoHighlightUntilMoved()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_COMPARE(rowsOf(ui.view(u"list"_s)).size(), 8);
+    Actions *actions = ui.browser().actions();
+
+    // Opened with the mouse: nothing highlighted.
+    clickOn(ui, ui.view(u"menuButton"_s));
+    QTRY_VERIFY(ui.view(u"menuLevel0"_s));
+    QCOMPARE(actions->levels().first().toMap().value(u"current"_s).toInt(), -1);
+    const QList<QQuickItem *> rows = shownNamed(ui.view(u"menuLevel0"_s), u"menuItem"_s);
+    QVERIFY(!rows.isEmpty());
+    for (QQuickItem *row : rows) {
+        QVERIFY(!row->property("highlighted").toBool());
+        QCOMPARE(row->height(), 30.0);
+    }
+    QVERIFY(ui.view(u"menuLevel0"_s)->width() >= 240);
+    // The pointer on a row: that row, and only it. (The rows are made again as the menu
+    // changes, so they are found again.)
+    const qsizetype last = rows.size() - 1;
+    QTest::mouseMove(ui.window(), centreOf(rows.last()));
+    const auto highlighted = [&] {
+        QList<int> found;
+        const QList<QQuickItem *> now = shownNamed(ui.view(u"menuLevel0"_s), u"menuItem"_s);
+        for (qsizetype i = 0; i < now.size(); ++i)
+            if (now.at(i)->property("highlighted").toBool())
+                found.append(int(i));
+        return found;
+    };
+    QTRY_COMPARE(highlighted(), QList<int>{ int(last) });
+    ui.press(Qt::Key_Escape);
+    ui.press(Qt::Key_Escape);
+    QTRY_VERIFY(!actions->menuOpen());
+
+    // Edit from the menu bar: Undo cannot be used, and is never highlighted, by the keys either.
+    actions->openBarMenu(int(actions->menuTitles().indexOf(u"Edit"_s)));
+    QTRY_VERIFY(ui.view(u"menuLevel0"_s));
+    ui.press(Qt::Key_Down);
+    const QVariantList items = actions->levels().first().toMap().value(u"items"_s).toList();
+    const int current = actions->levels().first().toMap().value(u"current"_s).toInt();
+    QVERIFY(current >= 0);
+    QVERIFY(items.at(current).toMap().value(u"enabled"_s).toBool());
+    QVERIFY(!items.first().toMap().value(u"enabled"_s).toBool()); // Undo, with nothing done
+    ui.press(Qt::Key_Escape);
+    QVERIFY(shownNamed(ui.window()->contentItem(), u"menuIcon"_s).isEmpty());
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::trashLikeList()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_COMPARE(rowsOf(ui.view(u"list"_s)).size(), 8);
+
+    // An empty trash: no Empty Trash.
+    ui.browser().showTrash();
+    QTRY_VERIFY(ui.view(u"trashView"_s));
+    if (ui.browser().trash()->count() == 0)
+        QVERIFY(!ui.view(u"emptyTrashButton"_s));
+    ui.browser().leavePlace();
+    QTRY_VERIFY(ui.view(u"list"_s));
+
+    // Something in it: Empty Trash in the header; Restore and Delete for Good only with a row
+    // chosen, in the bottom slot.
+    ui.press(Qt::Key_End);
+    ui.press(Qt::Key_Delete);
+    QTRY_VERIFY(!QFileInfo::exists(ui.root() + u"/todo.txt"_s));
+    ui.browser().showTrash();
+    QTRY_VERIFY(ui.view(u"emptyTrashButton"_s));
+    QVERIFY(inside(ui.view(u"emptyTrashButton"_s), ui.view(u"header"_s)));
+    QCOMPARE(ui.view(u"emptyTrashButton"_s)->height(), 32.0);
+    QVERIFY(!ui.view(u"restoreButton"_s));
+    QVERIFY(!ui.view(u"deleteForGoodButton"_s));
+    ui.press(Qt::Key_Home);
+    QTRY_VERIFY(ui.view(u"restoreButton"_s));
+    const QRectF area = sceneRect(ui.view(u"contentArea"_s));
+    for (const QString &name : { u"restoreButton"_s, u"deleteForGoodButton"_s }) {
+        QQuickItem *button = ui.view(name);
+        QVERIFY2(button, qPrintable(name));
+        QCOMPARE(button->height(), 32.0);
+        QVERIFY(sceneRect(button).top() >= area.bottom() - 40
+                && sceneRect(button).bottom() <= area.bottom());
+    }
+    // The rows on the page: no box around them; where each came from reads at 4.5 : 1.
+    QQuickItem *card = ui.view(u"trashCard"_s);
+    QVERIFY(card);
+    QVERIFY(card->property("border").isNull());
+    QQuickItem *origin = firstShown(ui.window()->contentItem(), u"trashOrigin"_s);
+    QVERIFY(origin);
+    QCOMPARE(origin->property("color").value<QColor>(), roleOf(ui, "textMuted"));
+    QCOMPARE(firstShown(ui.window()->contentItem(), u"trashDeleted"_s)->property("text").toString(),
+             u"Just now"_s);
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::newTabButton()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_COMPARE(rowsOf(ui.view(u"list"_s)).size(), 8);
+
+    // One tab: no strip.
+    QQuickItem *bar = ui.item(u"tabBar"_s);
+    QVERIFY(bar && (!bar->isVisible() || bar->height() == 0));
+    ui.press(Qt::Key_T, Qt::ControlModifier);
+    QTRY_COMPARE(ui.tabs().count(), 2);
+    QTRY_VERIFY(ui.view(u"tabBar"_s));
+    for (const QString &name : { u"tab0"_s, u"tab1"_s }) {
+        QQuickItem *tab = ui.view(name);
+        QVERIFY(tab && tab->height() == 32 && tab->width() >= 140 && tab->width() <= 220);
+    }
+    // + after the last tab, in the strip, opens another.
+    QQuickItem *plus = ui.view(u"newTabButton"_s);
+    QVERIFY(plus && plus->size() == QSizeF(28, 28));
+    QVERIFY(sceneRect(plus).left() >= sceneRect(ui.view(u"tab1"_s)).right());
+    QVERIFY(inside(plus, ui.view(u"tabBar"_s)));
+    clickOn(ui, plus);
+    QTRY_COMPARE(ui.tabs().count(), 3);
+    // The active tab is underlined in the accent; an inactive tab's close shows under the pointer.
+    QVERIFY(firstShown(ui.view(u"tab2"_s), u"tabUnderline"_s));
+    QTest::mouseMove(ui.window(), QPoint(600, 500));
+    QTRY_VERIFY(!ui.view(u"tabClose0"_s));
+    QTest::mouseMove(ui.window(), centreOf(ui.view(u"tab0"_s)));
+    QTRY_VERIFY(ui.view(u"tabClose0"_s));
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::tabNamesDiffer()
+{
+    UiHarness ui;
+    const QString a = ui.root() + u"/a/Documents"_s;
+    const QString b = ui.root() + u"/b/Documents"_s;
+    QVERIFY(QDir().mkpath(a) && QDir().mkpath(b));
+    QVERIFY(ui.start({ a, b }));
+    QTRY_COMPARE(ui.tabs().count(), 2);
+    QTRY_COMPARE(ui.tabs().titles(), (QStringList{ u"Documents (a)"_s, u"Documents (b)"_s }));
+    // Apart again, a plain name.
+    ui.browser().open(ui.root() + u"/a"_s);
+    QTRY_COMPARE(ui.tabs().titles().size(), 2);
+    QTRY_VERIFY(ui.tabs().titles().contains(u"Documents"_s));
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::pinnedHiddenUntilPinned()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() + u"/Backup"_s }));
+    QTRY_COMPARE(ui.browser().folder(), ui.root() + u"/Backup"_s);
+
+    // Nothing pinned: no heading, no hint.
+    QVERIFY(!ui.view(u"pinnedHeading"_s));
+    QVERIFY(!ui.view(u"pinnedHint"_s));
+    // Ctrl+D: the heading, and a toast whose Undo unpins.
+    ui.press(Qt::Key_D, Qt::ControlModifier);
+    QTRY_VERIFY(ui.view(u"pinnedHeading"_s));
+    QTRY_COMPARE(ui.browser().ops()->toastText(), u"Pinned “Backup”"_s);
+    QTRY_VERIFY(ui.view(u"toastUndo"_s));
+    clickOn(ui, ui.view(u"toastUndo"_s));
+    QTRY_VERIFY(!ui.view(u"pinnedHeading"_s));
+    QVERIFY(!ui.browser().folderPinned());
+    QVERIFY(ui.qmlWarnings().isEmpty());
+}
+
+void PolishUiTests::bottomSlotOneAtATime()
+{
+    UiHarness ui;
+    makeEight(ui);
+    QVERIFY(ui.start({ ui.root() }));
+    QTRY_COMPARE(rowsOf(ui.view(u"list"_s)).size(), 8);
+    FileOps *ops = ui.browser().ops();
+    const auto showing = [&] {
+        QStringList names;
+        for (const QString &name : { u"message"_s, u"progress"_s, u"toast"_s, u"statusLine"_s })
+            if (ui.view(name))
+                names.append(name);
+        return names;
+    };
+
+    // A selection: the status line.
+    ui.press(Qt::Key_Down, Qt::ShiftModifier);
+    QTRY_COMPARE(showing(), QStringList{ u"statusLine"_s });
+    // Work under way takes the slot; an error band takes it from that.
+    ops->showProgressAt(1, 2, 0, 1, 3);
+    QTRY_COMPARE(showing(), QStringList{ u"progress"_s });
+    ops->say(u"Could not copy “x”."_s);
+    QTRY_COMPARE(showing(), QStringList{ u"message"_s });
+    QQuickItem *band = ui.view(u"message"_s);
+    QCOMPARE(band->height(), 40.0);
+    QCOMPARE(band->property("color").value<QColor>(), roleOf(ui, "dangerWash"));
+    // Dismissed: the strip again.
+    ops->dismissMessage();
+    QTRY_COMPARE(showing(), QStringList{ u"progress"_s });
     QVERIFY(ui.qmlWarnings().isEmpty());
 }
 

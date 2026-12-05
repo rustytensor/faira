@@ -86,7 +86,7 @@ Item {
         width: Math.min(parent.width - Theme.spacing * 4, 420)
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        text: grid.browser.model.error.length > 0 ? grid.browser.model.error : qsTr("This folder is empty.")
+        text: grid.browser.model.error
         color: Theme.textMuted
         font.pixelSize: Theme.fontNormal
     }

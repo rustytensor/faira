@@ -37,6 +37,11 @@ QtObject {
         const linear = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
         return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
     }
+    // A colour as the screen draws it: each channel rounded to one of 256 steps.
+    function drawn(c) {
+        return Qt.rgba(Math.round(c.r * 255) / 255, Math.round(c.g * 255) / 255,
+                       Math.round(c.b * 255) / 255, c.a)
+    }
     // WCAG's contrast ratio of two colours, 1 to 21.
     function contrast(a, b) {
         const la = luminance(a)
@@ -120,7 +125,28 @@ QtObject {
 
     // File operations: the progress strip, messages, and the question about a taken name.
     readonly property color strip: darkBackground
-    readonly property color track: mix(background, foreground, 0.13)
+    // The progress strip's track: a fifth of the way to the text, more where that does not
+    // stand out at 1.5 : 1 on the page.
+    readonly property color track: {
+        for (let t = 0.2; t <= 1; t += 0.02) {
+            const c = drawn(mix(background, foreground, t))
+            if (contrast(c, background) >= 1.5)
+                return c
+        }
+        return foreground
+    }
+    // The outline of a quiet button on the page (Stop, Dismiss): the background moved toward
+    // the text, in steps of 0.05, until it stands out at 3 : 1.
+    readonly property color outline: {
+        for (let t = 0.2; t <= 1; t += 0.05) {
+            const c = mix(background, foreground, t)
+            if (contrast(c, background) >= 3)
+                return c
+        }
+        return foreground
+    }
+    // The error band: a wash of the danger colour.
+    readonly property color dangerWash: mix(background, danger, 0.14)
     readonly property color button: lighterBackground
     readonly property color buttonHover: mix(lighterBackground, foreground, 0.09)
     readonly property color buttonPressed: mix(lighterBackground, foreground, 0.15)
@@ -227,7 +253,9 @@ QtObject {
     // The accent stripe beside the row under the cursor, and the focus ring.
     readonly property int stripe: 2
     readonly property int focusWidth: 2
-    property int stripHeight: 58
+    // The bottom slot of the files: the error band, the progress strip, a toast or the status
+    // line, one at a time.
+    property int slotHeight: 40
     property int buttonHeight: 32
     property int dialogWidth: 480
     // A note after an action (a toast), at the bottom of the files.
@@ -237,7 +265,7 @@ QtObject {
     readonly property int appear: 120
     // The menu bar and its menus.
     property int menuBarHeight: 28
-    property int menuWidth: 250
-    property int menuRowHeight: 26
+    property int menuWidth: 240
+    property int menuRowHeight: 30
     property int menuPadding: 4
 }

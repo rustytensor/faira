@@ -22,9 +22,15 @@ three views, Sort by, Tree lines, Details and Show hidden files) and the menus. 
 hidden; the menu button, or Alt held down, gives its menus, and Preferences > Show menu bar keeps
 it shown (`[appearance]`, `menuBar=shown`). The list has columns to sort by (Name, Size, Modified;
 a second click sorts the other way), a line along the bottom while something is selected ("3 of 8
-selected, 1.2 MB, 212 GB free"), and after moving to the trash, pasting, making a folder or
-restoring, a short note with Undo. It is written in C++20 and Qt 6, with a QML interface on top of
-libraries that hold all the behaviour.
+selected, 1.2 MB, 212 GB free"), and after moving to the trash, pasting, making a folder,
+restoring or pinning, a short note with Undo. The bottom of the files shows one thing at a time:
+an error, the progress of work that has run more than a second, that note, the selection. An
+empty folder, a search that found nothing and no recent files each say so once, in the middle.
+The tab strip shows with a second tab (+ opens another), Pinned shows once a folder is pinned
+(Ctrl+D, or Pin to Sidebar in the folder's menu), and in the trash Restore and Delete for Good
+show with a row chosen, Empty Trash in the header. Renaming (F2) chooses the name without its
+extension. It is written in C++20 and Qt 6, with a QML interface on top of libraries that hold
+all the behaviour.
 
 ## Building
 
@@ -62,8 +68,9 @@ window at 1200x800 and saves what it shows as a PNG image.
 `faira --ui-session <script>` runs the real window with no display (software drawing), driven by
 a file of JSON lines, one step each, or by the standard input with `-`: `open`, `size`, `key`,
 `type`, `move`, `click`, `rclick`, `dclick`, `hover`, `clickname`, `rclickname`, `wait`, `now`
-(the clock dates are written against) and `progress` act on the window; `items`, `pixels`,
-``roles`, `texts` and `shot` print what it shows as one JSON line each (items by name with their
+(the clock dates are written against), `progress` (the strip as a copy at that point shows it)
+and `job` (a stand-in copy of a given length, 0.1 to 60 s) act on the window; `items`, `pixels`,
+`roles`, `texts` and `shot` print what it shows as one JSON line each (items by name with their
 place and properties, colours drawn, the theme's colours, every text with its contrast, size,
 weight and font family) or save a
 picture. `faira --print-dates <now> <time>...` prints how the window writes each time.

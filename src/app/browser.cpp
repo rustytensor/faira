@@ -280,6 +280,9 @@ QString Browser::itemsText() const
     const int n = m_place == QLatin1String("trash") ? m_trash->count()
             : m_place == QLatin1String("recent")    ? m_recent->count()
                                                     : m_model->count();
+    // Nothing at all is said by the empty state, not counted.
+    if (n == 0)
+        return { };
     return n == 1 ? tr("1 item") : tr("%1 items").arg(QLocale().toString(n));
 }
 
@@ -619,8 +622,17 @@ bool Browser::handleKey(int key, int modifiers, const QString &text)
         }
         if (m_sidebarFocus && sidebarKey(key, mods))
             return true;
-        if (placeKey(key, mods))
+        if (placeKey(key, mods)) {
+            // A key that moves the cursor chooses the row it lands on.
+            if (mods == Qt::NoModifier
+                && (key == Qt::Key_Up || key == Qt::Key_Down || key == Qt::Key_Home
+                    || key == Qt::Key_End || key == Qt::Key_PageUp || key == Qt::Key_PageDown)
+                && !m_placeChosen) {
+                m_placeChosen = true;
+                emit placeRowChanged();
+            }
             return true;
+        }
         const QString id = m_actions->idForKey(key, mods);
         if (!id.isEmpty() && placeAllows(id))
             m_actions->trigger(id);
@@ -1273,12 +1285,18 @@ void Browser::togglePin()
     const bool was = m_pinned->isPinned(path);
     const bool now = m_pinned->toggle(path);
     const QString name = folderName();
-    if (now == was)
+    if (now == was) {
         m_ops->say(m_pinned->error().isEmpty() ? tr("The pinned folders could not be changed.")
                                                : m_pinned->error());
-    else
-        m_ops->say(now ? tr("Pinned “%1” to the sidebar.").arg(name)
-                       : tr("Unpinned “%1”.").arg(name));
+    } else {
+        // Said in a toast, whose Undo turns it back.
+        const auto back = [this, path, now] {
+            if (m_pinned->isPinned(path) == now)
+                m_pinned->toggle(path);
+            emit sidebarChanged();
+        };
+        m_ops->toastWith(now ? tr("Pinned “%1”").arg(name) : tr("Unpinned “%1”").arg(name), back);
+    }
     emit sidebarChanged();
 }
 

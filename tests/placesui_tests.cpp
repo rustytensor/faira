@@ -339,6 +339,10 @@ void PlacesUiTests::trashViewListsAndRestores()
     QVERIFY(Faira::Trash::put(root + u"/d"_s));
     ui.press(Qt::Key_R, Qt::ControlModifier);
     QTRY_COMPARE(UiHarness::shownNames(trash), (QStringList{ u"c.txt"_s, u"d"_s }));
+    // Empty Trash shows in the header while the trash holds anything; once it is placed there,
+    // a click on it.
+    QTRY_VERIFY(ui.view(u"emptyTrashButton"_s));
+    QTest::qWait(100);
     QVERIFY(clickItem(ui, ui.view(u"emptyTrashButton"_s)));
     QTRY_VERIFY(!ui.browser().question().isEmpty());
     QTest::qWait(200);
@@ -548,15 +552,16 @@ void PlacesUiTests::uiTrashAndDrivesInSidebar()
     QCOMPARE(UiHarness::shownNames(ui.view(u"drives"_s)), QStringList{ u"USB"_s });
     QCOMPARE(UiHarness::shownNames(ui.view(u"network"_s)), QStringList{ u"box"_s });
 
-    // Choosing Trash shows the trash view, with Restore and Empty Trash.
+    // Choosing Trash shows the trash view: Restore only once a row is chosen, Empty Trash only
+    // while it holds anything.
     QQuickItem *places = ui.view(u"places"_s);
     QVERIFY(places);
     const int trashRow = places->property("count").toInt() - 1;
     QCOMPARE(UiHarness::delegateAt(places, trashRow)->property("name").toString(), u"Trash"_s);
     QVERIFY(clickItem(ui, UiHarness::delegateAt(places, trashRow)));
     QTRY_VERIFY(shown(ui, u"trashView"_s));
-    QVERIFY(shown(ui, u"restoreButton"_s));
-    QVERIFY(shown(ui, u"emptyTrashButton"_s));
+    QVERIFY(!shown(ui, u"restoreButton"_s));
+    QCOMPARE(shown(ui, u"emptyTrashButton"_s), ui.browser().trash()->count() > 0);
     QVERIFY(!shown(ui, u"list"_s));
     QTRY_COMPARE(ui.browser().markedPlace(), trashRow);
 
@@ -616,11 +621,9 @@ void PlacesUiTests::uiSidebarSections()
 
     QVERIFY(ui.start({ root }));
     const QStringList places{ u"Home"_s, u"Documents"_s, u"Pictures"_s, u"Recent"_s, u"Trash"_s };
-    const QString hint = u"hint: Ctrl+D pins the folder you are in."_s;
-    // Recent is with the places, just before the Trash; Pinned holds only its hint.
+    // Recent is with the places, just before the Trash; with nothing pinned, no Pinned.
     QTRY_COMPARE(sidebarSections(ui).value(u"Places"_s), places);
-    QCOMPARE(sidebarSections(ui).value(u"Pinned"_s), QStringList{ hint });
-    QVERIFY(sidebarSections(ui).contains(u"Pinned"_s));
+    QVERIFY(!sidebarSections(ui).contains(u"Pinned"_s));
 
     // A pinned folder: Pinned holds it alone, and the places stay as they were.
     ui.press(Qt::Key_D, Qt::ControlModifier);
@@ -635,11 +638,11 @@ void PlacesUiTests::uiSidebarSections()
     QTRY_VERIFY(ui.view(u"recentPlace"_s)->property("marked").toBool());
     QCOMPARE(sidebarSections(ui).value(u"Places"_s), places);
 
-    // Unpinned again: the hint is back.
+    // Unpinned again: Pinned is gone.
     ui.press(Qt::Key_Left, Qt::AltModifier);
     QTRY_VERIFY(shown(ui, u"list"_s));
     ui.press(Qt::Key_D, Qt::ControlModifier);
-    QTRY_COMPARE(sidebarSections(ui).value(u"Pinned"_s), QStringList{ hint });
+    QTRY_VERIFY(!sidebarSections(ui).contains(u"Pinned"_s));
 
     QCOMPARE(ui.qmlWarnings(), QStringList());
     ui.stop();

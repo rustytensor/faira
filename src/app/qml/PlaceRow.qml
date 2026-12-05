@@ -18,10 +18,15 @@ Rectangle {
     property string whereFormat: qsTr("in %1")
     property string when
     property bool isFolder: false
+    // The names of the folder and the date texts, for a place that names them.
+    property string whereName
+    property string whenName
+    // Whether the place's cursor is drawn: a place may wait for a row to be chosen first.
+    property bool chosen: true
 
     signal menuAsked(real x, real y)
 
-    readonly property bool current: browser.placeRow === rowIndex
+    readonly property bool current: chosen && browser.placeRow === rowIndex
 
     Accessible.role: Accessible.ListItem
     Accessible.name: title
@@ -64,15 +69,17 @@ Rectangle {
             right: date.left; rightMargin: Theme.spacing
             verticalCenter: parent.verticalCenter
         }
+        objectName: row.whereName
         text: row.where.length > 0 ? row.whereFormat.arg(row.where) : ""
         textFormat: Text.PlainText
         elide: Text.ElideMiddle
-        color: Theme.textFaint
+        color: Theme.textMuted
         font.pixelSize: Theme.fontSmall
     }
 
     Text {
         id: date
+        objectName: row.whenName
         anchors { right: parent.right; rightMargin: Theme.spacing * 1.5; verticalCenter: parent.verticalCenter }
         text: row.when
         textFormat: Text.PlainText

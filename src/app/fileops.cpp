@@ -20,16 +20,16 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <utility>
+#include <cmath>
 
 using Faira::FileJob;
 
 namespace {
 
-// A job shows its progress once it has run this long, so quick ones do not flash a strip.
-constexpr int progressDelayMs = 400;
-// A job this big shows it at once: it will take a while.
-constexpr qint64 bigJobFiles = 1000;
-constexpr qint64 bigJobBytes = qint64(256) * 1024 * 1024;
+// A job shows its progress once it has run this long: work that ends within a second never
+// shows a strip at all.
+constexpr int progressDelayMs = 1000;
 // Messages go away on their own after this long.
 constexpr int messageMs = 8000;
 
@@ -332,6 +332,17 @@ QString FileOps::editingName() const
     return m_editingPath.isEmpty() ? QString() : QFileInfo(m_editingPath).fileName();
 }
 
+int FileOps::editingStem() const
+{
+    const QFileInfo info(m_editingPath);
+    const QString name = editingName();
+    const qsizetype dot = name.lastIndexOf(QLatin1Char('.'));
+    // A folder, a dot file (".bashrc") and a name without a dot are selected whole.
+    if (info.isDir() || dot <= 0)
+        return int(name.size());
+    return int(dot);
+}
+
 void FileOps::commitRename(const QString &name)
 {
     if (!editing())
@@ -376,6 +387,11 @@ void FileOps::cancelRename()
         return;
     m_editingPath.clear();
     emit editingChanged();
+}
+
+void FileOps::startJob(FileJob *job)
+{
+    run(job);
 }
 
 void FileOps::run(FileJob *job)
@@ -440,7 +456,9 @@ void FileOps::toastFor(const FileJob *job)
     }
     case FileJob::Kind::Copy:
     case FileJob::Kind::Move: {
-        const auto *transfer = static_cast<const Faira::TransferJob *>(job);
+        const auto *transfer = qobject_cast<const Faira::TransferJob *>(job);
+        if (!transfer)
+            break;
         const QString into = QDir::cleanPath(transfer->destination());
         const bool copy = job->kind() == FileJob::Kind::Copy;
         const QStringList done =
@@ -474,8 +492,27 @@ void FileOps::toastFor(const FileJob *job)
     if (text.isEmpty())
         return;
     m_toastText = text;
+    m_toastUndo = nullptr;
     ++m_toastSerial;
     emit toastChanged();
+}
+
+void FileOps::toastWith(const QString &text, std::function<void()> undo)
+{
+    m_toastText = text;
+    m_toastUndo = std::move(undo);
+    ++m_toastSerial;
+    emit toastChanged();
+}
+
+void FileOps::undoToast()
+{
+    if (m_toastUndo) {
+        const std::function<void()> undo = std::exchange(m_toastUndo, nullptr);
+        undo();
+        return;
+    }
+    this->undo();
 }
 
 void FileOps::reportFailures(FileJob *job)
@@ -513,8 +550,7 @@ void FileOps::updateProgress()
     if (!job && m_shown)
         show = true;
     if (job) {
-        show = m_showProgress || m_runningFor.elapsed() >= progressDelayMs
-                || job->filesTotal() >= bigJobFiles || job->bytesTotal() >= bigJobBytes;
+        show = m_showProgress || m_runningFor.elapsed() >= progressDelayMs;
     }
     m_showProgress = show;
     emit progressChanged();
@@ -528,6 +564,11 @@ QString FileOps::progressTitle() const
                                         : tr("Copying %1 items").arg(count(m_shown->itemsTotal));
     if (!job)
         return { };
+    // A copy that is not a transfer of paths (the window's stand-in job): how many, no more.
+    if ((job->kind() == FileJob::Kind::Copy || job->kind() == FileJob::Kind::Move)
+        && !qobject_cast<const Faira::TransferJob *>(job))
+        return job->filesTotal() == 1 ? tr("Copying 1 item")
+                                      : tr("Copying %1 items").arg(count(job->filesTotal()));
     // How many: "1 item", "3 items", or just "items" while they are still being counted.
     const qint64 files = job->filesTotal();
     const QString n = count(files);
@@ -580,22 +621,22 @@ QString FileOps::progressTitle() const
 QString FileOps::progressDetail() const
 {
     const FileJob *job = runningJob();
-    if (!job && m_shown) {
-        QString text = tr("%1 of %2").arg(count(m_shown->itemsDone), count(m_shown->itemsTotal));
-        if (m_shown->bytesTotal > 0)
-            text += QStringLiteral("  ·  ")
-                    + tr("%1 of %2").arg(bytes(m_shown->bytesDone), bytes(m_shown->bytesTotal));
-        return text;
-    }
-    if (!job)
+    if (!job && !m_shown)
         return { };
-    if (job->stopRequested())
+    if (job && job->stopRequested())
         return tr("Stopping…");
-    QString text = tr("%1 of %2").arg(count(job->filesDone()), count(job->filesTotal()));
-    if (job->bytesTotal() > 0)
-        text += QStringLiteral("  ·  ")
-                + tr("%1 of %2").arg(bytes(job->bytesDone()), bytes(job->bytesTotal()));
-    return text;
+    // How far, and how long is left: "42 %, 3 s left". The time left is the shown one, or else
+    // worked out from the time run so far once a little is done.
+    const double fraction = progressFraction();
+    const QString percent = tr("%1 %").arg(qRound(fraction * 100));
+    int left = -1;
+    if (!job) {
+        left = m_shown->secondsLeft;
+    } else if (fraction >= 0.02 && fraction < 1) {
+        const double elapsed = double(m_runningFor.elapsed()) / 1000.0;
+        left = int(std::ceil(elapsed * (1 - fraction) / fraction));
+    }
+    return left < 0 ? percent : tr("%1, %n s left", "", left).arg(percent);
 }
 
 double FileOps::progressFraction() const

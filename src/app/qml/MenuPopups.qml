@@ -84,7 +84,7 @@ Item {
 
                     delegate: Item {
                         id: entry
-                        objectName: "menuItem"
+                        objectName: separator ? "menuSeparator" : "menuItem"
 
                         required property var modelData
                         required property int index
@@ -98,6 +98,12 @@ Item {
                         readonly property bool separator: modelData.separator
                         readonly property bool submenu: modelData.submenu
                         readonly property bool current: level.current === index
+                        // Drawn highlighted: the row the pointer or the keys are on.
+                        readonly property bool highlighted: current && usable && !separator
+                        readonly property string text: label
+
+                        // A row that cannot be used takes no pointer and is never highlighted.
+                        enabled: usable
 
                         width: column.width
                         height: separator ? Theme.spacing : Theme.menuRowHeight
@@ -120,7 +126,7 @@ Item {
                         }
 
                         Rectangle {
-                            visible: !entry.separator && entry.current
+                            visible: entry.highlighted
                             anchors { fill: parent; leftMargin: 4; rightMargin: 4 }
                             radius: Theme.radiusSmall
                             color: Theme.cursorRow
@@ -151,7 +157,7 @@ Item {
                             text: entry.shortcut
                             enabled: entry.usable
                             color: Theme.textMuted
-                            font.pixelSize: Theme.fontSmall
+                            font.pixelSize: Theme.fontTiny
                         }
 
                         ChromeIcon {

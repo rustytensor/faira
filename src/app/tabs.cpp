@@ -6,6 +6,7 @@
 #include "preferences.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QQmlEngine>
 
 #include <algorithm>
@@ -73,6 +74,21 @@ QStringList Tabs::titles() const
 }
 
 QString Tabs::titleOf(const Browser *browser) const
+{
+    // Two tabs on folders of the same name add the name of the folder that holds each:
+    // "Documents (a)", "Documents (b)".
+    const QString title = plainTitleOf(browser);
+    for (const Browser *other : m_tabs) {
+        if (other == browser || plainTitleOf(other) != title || other->folder() == browser->folder()
+            || !other->place().isEmpty() || !browser->place().isEmpty())
+            continue;
+        const QString parent = QFileInfo(QDir::cleanPath(browser->folder())).dir().dirName();
+        return parent.isEmpty() ? title : tr("%1 (%2)").arg(title, parent);
+    }
+    return title;
+}
+
+QString Tabs::plainTitleOf(const Browser *browser) const
 {
     if (browser->place().isEmpty()) {
         const QString folder = browser->folder();
@@ -214,12 +230,14 @@ void Tabs::tellCount()
     for (Browser *browser : std::as_const(m_tabs))
         browser->setTabCount(count());
     emit countChanged();
+    // A tab come or gone can make two titles alike, or tell them apart no more.
+    if (!m_tabs.isEmpty())
+        emit dataChanged(index(0), index(count() - 1), { TitleRole, Qt::DisplayRole });
 }
 
 void Tabs::titleChanged(Browser *browser)
 {
-    const qsizetype row = m_tabs.indexOf(browser);
-    if (row >= 0)
-        emit dataChanged(index(int(row)), index(int(row)),
-                         { TitleRole, FolderRole, Qt::DisplayRole });
+    // Every title, as one tab's folder can change how another is told apart from it.
+    if (m_tabs.contains(browser))
+        emit dataChanged(index(0), index(count() - 1), { TitleRole, FolderRole, Qt::DisplayRole });
 }

@@ -96,6 +96,9 @@ class Browser : public QObject
     // placeRow is the row its keys are on, or -1.
     Q_PROPERTY(QString place READ place NOTIFY placeChanged)
     Q_PROPERTY(int placeRow READ placeRow WRITE setPlaceRow NOTIFY placeRowChanged)
+    // A row of the place was chosen, by a click or a key, since it was shown: the actions on a
+    // chosen row (the trash's Restore and Delete for Good) show only then.
+    Q_PROPERTY(bool placeChosen READ placeChosen NOTIFY placeRowChanged)
     Q_PROPERTY(Faira::TrashModel *trash READ trash CONSTANT)
     Q_PROPERTY(Faira::RecentFiles *recent READ recent CONSTANT)
     // The previous versions of the file or folder the keys are on, from the snapshots above it.
@@ -218,6 +221,7 @@ public:
     // The trash view and the recent files (browserplaces.cpp).
     QString place() const { return m_place; }
     int placeRow() const { return m_placeRow; }
+    bool placeChosen() const { return m_placeChosen && m_placeRow >= 0; }
     void setPlaceRow(int row);
     Faira::TrashModel *trash() const { return m_trash.get(); }
     Faira::RecentFiles *recent() const { return m_recent.get(); }
@@ -701,6 +705,7 @@ private:
     std::unique_ptr<Faira::RecentFiles> m_recent;
     QString m_place;
     int m_placeRow = -1;
+    bool m_placeChosen = false;
     QString m_placeRowPath; // the path the place's keys are on, kept as its rows change
     std::unique_ptr<Faira::VersionModel> m_versions;
     QString m_versionsOf;

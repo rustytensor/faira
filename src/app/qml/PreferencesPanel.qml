@@ -88,11 +88,36 @@ Rectangle {
             font.weight: Font.DemiBold
         }
 
-        Text {
-            anchors { right: parent.right; rightMargin: Theme.spacing * 2; baseline: title.baseline }
-            text: qsTr("Up, Down or Tab choose · Left, Right change · Space turns · Esc closes")
-            color: Theme.textMuted
-            font.pixelSize: Theme.fontSmall
+        // The keys of the panel, under the pointer on a small "?".
+        Rectangle {
+            id: keysHelp
+            objectName: "preferencesKeys"
+            anchors { right: parent.right; rightMargin: Theme.spacing * 2; verticalCenter: title.verticalCenter }
+            width: 24
+            height: 24
+            radius: width / 2
+            color: keysHover.hovered ? Theme.hoverRow : Theme.none
+            border.width: 1
+            border.color: Theme.outline
+
+            Accessible.role: Accessible.StaticText
+            Accessible.name: keysTip.text
+
+            Text {
+                anchors.centerIn: parent
+                text: "?"
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.DemiBold
+            }
+
+            HoverHandler { id: keysHover }
+            HoverTip {
+                id: keysTip
+                target: keysHelp
+                shown: keysHover.hovered
+                text: qsTr("Up, Down or Tab choose · Left, Right change · Space turns · Esc closes")
+            }
         }
 
         // The pages, as tabs. The keys reach them as the row above the first option (the cursor

@@ -3,16 +3,24 @@
 
 import QtQuick
 
-// Along the bottom while a long file operation runs: what it does, how far it is, and Stop.
+// The bottom slot while a file operation has run more than a second: one line on the page's
+// colour, with a thin line above: what it does ("Copying 3 items to “Backup”"), the track, how
+// far and how long is left ("42 %, 3 s left"), and Stop. Work that ends within a second never
+// shows it.
 Rectangle {
     id: strip
     objectName: "progress"
 
     required property FileOps ops
+    // Wanted now; the error band, before it in the slot, may hold the slot meanwhile.
+    readonly property bool wanted: ops.showProgress
+    property bool held: false
 
-    visible: ops.showProgress
-    implicitHeight: visible ? Theme.stripHeight : 0
-    color: Theme.strip
+    height: Theme.slotHeight
+    color: Theme.background
+    opacity: wanted && !held ? 1 : 0
+    visible: opacity > 0
+    Behavior on opacity { NumberAnimation { duration: Theme.appear; easing.type: Easing.OutCubic } }
 
     Accessible.role: Accessible.ProgressBar
     Accessible.name: ops.progressTitle
@@ -24,50 +32,44 @@ Rectangle {
         color: Theme.divider
     }
 
-    Column {
+    Text {
+        id: title
+        anchors { left: parent.left; leftMargin: Theme.spacing * 1.5; verticalCenter: parent.verticalCenter }
+        width: Math.min(implicitWidth, strip.width * 0.4)
+        text: strip.ops.progressTitle
+        elide: Text.ElideMiddle
+        color: Theme.text
+        font.pixelSize: Theme.fontNormal
+    }
+
+    Rectangle {
+        id: track
+        objectName: "progressTrack"
         anchors {
-            left: parent.left; leftMargin: Theme.spacing * 1.5
-            right: stop.left; rightMargin: Theme.spacing * 1.5
+            left: title.right; leftMargin: Theme.spacing
+            right: detail.left; rightMargin: Theme.spacing
             verticalCenter: parent.verticalCenter
         }
-        spacing: 6
-
-        Item {
-            width: parent.width
-            height: title.implicitHeight
-
-            Text {
-                id: title
-                anchors { left: parent.left; right: detail.left; rightMargin: Theme.spacing }
-                text: strip.ops.progressTitle
-                elide: Text.ElideMiddle
-                color: Theme.text
-                font.pixelSize: Theme.fontNormal
-            }
-            Text {
-                id: detail
-                objectName: "progressDetail"
-                anchors.right: parent.right
-                text: strip.ops.progressDetail
-                color: Theme.textMuted
-                font.pixelSize: Theme.fontSmall
-            }
-        }
+        height: 6
+        radius: 3
+        color: Theme.track
 
         Rectangle {
-            width: parent.width
-            height: 4
-            radius: Theme.radiusSmall
-            color: Theme.track
-
-            Rectangle {
-                width: parent.width * strip.ops.progressFraction
-                height: parent.height
-                radius: Theme.radiusSmall
-                color: Theme.accent
-                Behavior on width { NumberAnimation { duration: 120 } }
-            }
+            width: parent.width * strip.ops.progressFraction
+            height: parent.height
+            radius: parent.radius
+            color: Theme.accent
+            Behavior on width { NumberAnimation { duration: Theme.appear } }
         }
+    }
+
+    Text {
+        id: detail
+        objectName: "progressDetail"
+        anchors { right: stop.left; rightMargin: Theme.spacing; verticalCenter: parent.verticalCenter }
+        text: strip.ops.progressDetail
+        color: Theme.textMuted
+        font.pixelSize: Theme.fontSmall
     }
 
     Rectangle {
@@ -75,18 +77,21 @@ Rectangle {
         objectName: "stopButton"
 
         anchors { right: parent.right; rightMargin: Theme.spacing * 1.5; verticalCenter: parent.verticalCenter }
-        width: 76
-        height: Theme.buttonHeight
-        radius: Theme.radius
-        color: stopMouse.containsMouse ? Theme.buttonHover : Theme.button
+        width: stopLabel.implicitWidth + Theme.spacing * 2
+        height: 28
+        radius: Theme.radiusSmall
+        color: stopMouse.containsMouse ? Theme.hoverRow : Theme.background
+        border.width: 1
+        border.color: Theme.outline
         Behavior on color { ColorAnimation { duration: Theme.quick } }
-        opacity: strip.ops.stopping ? 0.5 : 1
+        opacity: strip.ops.stopping ? 0.55 : 1
 
         Accessible.role: Accessible.Button
-        Accessible.name: strip.ops.stopping ? qsTr("Stopping") : qsTr("Stop")
+        Accessible.name: stopLabel.text
         Accessible.onPressAction: if (!strip.ops.stopping) strip.ops.stop()
 
         Text {
+            id: stopLabel
             anchors.centerIn: parent
             text: strip.ops.stopping ? qsTr("Stopping") : qsTr("Stop")
             color: Theme.text

@@ -70,4 +70,34 @@ Rectangle {
         browser: area.browser
         visible: area.browser.searchShown
     }
+
+    // Nothing to show, said once in the middle: a search that found nothing, no recent files,
+    // an empty trash, an empty folder.
+    EmptyState {
+        readonly property string kind: {
+            const b = area.browser
+            if (b.searchShown)
+                return b.searchText.length > 0 && !b.search.running && b.search.message.length === 0
+                        && b.search.count === 0 ? "search" : ""
+            if (b.place === "recent")
+                return b.recent.count === 0 ? "recent" : ""
+            if (b.place === "trash")
+                return b.trash.count === 0 ? "trash" : ""
+            if (b.place.length > 0)
+                return ""
+            return b.model.count === 0 && !b.model.loading && b.model.error.length === 0 ? "folder" : ""
+        }
+
+        anchors.centerIn: parent
+        visible: kind.length > 0
+        icon: ({ search: "search", recent: "recent", trash: "trash" })[kind] ?? "folder"
+        title: kind === "search" ? qsTr("Nothing matches “%1”").arg(area.browser.searchText)
+             : kind === "recent" ? qsTr("No recent files")
+             : kind === "trash" ? qsTr("The trash is empty")
+             : qsTr("This folder is empty")
+        hint: kind === "search" ? qsTr("Try fewer letters, or search in contents")
+            : kind === "recent" ? qsTr("Files you open show here")
+            : kind === "trash" ? qsTr("Things you delete wait here")
+            : qsTr("Drop files here or press Ctrl+Shift+N")
+    }
 }

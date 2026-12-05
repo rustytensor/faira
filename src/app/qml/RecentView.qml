@@ -18,11 +18,13 @@ Rectangle {
     Item {
         id: bar
         anchors { top: parent.top; left: parent.left; right: parent.right }
-        height: Theme.rowHeight
+        // With no recent files the content area's empty state says so instead.
+        visible: list.count > 0
+        height: visible ? Theme.rowHeight : 0
 
         Text {
             anchors { left: parent.left; leftMargin: Theme.spacing * 1.5; verticalCenter: parent.verticalCenter }
-            text: list.count === 0 ? qsTr("No files were used lately.") : qsTr("Used lately, newest first")
+            text: qsTr("Used lately, newest first")
             color: Theme.textFaint
             font.pixelSize: Theme.fontSmall
         }

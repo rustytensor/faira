@@ -252,7 +252,8 @@ bool Actions::entryEnabled(const Entry &entry) const
 
 bool Actions::selectable(const Entry &entry) const
 {
-    return entry.kind != Entry::Separator;
+    // A row that cannot be used now is never highlighted, by the pointer or the keys.
+    return entry.kind != Entry::Separator && entryEnabled(entry);
 }
 
 QVariantList Actions::levels() const
@@ -323,12 +324,12 @@ QVariantList Actions::shortcutList() const
     return list;
 }
 
-void Actions::openLevel(const QList<Entry> &entries, int parentRow)
+void Actions::openLevel(const QList<Entry> &entries, int parentRow, bool highlightFirst)
 {
     Level level;
     level.entries = entries;
     level.parentRow = parentRow;
-    for (int i = 0; i < entries.size(); ++i) {
+    for (int i = 0; highlightFirst && i < entries.size(); ++i) {
         if (selectable(entries.at(i))) {
             level.current = i;
             break;
@@ -349,7 +350,7 @@ void Actions::openBarMenu(int index)
     m_mouseSeen = false;
     m_barMenu = index;
     m_menuPoint = QPointF(-1, -1);
-    openLevel(m_menus.at(index).second, -1);
+    openLevel(m_menus.at(index).second, -1, false);
     emit menuChanged();
 }
 
@@ -375,13 +376,16 @@ void Actions::hoverBarMenu(int index, qreal x, qreal y)
     }
 }
 
-void Actions::openAllMenus(qreal x, qreal y)
+void Actions::openAllMenus(qreal x, qreal y, qreal pointerX, qreal pointerY)
 {
     QList<Entry> entries;
     entries.reserve(m_menus.size());
     for (const auto &[title, children] : std::as_const(m_menus))
         entries.append(Entry::submenu(QStringLiteral("menu-") + title, title, children));
     openMenu(entries, QPointF(x, y));
+    // The pointer is on the button that opened it: moving from there onto a row counts.
+    m_mouseSeen = true;
+    m_lastMouse = QPointF(pointerX, pointerY);
 }
 
 void Actions::openContextMenu(bool onFile, QPointF at)
@@ -392,10 +396,13 @@ void Actions::openContextMenu(bool onFile, QPointF at)
 void Actions::openMenu(const QList<Entry> &entries, QPointF at)
 {
     m_levels.clear();
-    m_mouseSeen = false;
+    // A menu opened at a point (a right click) opens where the pointer is: moving from there
+    // counts. One opened from the keys has not seen the pointer yet.
+    m_mouseSeen = at.x() >= 0;
+    m_lastMouse = at;
     m_barMenu = -1;
     m_menuPoint = at;
-    openLevel(entries, -1);
+    openLevel(entries, -1, false);
     emit menuChanged();
 }
 
@@ -424,7 +431,7 @@ void Actions::hover(int level, int row, qreal x, qreal y)
     m_levels.resize(level + 1);
     m_levels[level].current = row;
     if (entries.at(row).kind == Entry::Submenu)
-        openLevel(childrenOf(entries.at(row)), row);
+        openLevel(childrenOf(entries.at(row)), row, false);
     emit menuChanged();
 }
 
@@ -441,7 +448,7 @@ void Actions::choose(int level, int row)
     if (entry.kind == Entry::Submenu) {
         m_levels.resize(level + 1);
         m_levels[level].current = row;
-        openLevel(childrenOf(entry), row);
+        openLevel(childrenOf(entry), row, true);
         emit menuChanged();
         return;
     }

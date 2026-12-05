@@ -40,6 +40,7 @@ void Browser::setPlace(const QString &place)
     const bool leftVersions = m_place == versionsPlace;
     m_place = place;
     m_placeRow = -1;
+    m_placeChosen = false;
     m_placeRowPath.clear();
     if (leftVersions) {
         // The versions follow the keys again.
@@ -144,6 +145,8 @@ void Browser::clickPlaceRow(int row)
     if (somethingInFront())
         return;
     setSidebarFocus(false);
+    m_placeChosen = true;
+    m_placeRow = -2; // told again, so the row shows as chosen
     setPlaceRow(row);
 }
 

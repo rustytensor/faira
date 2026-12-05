@@ -6,10 +6,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 
 // The column on the left: the places (home, the user folders, the recent files, the trash), the
-// pinned folders, shared with GTK file dialogs (or a hint when there are none), the drives the
-// person mounted, each with an eject mark, and the servers connected (Connect to Server). The
-// place shown is marked; with the keys in the sidebar (Tab), its cursor shows too. A section
-// with nothing in it is not shown.
+// pinned folders, shared with GTK file dialogs, the drives the person mounted, each with an
+// eject mark under the pointer, and the servers connected (Connect to Server). The place shown
+// is marked; with the keys in the sidebar (Tab), its cursor shows too. A section with nothing in
+// it is not shown, Pinned included: it appears with the first folder pinned (Ctrl+D).
 Rectangle {
     id: sidebar
     objectName: "sidebar"
@@ -50,6 +50,7 @@ Rectangle {
         Accessible.onPressAction: sidebar.browser.openSidebarRow(first + index)
 
         readonly property bool marked: index === markedRow
+        readonly property bool hovered: mouse.containsMouse
         readonly property bool current: sidebar.browser.sidebarFocus
                                         && sidebar.browser.sidebarCursor === first + index
 
@@ -140,14 +141,19 @@ Rectangle {
                 }
             }
 
-            Heading { text: qsTr("Pinned") }
+            Heading {
+                objectName: "pinnedHeading"
+                visible: sidebar.browser.pinned.count > 0
+                text: qsTr("Pinned")
+            }
 
             ListView {
                 id: pinned
                 objectName: "pinned"
+                visible: count > 0
                 x: Theme.spacing / 2
                 width: parent.width - Theme.spacing
-                height: contentHeight
+                height: visible ? contentHeight : 0
                 interactive: false
                 model: sidebar.browser.pinned
                 currentIndex: sidebar.browser.markedPin
@@ -156,17 +162,6 @@ Rectangle {
                     first: sidebar.browser.places.count
                     markedRow: sidebar.browser.markedPin
                 }
-            }
-
-            Text {
-                visible: sidebar.browser.pinned.count === 0
-                width: parent.width
-                leftPadding: Theme.spacing * 1.5
-                rightPadding: Theme.spacing * 1.5
-                text: qsTr("Ctrl+D pins the folder you are in.")
-                wrapMode: Text.Wrap
-                color: Theme.textMuted
-                font.pixelSize: Theme.fontSmall
             }
 
             Heading {
@@ -192,10 +187,12 @@ Rectangle {
                     markedRow: sidebar.browser.markedDrive
                     rightSpace: eject.width + Theme.spacing / 2
 
-                    // Eject: a drawn mark in a 24 px square to hit.
+                    // Eject: a drawn mark in a 24 px square to hit, shown while the pointer or
+                    // the keys are on the drive's row.
                     Item {
                         id: eject
                         objectName: "eject"
+                        visible: driveRow.hovered || driveRow.current || ejectMouse.containsMouse
                         anchors { right: parent.right; rightMargin: Theme.spacing - 4; verticalCenter: parent.verticalCenter }
                         width: 24
                         height: 24

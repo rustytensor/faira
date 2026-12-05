@@ -5,19 +5,23 @@ import QtQuick
 
 // A short note after an action (moved to the trash, pasted, a new folder, restored), with Undo:
 // a card at the bottom of the files, in the middle. It stays six seconds, longer while the pointer
-// is on it; a new one takes its place. Undo does Edit > Undo, which undoes that action.
+// is on it; a new one takes its place. Undo undoes that action (Edit > Undo for a file
+// operation; a pin is unpinned).
 Rectangle {
     id: toast
     objectName: "toast"
 
     required property Browser browser
-    // Shown now (it fades in and out; `visible` follows the fade).
+    // Raised and not yet gone (it fades in and out; `visible` follows the fade).
     property bool shown: false
+    // Something before it in the bottom slot (the error band, the progress strip) holds the
+    // slot: the toast waits, and its six seconds start once it shows.
+    property bool held: false
 
     function dismiss() { shown = false }
     function undoIt() {
         dismiss()
-        browser.actions.trigger("undo")
+        browser.ops.undoToast()
     }
 
     // The widest it may be: the files less a margin on each side.
@@ -29,7 +33,7 @@ Rectangle {
     color: Theme.card
     border.color: Theme.cardBorder
     border.width: 1
-    opacity: shown ? 1 : 0
+    opacity: shown && !held ? 1 : 0
     visible: opacity > 0
     Behavior on opacity { NumberAnimation { duration: Theme.appear; easing.type: Easing.OutCubic } }
 
@@ -46,11 +50,13 @@ Rectangle {
         }
     }
 
+    onHeldChanged: if (!held && shown) stay.restart()
+
     Timer {
         id: stay
         interval: Theme.toastTime
         onTriggered: {
-            if (hover.hovered)
+            if (hover.hovered || toast.held)
                 restart()
             else
                 toast.dismiss()

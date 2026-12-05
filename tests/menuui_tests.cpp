@@ -283,7 +283,8 @@ void MenuUiTests::uiContextMenu()
         u"Open"_s,   u"Open With"_s,     u"Cut"_s,         u"Copy"_s,
         u"Rename"_s, u"Move to Trash"_s, u"Change Icon"_s, u"Properties"_s
     };
-    const QStringList onEmpty = { u"New Folder"_s, u"Paste"_s, u"Hidden Files"_s, u"Sort By"_s };
+    const QStringList onEmpty = { u"New Folder"_s, u"Paste"_s, u"Pin to Sidebar"_s,
+                                  u"Hidden Files"_s, u"Sort By"_s };
 
     // The Menu key on a file, and Shift+F10 the same.
     ui.press(Qt::Key_Menu);
@@ -317,6 +318,9 @@ void MenuUiTests::uiContextMenu()
     // Choosing Rename, by keys, starts the name editor on the file.
     ui.press(Qt::Key_Menu);
     QTRY_VERIFY(level(ui, 0));
+    // Nothing highlighted until an arrow key; Down starts at the first row.
+    QCOMPARE(currentRow(ui, 0), QString());
+    ui.press(Qt::Key_Down);
     QCOMPARE(currentRow(ui, 0), u"Open"_s);
     for (int i = 0; i < 10 && currentRow(ui, 0) != u"Rename"_s; ++i)
         ui.press(Qt::Key_Down);

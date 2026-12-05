@@ -3,17 +3,20 @@
 
 import QtQuick
 
-// A short message along the bottom: what could not be done, and why. It goes by itself, with
-// Escape, or with its close mark.
+// The error band, first in the bottom slot of the files: what could not be done, and why, on a
+// wash of the danger colour. It goes by itself, with Escape, or with Dismiss.
 Rectangle {
     id: bar
     objectName: "message"
 
     required property FileOps ops
+    readonly property bool wanted: ops.message.length > 0
 
-    visible: ops.message.length > 0
-    implicitHeight: visible ? Math.max(Theme.rowHeight + 8, text.implicitHeight + 16) : 0
-    color: Theme.notice
+    height: Theme.slotHeight
+    color: Theme.dangerWash
+    opacity: wanted ? 1 : 0
+    visible: opacity > 0
+    Behavior on opacity { NumberAnimation { duration: Theme.appear; easing.type: Easing.OutCubic } }
 
     Accessible.role: Accessible.AlertMessage
     Accessible.name: ops.message
@@ -23,29 +26,41 @@ Rectangle {
         objectName: "messageText"
         anchors {
             left: parent.left; leftMargin: Theme.spacing * 1.5
-            right: close.left; rightMargin: Theme.spacing
+            right: dismiss.left; rightMargin: Theme.spacing
             verticalCenter: parent.verticalCenter
         }
         text: bar.ops.message
-        wrapMode: Text.Wrap
-        color: Theme.noticeText
+        elide: Text.ElideRight
+        color: Theme.text
         font.pixelSize: Theme.fontNormal
     }
 
-    Text {
-        id: close
+    Rectangle {
+        id: dismiss
+        objectName: "messageDismiss"
         anchors { right: parent.right; rightMargin: Theme.spacing * 1.5; verticalCenter: parent.verticalCenter }
-        text: "×"
-        color: closeMouse.containsMouse ? Theme.text : Theme.noticeText
-        font.pixelSize: Theme.fontLarge
+        width: dismissLabel.implicitWidth + Theme.spacing * 2
+        height: 28
+        radius: Theme.radiusSmall
+        color: dismissMouse.containsMouse ? Theme.hoverRow : Theme.none
+        border.width: 1
+        border.color: Theme.outline
 
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("Dismiss the message")
         Accessible.onPressAction: bar.ops.dismissMessage()
 
+        Text {
+            id: dismissLabel
+            anchors.centerIn: parent
+            text: qsTr("Dismiss")
+            color: Theme.text
+            font.pixelSize: Theme.fontNormal
+        }
+
         MouseArea {
-            id: closeMouse
-            anchors { fill: parent; margins: -6 }
+            id: dismissMouse
+            anchors.fill: parent
             hoverEnabled: true
             onClicked: bar.ops.dismissMessage()
         }

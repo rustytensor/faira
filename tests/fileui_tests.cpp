@@ -12,7 +12,6 @@
 #include <QClipboard>
 #include <QDir>
 #include <QDirIterator>
-#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -169,11 +168,12 @@ void FileUiTests::uiRenameWithF2()
     QTRY_COMPARE(UiHarness::shownNames(list), (QStringList{ u"a.txt"_s, u"b.txt"_s }));
     QTRY_COMPARE(UiHarness::currentName(list), u"a.txt"_s);
 
-    // F2, a new name, Return.
+    // F2 (the stem chosen, the extension kept), a new stem, Return.
     ui.press(Qt::Key_F2);
     QTRY_VERIFY(ui.view(u"renameField"_s));
     QCOMPARE(textOf(ui.view(u"renameField"_s)), u"a.txt"_s);
-    ui.type(u"z.txt"_s);
+    QCOMPARE(ui.view(u"renameField"_s)->property("selectedText").toString(), u"a"_s);
+    ui.type(u"z"_s);
     ui.press(Qt::Key_Return);
     QTRY_COMPARE(UiHarness::shownNames(list), (QStringList{ u"b.txt"_s, u"z.txt"_s }));
     QTRY_COMPARE(UiHarness::currentName(list), u"z.txt"_s);
@@ -191,10 +191,11 @@ void FileUiTests::uiRenameWithF2()
     QCOMPARE(UiHarness::currentName(list), u"z.txt"_s);
     QCOMPARE(root.entryList(QDir::Files), (QStringList{ u"b.txt"_s, u"z.txt"_s }));
 
-    // A name already taken: a message, nothing renamed.
+    // A name already taken: a message, nothing renamed. (The stem is typed over; the
+    // extension stays.)
     ui.press(Qt::Key_F2);
     QTRY_VERIFY(ui.view(u"renameField"_s));
-    ui.type(u"b.txt"_s);
+    ui.type(u"b"_s);
     ui.press(Qt::Key_Return);
     QTRY_VERIFY(ui.view(u"message"_s));
     QVERIFY2(textOf(ui.item(u"messageText"_s)).contains(u"“b.txt”"_s),
@@ -445,18 +446,13 @@ void FileUiTests::uiLongCopyCanBeStopped()
     ui.press(Qt::Key_Return);
     QCOMPARE(ui.browser().folder(), dest);
 
-    QElapsedTimer clock;
-    clock.start();
+    // Stopped once it is under way, as the strip's Stop does (clicking it is tested on a job of
+    // a set length in polishui_tests: a real copy may well end before the strip's second).
     ui.press(Qt::Key_V, Qt::ControlModifier);
-    QQuickItem *stop = nullptr;
-    while (!(stop = ui.view(u"stopButton"_s)) && clock.elapsed() < 1000)
-        QTest::qWait(5);
-    QVERIFY2(stop, "no progress with a Stop button within 1 s");
-    QVERIFY(ui.view(u"progress"_s));
-    qInfo("progress shown after %lld ms", clock.elapsed());
-
-    const QPointF centre = stop->mapToScene(QPointF(stop->width() / 2, stop->height() / 2));
-    QTest::mouseClick(ui.window(), Qt::LeftButton, Qt::NoModifier, centre.toPoint());
+    const QString copies = dest + u"/src"_s;
+    for (int i = 0; i < 5000 && !(QDir(copies).exists() && !QDir(copies).isEmpty()); ++i)
+        QTest::qWait(1);
+    ui.browser().ops()->stop();
 
     QTRY_VERIFY_WITH_TIMEOUT(!ui.view(u"progress"_s), 2000);
     QTRY_COMPARE(ui.browser().ops()->queue().activeCount(), 0);

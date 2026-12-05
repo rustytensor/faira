@@ -6,6 +6,7 @@
 #include "appwindow.h"
 #include "browser.h"
 #include "dates.h"
+#include "filejob.h"
 #include "fileops.h"
 #include "foldermodel.h"
 
@@ -14,6 +15,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QThread>
+#include <QElapsedTimer>
 #include <QFont>
 #include <QFontInfo>
 #include <QHash>
@@ -47,6 +50,47 @@ constexpr int LongestWait = 60000;
 constexpr int AfterKeyMs = 50;
 constexpr int AfterPointerMs = 120;
 constexpr int AfterOpenMs = 200;
+// The shortest and the longest stand-in job, in seconds.
+constexpr double ShortestJob = 0.1;
+constexpr double LongestJob = 60;
+
+// A stand-in for a copy of three items, 3 MB in all, that takes `seconds`: it reports its
+// progress as a copy does and changes nothing on disk. Run through the window's file operations,
+// it shows what a copy of that length shows (the strip after a second, the bottom slot).
+class PacedJob : public Faira::FileJob
+{
+public:
+    explicit PacedJob(double seconds) : m_ms(qint64(seconds * 1000)) { }
+
+    Kind kind() const override { return Kind::Copy; }
+
+protected:
+    void run() override
+    {
+        constexpr qint64 Files = 3;
+        constexpr qint64 Bytes = 3 * 1024 * 1024;
+        constexpr qint64 TickMs = 25;
+        setTotals(Files, Bytes);
+        QElapsedTimer clock;
+        clock.start();
+        qint64 bytesDone = 0;
+        qint64 filesDone = 0;
+        while (!stopRequested()) {
+            const qint64 at = std::min(clock.elapsed(), m_ms);
+            const qint64 bytes = Bytes * at / std::max<qint64>(m_ms, 1);
+            const qint64 files = Files * at / std::max<qint64>(m_ms, 1);
+            addDone(files - filesDone, bytes - bytesDone);
+            bytesDone = bytes;
+            filesDone = files;
+            if (at >= m_ms)
+                break;
+            QThread::msleep(TickMs);
+        }
+    }
+
+private:
+    qint64 m_ms;
+};
 
 // The steps, and the ones that are run without a window.
 const QStringList verbs = {
@@ -56,7 +100,7 @@ const QStringList verbs = {
     QStringLiteral("clickname"), QStringLiteral("rclickname"), QStringLiteral("wait"),
     QStringLiteral("now"),       QStringLiteral("progress"),   QStringLiteral("items"),
     QStringLiteral("pixels"),    QStringLiteral("roles"),      QStringLiteral("texts"),
-    QStringLiteral("shot")
+    QStringLiteral("shot"),      QStringLiteral("job")
 };
 
 // The verb of a step: its one key that names a step ("props" goes with "items").
@@ -338,6 +382,11 @@ QJsonObject UiSession::parse(const QString &line, QString *error)
             || !p.value(QLatin1String("total")).isDouble()
             || !isPoint(p.value(QLatin1String("items"))))
             return refuse(QStringLiteral("progress takes done, total and items"));
+    } else if (verb == QLatin1String("job")) {
+        const QJsonValue seconds = value.toObject().value(QLatin1String("seconds"));
+        if (!value.isObject() || !seconds.isDouble() || seconds.toDouble() < ShortestJob
+            || seconds.toDouble() > LongestJob)
+            return refuse(QStringLiteral("a job takes seconds, 0.1 to 60"));
     } else if (verb == QLatin1String("items")) {
         if (!value.isArray()
             || (step.contains(QLatin1String("props"))
@@ -530,6 +579,10 @@ bool UiSession::step(const QJsonObject &step)
                                                qint64(p.value(QLatin1String("total")).toDouble()),
                                                items.x(), items.y(),
                                                p.value(QLatin1String("seconds_left")).toInt(-1));
+        QTest::qWait(AfterKeyMs);
+    } else if (verb == QLatin1String("job")) {
+        const double seconds = value.toObject().value(QLatin1String("seconds")).toDouble();
+        m_app->browser().ops()->startJob(new PacedJob(seconds));
         QTest::qWait(AfterKeyMs);
     } else if (verb == QLatin1String("items")) {
         QStringList names;

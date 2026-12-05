@@ -3,24 +3,28 @@
 
 import QtQuick
 
-// The field a name is edited in, in place of the name it edits. Return gives the new name,
-// Escape leaves it as it was; the file operations decide what happens.
+// The field a name is edited in, in place of the name it edits: the name with its stem selected
+// (all of it but the last extension; the whole name for a folder, a dot file or a name without
+// a dot), a thin focus ring, as wide as the name and some room to type. Return gives the new
+// name, Escape leaves it as it was; the file operations decide what happens.
 Rectangle {
     id: field
 
     required property FileOps ops
     // Where this field is meant to show (the list puts one over the cursor's row).
     property bool active: true
+    // The width the name asks for: the typed text and 32 px more, 160 px at least.
+    readonly property real naturalWidth: Math.max(160, input.contentWidth + 32)
 
     visible: active && ops.editing
     color: Theme.field
-    border.color: Theme.accent
+    border.color: Theme.focusRing
     border.width: 1
-    radius: Theme.radius
+    radius: Theme.radiusSmall
 
     function begin() {
         input.text = field.ops.editingName
-        input.selectAll()
+        input.select(0, Math.min(field.ops.editingStem, input.text.length))
         input.forceActiveFocus()
     }
 
@@ -28,8 +32,10 @@ Rectangle {
 
     Connections {
         target: field.ops
+        // From the state itself, not `visible`: that binding may not have followed yet, and a
+        // field that just closed would take the keys back.
         function onEditingChanged() {
-            if (field.visible)
+            if (field.active && field.ops.editing)
                 field.begin()
         }
     }
@@ -40,7 +46,9 @@ Rectangle {
         Accessible.role: Accessible.EditableText
         Accessible.name: qsTr("New name")
 
-        anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
+        anchors.fill: parent
+        leftPadding: 6
+        rightPadding: 6
         verticalAlignment: TextInput.AlignVCenter
         clip: true
         color: Theme.text

@@ -14,10 +14,16 @@ Rectangle {
 
     color: Theme.content
 
+    // Nothing found: the content area's empty state says so, and this line is not shown.
+    readonly property bool nothingFound: view.count === 0 && results.browser.searchText.length > 0
+                                         && !results.browser.search.running
+                                         && results.browser.search.message.length === 0
+
     Item {
         id: status
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: Theme.rowHeight
+        visible: !results.nothingFound
 
         Text {
             objectName: "searchStatus"
@@ -74,14 +80,4 @@ Rectangle {
         }
     }
 
-    // The search's own message (rg missing) is said in the status line; this is for nothing found.
-    Text {
-        anchors.centerIn: view
-        visible: view.count === 0 && results.browser.searchText.length > 0 && !results.browser.search.running
-                 && results.browser.search.message.length === 0
-        text: qsTr("Nothing matches “%1”.").arg(results.browser.searchText)
-        textFormat: Text.PlainText
-        color: Theme.textMuted
-        font.pixelSize: Theme.fontNormal
-    }
 }

@@ -178,12 +178,12 @@
         <translation>Die angehefteten Ordner konnten nicht geändert werden.</translation>
     </message>
     <message>
-        <source>Pinned “%1” to the sidebar.</source>
-        <translation>„%1“ wurde an die Seitenleiste angeheftet.</translation>
+        <source>Pinned “%1”</source>
+        <translation>„%1“ angeheftet</translation>
     </message>
     <message>
-        <source>Unpinned “%1”.</source>
-        <translation>„%1“ ist nicht mehr angeheftet.</translation>
+        <source>Unpinned “%1”</source>
+        <translation>„%1“ nicht mehr angeheftet</translation>
     </message>
     <message>
         <source>New Window</source>
@@ -1073,6 +1073,41 @@
     </message>
 </context>
 <context>
+    <name>ContentArea</name>
+    <message>
+        <source>Nothing matches “%1”</source>
+        <translation>Nichts passt zu „%1“</translation>
+    </message>
+    <message>
+        <source>No recent files</source>
+        <translation>Keine zuletzt verwendeten Dateien</translation>
+    </message>
+    <message>
+        <source>The trash is empty</source>
+        <translation>Der Papierkorb ist leer</translation>
+    </message>
+    <message>
+        <source>This folder is empty</source>
+        <translation>Dieser Ordner ist leer</translation>
+    </message>
+    <message>
+        <source>Try fewer letters, or search in contents</source>
+        <translation>Weniger Buchstaben versuchen oder im Inhalt suchen</translation>
+    </message>
+    <message>
+        <source>Files you open show here</source>
+        <translation>Geöffnete Dateien erscheinen hier</translation>
+    </message>
+    <message>
+        <source>Things you delete wait here</source>
+        <translation>Gelöschtes wartet hier</translation>
+    </message>
+    <message>
+        <source>Drop files here or press Ctrl+Shift+N</source>
+        <translation>Dateien hierher ziehen oder Strg+Umschalt+N drücken</translation>
+    </message>
+</context>
+<context>
     <name>Dates</name>
     <message>
         <source>Just now</source>
@@ -1284,10 +1319,6 @@
         <source>Files in “%1”</source>
         <translation>Dateien in „%1“</translation>
     </message>
-    <message>
-        <source>This folder is empty.</source>
-        <translation>Dieser Ordner ist leer.</translation>
-    </message>
 </context>
 <context>
     <name>FileJobs</name>
@@ -1409,10 +1440,6 @@
     <message>
         <source>Files in “%1”</source>
         <translation>Dateien in „%1“</translation>
-    </message>
-    <message>
-        <source>This folder is empty.</source>
-        <translation>Dieser Ordner ist leer.</translation>
     </message>
 </context>
 <context>
@@ -1602,8 +1629,15 @@
         <translation>Wird angehalten …</translation>
     </message>
     <message>
-        <source>%1 of %2</source>
-        <translation>%1 von %2</translation>
+        <source>%1 %</source>
+        <translation>%1 %</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1, %n s left</source>
+        <translation>
+            <numerusform>%1, noch %n s</numerusform>
+            <numerusform>%1, noch %n s</numerusform>
+        </translation>
     </message>
     <message>
         <source>A folder named “%1” is already in “%2”</source>
@@ -1691,6 +1725,10 @@
         <translation>Inhalt</translation>
     </message>
     <message>
+        <source>Empty Trash</source>
+        <translation>Papierkorb leeren</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Suchen</translation>
     </message>
@@ -1738,6 +1776,10 @@
     <message>
         <source>Dismiss the message</source>
         <translation>Meldung schließen</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Schließen</translation>
     </message>
 </context>
 <context>
@@ -1927,10 +1969,6 @@
 <context>
     <name>RecentView</name>
     <message>
-        <source>No files were used lately.</source>
-        <translation>In letzter Zeit wurden keine Dateien verwendet.</translation>
-    </message>
-    <message>
         <source>Used lately, newest first</source>
         <translation>Zuletzt verwendet, neueste zuerst</translation>
     </message>
@@ -1940,13 +1978,6 @@
     <message>
         <source>New name</source>
         <translation>Neuer Name</translation>
-    </message>
-</context>
-<context>
-    <name>SearchResults</name>
-    <message>
-        <source>Nothing matches “%1”.</source>
-        <translation>Nichts passt zu „%1“.</translation>
     </message>
 </context>
 <context>
@@ -1982,10 +2013,6 @@
         <translation>Angeheftet</translation>
     </message>
     <message>
-        <source>Ctrl+D pins the folder you are in.</source>
-        <translation>Strg+D heftet den aktuellen Ordner an.</translation>
-    </message>
-    <message>
         <source>Recent</source>
         <translation>Zuletzt verwendet</translation>
     </message>
@@ -2019,9 +2046,17 @@
         <source>Close “%1”</source>
         <translation>„%1“ schließen</translation>
     </message>
+    <message>
+        <source>New Tab</source>
+        <translation>Neuer Tab</translation>
+    </message>
 </context>
 <context>
     <name>Tabs</name>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
     <message>
         <source>Home</source>
         <translation>Persönlicher Ordner</translation>
@@ -2123,28 +2158,12 @@
 <context>
     <name>TrashView</name>
     <message>
-        <source>The trash is empty.</source>
-        <translation>Der Papierkorb ist leer.</translation>
-    </message>
-    <message>
-        <source>1 item in the trash</source>
-        <translation>1 Objekt im Papierkorb</translation>
-    </message>
-    <message>
-        <source>%1 items in the trash</source>
-        <translation>%1 Objekte im Papierkorb</translation>
-    </message>
-    <message>
         <source>Restore</source>
         <translation>Wiederherstellen</translation>
     </message>
     <message>
         <source>Delete for Good</source>
         <translation>Endgültig löschen</translation>
-    </message>
-    <message>
-        <source>Empty Trash</source>
-        <translation>Papierkorb leeren</translation>
     </message>
 </context>
 <context>

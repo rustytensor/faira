@@ -44,7 +44,15 @@ bool clickEject(UiHarness &ui, int row)
     QQuickItem *drives = ui.view(u"drives"_s);
     QQuickItem *delegate = drives ? UiHarness::delegateAt(drives, row) : nullptr;
     QQuickItem *eject = delegate ? delegate->findChild<QQuickItem *>(u"eject"_s) : nullptr;
-    if (!eject || !eject->isVisible())
+    if (!eject)
+        return false;
+    // The mark shows while the pointer is on the drive's row.
+    QTest::mouseMove(
+            ui.window(),
+            delegate->mapToScene(QPointF(delegate->width() / 2, delegate->height() / 2)).toPoint());
+    for (int i = 0; i < 100 && !eject->isVisible(); ++i)
+        QTest::qWait(10);
+    if (!eject->isVisible())
         return false;
     QTest::mouseClick(
             ui.window(), Qt::LeftButton, Qt::NoModifier,

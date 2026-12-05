@@ -119,7 +119,8 @@ public:
     Q_INVOKABLE void hoverBarMenu(int index, qreal x, qreal y);
     // The menu bar's menus as one menu, each a submenu of it, opened at x, y in the window (the
     // header's menu button, while the menu bar is hidden).
-    Q_INVOKABLE void openAllMenus(qreal x, qreal y);
+    // pointerX, pointerY: where the pointer is (on the button), so a move from there counts.
+    Q_INVOKABLE void openAllMenus(qreal x, qreal y, qreal pointerX, qreal pointerY);
     void openContextMenu(bool onFile, QPointF at);
     // A context menu of these entries (a place's own, like the previous versions').
     void openMenu(const QList<Entry> &entries, QPointF at);
@@ -152,7 +153,9 @@ private:
     QList<Entry> childrenOf(const Entry &submenu) const;
     bool entryEnabled(const Entry &entry) const;
     bool selectable(const Entry &entry) const;
-    void openLevel(const QList<Entry> &entries, int parentRow);
+    // A level of the open menu; highlightFirst puts its current row on the first that can be
+    // used, else no row is current until the pointer or an arrow key picks one.
+    void openLevel(const QList<Entry> &entries, int parentRow, bool highlightFirst);
     void step(int by);
     // True when the mouse is somewhere else than when it was last seen. The first place seen
     // after a menu opens never counts.

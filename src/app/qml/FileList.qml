@@ -103,6 +103,8 @@ Item {
 
         anchors { left: rowsView.left; right: rowsView.right; top: parent.top }
         height: Theme.columnHeaderHeight
+        // Nothing to sort: the empty state says so instead.
+        visible: rowsView.count > 0
 
         ColumnLabel {
             objectName: "headerName"
@@ -359,19 +361,19 @@ Item {
         ops: list.browser.ops
         active: rowsView.visible && row !== null
         x: rowsView.x + (row ? row.textLeft + Theme.iconSize + Theme.spacing - 6 : 0)
-        y: rowsView.y + (row ? row.y - rowsView.contentY : 0) + 2
-        width: Math.max(Theme.tileWidth, rowsView.x + (list.wide ? list.sizeLeft : list.dateLeft) - x)
-        height: Theme.rowHeight - 4
+        y: rowsView.y + (row ? row.y - rowsView.contentY : 0) + (Theme.rowHeight - height) / 2
+        width: Math.min(naturalWidth, Math.max(160, rowsView.x + (list.wide ? list.sizeLeft : list.dateLeft) - x))
+        height: 24
     }
 
-    // Shown when there is nothing to list.
+    // Why the folder cannot be shown (an empty one is said by the content area's empty state).
     Text {
         anchors.centerIn: rowsView
-        visible: rowsView.count === 0 && !list.browser.model.loading
+        visible: rowsView.count === 0 && !list.browser.model.loading && list.browser.model.error.length > 0
         width: Math.min(rowsView.width - Theme.spacing * 4, 420)
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        text: list.browser.model.error.length > 0 ? list.browser.model.error : qsTr("This folder is empty.")
+        text: list.browser.model.error
         color: Theme.textMuted
         font.pixelSize: Theme.fontNormal
     }

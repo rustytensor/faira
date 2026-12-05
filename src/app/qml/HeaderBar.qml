@@ -529,6 +529,39 @@ Rectangle {
         anchors { right: parent.right; rightMargin: Theme.spaceMedium; verticalCenter: parent.verticalCenter }
         spacing: Theme.spaceSmall
 
+        // In the trash, while it holds anything: Empty Trash, outlined in the danger colour.
+        Rectangle {
+            id: emptyTrash
+            objectName: "emptyTrashButton"
+            visible: bar.browser.place === "trash" && bar.browser.trash.count > 0
+            anchors.verticalCenter: parent.verticalCenter
+            width: emptyTrashLabel.implicitWidth + Theme.spacing * 2
+            height: Theme.buttonHeight
+            radius: Theme.radiusSmall
+            color: emptyTrashMouse.containsMouse ? Theme.hoverRow : Theme.header
+            border.width: 1
+            border.color: Theme.danger
+
+            Accessible.role: Accessible.Button
+            Accessible.name: emptyTrashLabel.text
+            Accessible.onPressAction: bar.browser.emptyTrash()
+
+            Text {
+                id: emptyTrashLabel
+                anchors.centerIn: parent
+                text: qsTr("Empty Trash")
+                color: Theme.text
+                font.pixelSize: Theme.fontNormal
+            }
+
+            MouseArea {
+                id: emptyTrashMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: bar.browser.emptyTrash()
+            }
+        }
+
         ToolButton {
             objectName: "searchButton"
             icon: "search"
@@ -558,7 +591,8 @@ Rectangle {
             tip: name
             onClicked: {
                 const at = menuButton.mapToItem(null, menuButton.width, menuButton.height + 4)
-                bar.browser.actions.openAllMenus(at.x - Theme.menuWidth, at.y)
+                const pointer = menuButton.mapToItem(null, menuButton.width / 2, menuButton.height / 2)
+                bar.browser.actions.openAllMenus(at.x - Theme.menuWidth, at.y, pointer.x, pointer.y)
             }
         }
     }

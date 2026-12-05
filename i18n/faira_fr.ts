@@ -178,12 +178,12 @@
         <translation>Les dossiers épinglés n’ont pas pu être modifiés.</translation>
     </message>
     <message>
-        <source>Pinned “%1” to the sidebar.</source>
-        <translation>«&#xa0;%1&#xa0;» a été épinglé dans la barre latérale.</translation>
+        <source>Pinned “%1”</source>
+        <translation>« %1 » épinglé</translation>
     </message>
     <message>
-        <source>Unpinned “%1”.</source>
-        <translation>«&#xa0;%1&#xa0;» n’est plus épinglé.</translation>
+        <source>Unpinned “%1”</source>
+        <translation>« %1 » n’est plus épinglé</translation>
     </message>
     <message>
         <source>New Window</source>
@@ -839,7 +839,7 @@
     </message>
     <message>
         <source>“%1” is not a folder.</source>
-        <translation>« %1 » n’est pas un dossier.</translation>
+        <translation>« %1 » n’est pas un dossier.</translation>
     </message>
     <message>
         <source>Leave out names like</source>
@@ -1073,6 +1073,41 @@
     </message>
 </context>
 <context>
+    <name>ContentArea</name>
+    <message>
+        <source>Nothing matches “%1”</source>
+        <translation>Rien ne correspond à « %1 »</translation>
+    </message>
+    <message>
+        <source>No recent files</source>
+        <translation>Aucun fichier récent</translation>
+    </message>
+    <message>
+        <source>The trash is empty</source>
+        <translation>La corbeille est vide</translation>
+    </message>
+    <message>
+        <source>This folder is empty</source>
+        <translation>Ce dossier est vide</translation>
+    </message>
+    <message>
+        <source>Try fewer letters, or search in contents</source>
+        <translation>Essayez moins de lettres, ou cherchez dans le contenu</translation>
+    </message>
+    <message>
+        <source>Files you open show here</source>
+        <translation>Les fichiers ouverts apparaissent ici</translation>
+    </message>
+    <message>
+        <source>Things you delete wait here</source>
+        <translation>Ce que vous supprimez attend ici</translation>
+    </message>
+    <message>
+        <source>Drop files here or press Ctrl+Shift+N</source>
+        <translation>Déposez des fichiers ici ou appuyez sur Ctrl+Maj+N</translation>
+    </message>
+</context>
+<context>
     <name>Dates</name>
     <message>
         <source>Just now</source>
@@ -1284,10 +1319,6 @@
         <source>Files in “%1”</source>
         <translation>Fichiers de «&#xa0;%1&#xa0;»</translation>
     </message>
-    <message>
-        <source>This folder is empty.</source>
-        <translation>Ce dossier est vide.</translation>
-    </message>
 </context>
 <context>
     <name>FileJobs</name>
@@ -1409,10 +1440,6 @@
     <message>
         <source>Files in “%1”</source>
         <translation>Fichiers de «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
-        <source>This folder is empty.</source>
-        <translation>Ce dossier est vide.</translation>
     </message>
 </context>
 <context>
@@ -1602,8 +1629,15 @@
         <translation>Arrêt…</translation>
     </message>
     <message>
-        <source>%1 of %2</source>
-        <translation>%1 sur %2</translation>
+        <source>%1 %</source>
+        <translation>%1 %</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1, %n s left</source>
+        <translation>
+            <numerusform>%1, encore %n s</numerusform>
+            <numerusform>%1, encore %n s</numerusform>
+        </translation>
     </message>
     <message>
         <source>A folder named “%1” is already in “%2”</source>
@@ -1691,6 +1725,10 @@
         <translation>Contenu</translation>
     </message>
     <message>
+        <source>Empty Trash</source>
+        <translation>Vider la corbeille</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Rechercher</translation>
     </message>
@@ -1738,6 +1776,10 @@
     <message>
         <source>Dismiss the message</source>
         <translation>Fermer le message</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Fermer</translation>
     </message>
 </context>
 <context>
@@ -1857,7 +1899,7 @@
     </message>
     <message>
         <source>Remove “%1”</source>
-        <translation>Retirer « %1 »</translation>
+        <translation>Retirer « %1 »</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -1927,10 +1969,6 @@
 <context>
     <name>RecentView</name>
     <message>
-        <source>No files were used lately.</source>
-        <translation>Aucun fichier utilisé récemment.</translation>
-    </message>
-    <message>
         <source>Used lately, newest first</source>
         <translation>Utilisés récemment, les plus récents d’abord</translation>
     </message>
@@ -1940,13 +1978,6 @@
     <message>
         <source>New name</source>
         <translation>Nouveau nom</translation>
-    </message>
-</context>
-<context>
-    <name>SearchResults</name>
-    <message>
-        <source>Nothing matches “%1”.</source>
-        <translation>Rien ne correspond à «&#xa0;%1&#xa0;».</translation>
     </message>
 </context>
 <context>
@@ -1982,10 +2013,6 @@
         <translation>Épinglés</translation>
     </message>
     <message>
-        <source>Ctrl+D pins the folder you are in.</source>
-        <translation>Ctrl+D épingle le dossier où vous êtes.</translation>
-    </message>
-    <message>
         <source>Recent</source>
         <translation>Récents</translation>
     </message>
@@ -2017,11 +2044,19 @@
     </message>
     <message>
         <source>Close “%1”</source>
-        <translation>Fermer « %1 »</translation>
+        <translation>Fermer « %1 »</translation>
+    </message>
+    <message>
+        <source>New Tab</source>
+        <translation>Nouvel onglet</translation>
     </message>
 </context>
 <context>
     <name>Tabs</name>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
     <message>
         <source>Home</source>
         <translation>Dossier personnel</translation>
@@ -2123,28 +2158,12 @@
 <context>
     <name>TrashView</name>
     <message>
-        <source>The trash is empty.</source>
-        <translation>La corbeille est vide.</translation>
-    </message>
-    <message>
-        <source>1 item in the trash</source>
-        <translation>1 élément dans la corbeille</translation>
-    </message>
-    <message>
-        <source>%1 items in the trash</source>
-        <translation>%1 éléments dans la corbeille</translation>
-    </message>
-    <message>
         <source>Restore</source>
         <translation>Restaurer</translation>
     </message>
     <message>
         <source>Delete for Good</source>
         <translation>Supprimer définitivement</translation>
-    </message>
-    <message>
-        <source>Empty Trash</source>
-        <translation>Vider la corbeille</translation>
     </message>
 </context>
 <context>
